@@ -16,10 +16,6 @@
       box-sizing:border-box;border:1px solid #a5c0b1;border-radius:8px;
       background:#e7f3e9;color:#173c32;cursor:pointer;overflow:hidden;
     }
-    #lesson-progress-left > :first-child {
-      grid-template-rows:22px 20px;flex:0 0 clamp(54px,8.2dvh,82px);
-      align-content:center;background:#e5e7eb;border-color:#b2b7bd;color:#343b45;
-    }
     #lesson-progress-left > button[aria-pressed=true] {box-shadow:inset -4px 0 #00848a}
     #lesson-progress-left > button.active {background:linear-gradient(to bottom,#bdded3 var(--phase-progress),#e7f3e9 var(--phase-progress))}
     #lesson-progress-left .vertical-phase-icon {font-size:22px;line-height:1}
@@ -35,21 +31,24 @@
       #lesson-progress-left > button {padding-block:4px;gap:3px;grid-template-rows:18px minmax(0,1fr) 18px}
       #lesson-progress-left .vertical-phase-icon {font-size:18px}
       #lesson-progress-left .vertical-phase-time {font-size:14px;line-height:18px}
-      #lesson-progress-left > :first-child {grid-template-rows:18px 18px;flex-basis:48px}
     }
-    #lesson-progress-left .phase-weather-box {
-      display:flex;align-items:center;justify-content:center;min-height:80px;
+    html body .header-objective-copy.header-objective-copy:has(#objective-weather-box) {grid-template-columns:max-content minmax(0,1fr) max-content max-content!important}
+    html body .header-objective-copy:has(#objective-weather-box) > #objective-label {align-self:start!important;height:max-content!important;min-height:84px!important}
+    html body #objective-weather-box,html body #objective-weather-box * {color:#173c32!important;-webkit-text-fill-color:#173c32!important}
+    #objective-weather-box {
+      grid-column:4!important;grid-row:2!important;align-self:start;margin-left:6px;
+      display:flex;align-items:center;justify-content:center;min-height:0;
       border:1px solid #b2b7bd;border-radius:8px;padding:2px;box-sizing:border-box;
       background:#d7ebff!important;border-color:#8db7db;color:#173c32;font:700 12px/1.3 Arial;overflow:hidden;
     }
-    #lesson-progress-left .phase-weather-box > button {
+    #objective-weather-box > button {
       position:static!important;display:flex!important;flex-direction:column!important;
       align-items:center!important;justify-content:center!important;gap:3px!important;
       width:100%!important;min-width:0!important;height:100%!important;padding:2px!important;
       margin:0!important;border:0!important;background:transparent!important;color:#173c32!important;
       font:700 12px/1.3 Arial!important;white-space:normal!important;
     }
-    #lesson-progress-left .phase-weather-box span {font:700 12px/1.3 Arial!important}
+    #objective-weather-box span {font:700 12px/1.3 Arial!important}
     html body[data-progress-position=left] #announcement-bar .announcement-label {
       font:700 13px/1.2 Arial!important;white-space:nowrap!important;padding:6px 10px!important;
     }
@@ -118,7 +117,14 @@
   document.fonts?.ready.then(fitLabels);
   const weatherBox = document.createElement('div');
   weatherBox.className = 'phase-weather-box';
-  rail.firstElementChild.replaceWith(weatherBox);
+  weatherBox.id = 'objective-weather-box';
+  rail.firstElementChild.remove();
+  const objectiveLabel = document.getElementById('objective-label');
+  objectiveLabel.closest('.header-objective-copy').append(weatherBox);
+  new ResizeObserver(() => {
+    weatherBox.style.width = objectiveLabel.getBoundingClientRect().width + 'px';
+    weatherBox.style.height = objectiveLabel.getBoundingClientRect().height + 'px';
+  }).observe(objectiveLabel);
   const announcements = document.querySelector('#announcement-bar .announcement-label');
   const mountForecast = window.mountClassroomForecast;
   const currentTime = document.createElement('span');
