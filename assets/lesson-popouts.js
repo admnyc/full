@@ -380,7 +380,7 @@
       overflow:hidden!important;overscroll-behavior:none;
     }
     html body [data-nexus-focus-window] {
-      overscroll-behavior:contain;border-radius:16px!important;
+      overscroll-behavior:contain;border-radius:0!important;
     }
     ${toolStyles}
     ${contentZoomStyles(scalablePanel)}
@@ -389,7 +389,7 @@
       display:grid!important;place-items:center;box-sizing:border-box!important;
       width:22px!important;height:22px!important;min-width:0!important;min-height:0!important;
       margin:0!important;padding:2px!important;border:0!important;background:#fff!important;color:#173451!important;
-      border-radius:3px;z-index:2147483647!important;cursor:nwse-resize!important;touch-action:none;
+      border-radius:0;z-index:2147483647!important;cursor:nwse-resize!important;touch-action:none;
     }
     .nexus-focus-resize svg {width:100%;height:100%;pointer-events:none}
     html body [data-nexus-focus-window] > .floating-resize-grip {display:none!important}
