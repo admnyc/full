@@ -33,7 +33,7 @@
       #lesson-progress-left .vertical-phase-time {font-size:14px;line-height:18px}
     }
     html body .header-objective-copy.header-objective-copy:has(#objective-weather-box) {grid-template-columns:max-content minmax(0,1fr) max-content!important}
-    html body .header-objective-copy:has(#objective-weather-box) > #objective-label {align-self:start!important;height:var(--objective-card-height,106px)!important;min-height:0!important}
+    html body .header-objective-copy:has(#objective-weather-box) > #objective-label {text-transform:uppercase!important;align-self:start!important;height:var(--objective-card-height,106px)!important;min-height:0!important}
     html body #objective-weather-box,html body #objective-weather-box * {color:#173c32!important;-webkit-text-fill-color:#173c32!important}
     html body #objective-weather-box > .objective-size-controls {
       position:absolute!important;right:3px!important;bottom:3px!important;
