@@ -993,12 +993,12 @@
       ${contentZoomStyles('[data-nexus-focus-card]')}
       html body[data-nexus-focus-branch],
       html body [data-nexus-focus-branch][data-nexus-focus-branch] {
-        background:#fff!important;
+        background:#fff!important;border-radius:0!important;
       }
       html body [data-nexus-focus-card] .nexus-focus-titlebar {
         position:sticky!important;top:0!important;z-index:206;
         cursor:grab!important;touch-action:none;user-select:none;
-        background:#fff;flex-wrap:wrap!important;
+        background:#fff;flex-wrap:wrap!important;border-radius:0!important;
       }
       html body [data-nexus-focus-card] .nexus-focus-titlebar>button:is(.nexus-focus-close,.nexus-focus-stretch) {
         display:inline-grid!important;place-items:center;flex:none;
