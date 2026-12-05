@@ -253,6 +253,8 @@
 
 (() => {
   const printSelector = '#nexus-print-center';
+  const calculatorControls = '#calculator-dialog,#restore-minimized-calculator,#pane3-width-grip,' +
+    '#open-ti84,#open-desmos,#open-ti84-material,#open-desmos-material,[data-focus-calculator]';
   const focusIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/></svg>';
   const columnTwo = '#nexus-overview-framing > :is(section,dialog,[data-lesson-dock]),' +
     '#nexus-overview-framing #learning-check-prompts,[data-popout-placement="column2"]';
@@ -397,6 +399,13 @@
       background:var(--site-tint,#e1f5ef)!important;touch-action:none;
       inset:var(--focus-backdrop-top,0px) var(--focus-backdrop-right,0px) 0 var(--focus-backdrop-left,0px);
     }
+    html body .nexus-focus-calculator-launcher {
+      position:fixed!important;top:var(--focus-backdrop-top,0px);left:var(--focus-backdrop-left,0px);
+      z-index:2147483647;width:44px;height:44px;display:grid;place-items:center;
+      padding:4px;border:1px solid var(--site-border,#91b7c0);border-radius:6px;
+      background:var(--site-surface,#fff);color:var(--site-ink,#173451);cursor:pointer;
+    }
+    .nexus-focus-calculator-launcher svg {width:24px;height:24px}
     html body [data-nexus-focus-window] .nexus-focus-titlebar {
       cursor:grab!important;touch-action:none;user-select:none;flex-wrap:wrap!important;
     }
@@ -545,9 +554,9 @@
 
   window.focusNexusLessonAnimation = (panel,doc) => {
     if (active?.material?.doc !== doc || !panel.matches(animationPanels) || panel.hidden) return;
-    const {preferredWidth,preferredHeight,manualLeft,manualTop} = active;
+    const {preferredWidth,preferredHeight,manualTop} = active;
     const view = doc.defaultView;
-    focused.resume = {preferredWidth,preferredHeight,manualLeft,manualTop,
+    focused.resume = {preferredWidth,preferredHeight,manualTop,
       top:active.panel.getBoundingClientRect().top,scroll:[view.scrollX,view.scrollY]};
     focused = {panel,returnTo:focused};
     sync();
@@ -577,7 +586,7 @@
     return 0;
   }
 
-  function lessonBounds() {
+  function lessonBounds(panel) {
     function verticalRail(id) {
       const rail = document.getElementById(id);
       if (!rail || getComputedStyle(rail).visibility !== 'visible') return;
@@ -586,21 +595,35 @@
     }
     const left = verticalRail('lesson-progress-left') || verticalRail('compact-navigation-rail');
     const right = verticalRail('presentation-toolbar');
-    return {
+    const bounds = {
       left:left && left.right < innerWidth / 2 ? Math.max(0,left.right) : 0,
       right:right && right.left > (left?.right ?? 0) ? Math.min(innerWidth,right.left) : innerWidth
     };
+    const pane = document.getElementById('materials-dialog');
+    if (pane && visible(pane)) {
+      const {left:paneLeft,right:paneRight} = pane.getBoundingClientRect();
+      bounds.left = Math.max(bounds.left,paneLeft);
+      bounds.right = Math.min(bounds.right,paneRight);
+    }
+    const calculator = document.querySelector('#calculator-dialog[data-pane3-calculator][open]:not([hidden])');
+    if (calculator && calculator !== panel && visible(calculator)) {
+      const {left:calculatorLeft,right:calculatorRight} = calculator.getBoundingClientRect();
+      if (calculatorLeft > bounds.left && calculatorLeft < bounds.right) bounds.right = calculatorLeft;
+      else if (calculatorRight > bounds.left && calculatorRight < bounds.right) bounds.left = calculatorRight;
+    }
+    return bounds;
   }
 
   function position(state, top = objectiveBottom()) {
-    const bounds = lessonBounds();
-    const left = bounds.left + 8;
-    const right = bounds.right - 8;
+    const bounds = lessonBounds(state.panel);
+    const gutter = Math.min(state.calculatorLauncher ? 48 : 8,Math.max(0,(bounds.right - bounds.left - 1) / 2));
+    const left = bounds.left + gutter;
+    const right = bounds.right - gutter;
     const maxWidth = Math.max(1, Math.floor(right - left));
     const minWidth = Math.min(300,maxWidth);
     const width = Math.min(maxWidth,Math.max(minWidth,state.preferredWidth));
     const center = (left + right - width) / 2;
-    const x = Math.max(left,Math.min(state.manualLeft ?? center,right - width));
+    const x = Math.max(left,center);
     const y = Math.max(0,Math.min(top,innerHeight - Math.min(180,innerHeight)));
     const availableHeight = innerHeight - y;
     const backdrop = {
@@ -632,7 +655,6 @@
     function resize(width,height) {
       state.preferredWidth = width;
       state.preferredHeight = Math.max(Math.min(180,innerHeight),height);
-      state.manualLeft = undefined;
       position(state,state.manualTop ? panel.getBoundingClientRect().top : undefined);
     }
     handle.addEventListener('pointerdown',event => {
@@ -672,8 +694,14 @@
     });
     observer.observe(panel,{box:'border-box'});
     if (bar !== panel) observer.observe(bar,{box:'border-box'});
+    const paneObserver = new ResizeObserver(() => {if (active === state) recenter();});
+    for (const id of ['materials-dialog','learning-header','announcement-bar','calculator-dialog']) {
+      const element = document.getElementById(id);
+      if (element && element !== panel) paneObserver.observe(element);
+    }
     state.stopSizing = () => {
       observer.disconnect();
+      paneObserver.disconnect();
       material?.card.style.removeProperty('--nexus-focus-content-zoom');
     };
   }
@@ -741,15 +769,44 @@
   function lockBackground(state) {
     document.documentElement.classList.add('nexus-popout-page-locked');
     if (state.native) return;
-    // Keep the original DOM and iframe sessions intact while disabling the branches outside this window.
-    for (let node = state.panel; node && node !== document.body; node = node.parentElement) {
-      for (const sibling of node.parentElement.children) {
-        if (sibling !== node && !sibling.inert && !sibling.matches('script,style,link,template')) {
+    const panels = [state.panel];
+    if (state.panel.id !== 'calculator-dialog') {
+      for (const tool of document.querySelectorAll(calculatorControls)) {
+        if (!state.panel.contains(tool)) panels.push(tool);
+      }
+    }
+    const branches = new Map();
+    for (const panel of panels) {
+      for (let node = panel; node && node !== document.body; node = node.parentElement) {
+        const parent = node.parentElement;
+        if (!branches.has(parent)) branches.set(parent,new Set());
+        branches.get(parent).add(node);
+      }
+    }
+    for (const [parent,allowed] of branches) {
+      for (const sibling of parent.children) {
+        if (allowed.has(sibling)) {
+          if (madeInert.delete(sibling)) sibling.inert = false;
+        } else if (!sibling.inert && !sibling.matches('script,style,link,template')) {
           sibling.inert = true;
           madeInert.add(sibling);
         }
       }
     }
+  }
+
+  function keepCalculatorLauncher(state) {
+    if (state.native || state.panel.id === 'calculator-dialog') return;
+    const launcher = document.querySelector('#nexus-unified-icons > button[data-focus-calculator]');
+    if (!launcher) return;
+    const marker = document.createComment('calculator launcher position');
+    launcher.before(marker);
+    launcher.classList.add('nexus-focus-calculator-launcher');
+    document.body.append(launcher);
+    state.calculatorLauncher = () => {
+      launcher.classList.remove('nexus-focus-calculator-launcher');
+      marker.replaceWith(launcher);
+    };
   }
 
   function activate(panel) {
@@ -766,7 +823,6 @@
       (state.native ? initial.width : Math.min(850,Math.max(defaultWidth,initial.width)));
     if (resume) {
       state.preferredHeight = resume.preferredHeight;
-      state.manualLeft = resume.manualLeft;
       state.manualTop = resume.manualTop;
     }
     state.role = panel.getAttribute('role');
@@ -811,6 +867,7 @@
       }
     }
     installResizeHandle(state);
+    keepCalculatorLauncher(state);
     apply(state,{'box-sizing':'border-box',resize:'none',background:'#fff',
       '--popout-paper':'#fff','min-height':'min(180px,100vh)'});
     position(state,resume?.manualTop ? resume.top : undefined);
@@ -835,6 +892,7 @@
     const {panel,bar} = state;
     active = null;
     state.stopSizing();
+    state.calculatorLauncher?.();
     state.controlRestores?.forEach(restore => restore());
     bar.classList.remove('nexus-focus-titlebar','nexus-focus-sticky');
     state.placeholderTitle?.classList.remove('nexus-focus-image-label');
@@ -893,10 +951,10 @@
     requestAnimationFrame(sync);
   }
 
-  function pointerLocation(state,event) {
-    if (!state.material) return {x:event.clientX,y:event.clientY};
+  function pointerTop(state,event) {
+    if (!state.material) return event.clientY;
     const frame = state.material.frame.getBoundingClientRect();
-    return {x:frame.left+event.clientX,y:frame.top+event.clientY};
+    return frame.top+event.clientY;
   }
 
   function startDrag(event) {
@@ -904,8 +962,7 @@
         event.target.closest('button,a,input,select,textarea,summary,[contenteditable]')) return;
     const {panel,bar} = active;
     const bounds = panel.getBoundingClientRect();
-    const {x,y} = pointerLocation(active,event);
-    active.drag = {id:event.pointerId,dx:x-bounds.left,dy:y-bounds.top};
+    active.drag = {id:event.pointerId,dy:pointerTop(active,event)-bounds.top};
     bar.setPointerCapture(event.pointerId);
     panel.setAttribute('data-focus-dragging','');
     event.preventDefault();
@@ -915,9 +972,7 @@
   function moveDrag(event) {
     if (active?.drag?.id !== event.pointerId) return;
     active.manualTop = true;
-    const {x,y} = pointerLocation(active,event);
-    active.manualLeft = x - active.drag.dx;
-    position(active,y-active.drag.dy);
+    position(active,pointerTop(active,event)-active.drag.dy);
     event.preventDefault();
     event.stopImmediatePropagation();
   }
@@ -933,18 +988,19 @@
   for (const [type,listener] of Object.entries(dragEvents)) document.addEventListener(type,listener,true);
   function onEscape(event) {
     if (!active || active.native || event.key !== 'Escape' || event.defaultPrevented ||
-        active.panel.querySelector(':popover-open') || event.target.ownerDocument?.querySelector('.heading-controls-panel:popover-open')) return;
+        active.panel.querySelector(':popover-open') || document.querySelector('#nexus-unified-menu:popover-open') ||
+        event.target.ownerDocument?.querySelector('.heading-controls-panel:popover-open')) return;
     event.preventDefault();
     event.stopPropagation();
     leaveFocus();
   }
   document.addEventListener('keydown',onEscape);
-  window.addEventListener('resize',() => {
+  function recenter() {
     if (!active?.geometry.has('left')) return;
     const bounds = active.panel.getBoundingClientRect();
-    active.manualLeft = undefined;
     position(active,active.manualTop ? bounds.top : undefined);
-  });
+  }
+  window.addEventListener('resize',recenter);
   document.addEventListener('toggle',schedule,true);
   document.addEventListener('fullscreenchange',schedule);
   const materialSections = {summary:'Lesson Overview',activity:'Activity',practice:'Application',cooldown:'Learning Check'};
@@ -1128,7 +1184,7 @@
         (node.matches(trackedPanels) || node.querySelector(trackedPanels) ||
           (target.closest?.(focusPanels) && node.matches('header,form,[class*="header"],[class*="titlebar"]')))))) schedule();
   }).observe(document.body,{subtree:true,childList:true,attributes:true,
-    attributeFilter:['hidden','open','data-popout-placement','data-lesson-dock','data-pane3-calculator',
+    attributeFilter:['hidden','open','data-focus-calculator','data-popout-placement','data-lesson-dock','data-pane3-calculator',
       'data-regents-screen','data-equation-maximized','data-image-expanded','data-visual-expanded','data-lesson-popout-expanded']});
   schedule();
 })();
