@@ -34,6 +34,12 @@
     }
     html body .header-objective-copy.header-objective-copy:has(#objective-weather-box) {grid-template-columns:max-content minmax(0,1fr) max-content!important}
     html body .header-objective-copy:has(#objective-weather-box) > #objective-label {text-transform:uppercase!important;align-self:start!important;height:var(--objective-card-height,106px)!important;min-height:0!important}
+    html body :is(#learning-header,#objective-side-slot) .header-objective-copy > #objective-label#objective-label {
+      display:block!important;align-content:center!important;text-align:center!important;
+      font-weight:700!important;line-height:1.1!important;letter-spacing:normal!important;
+      padding:6px 12px!important;margin:0!important;box-sizing:border-box!important;
+      white-space:nowrap!important;
+    }
     html body #objective-weather-box,html body #objective-weather-box * {color:#173c32!important;-webkit-text-fill-color:#173c32!important}
     html body #objective-weather-box > .objective-size-controls {
       position:absolute!important;right:3px!important;bottom:3px!important;
