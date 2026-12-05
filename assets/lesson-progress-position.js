@@ -16,8 +16,7 @@
       box-sizing:border-box;border:1px solid #a5c0b1;border-radius:8px;
       background:#e7f3e9;color:#173c32;cursor:pointer;overflow:hidden;
     }
-    #lesson-progress-left > :first-child,
-    #lesson-progress-left > button:last-child {
+    #lesson-progress-left > :first-child {
       grid-template-rows:22px 20px;flex:0 0 clamp(54px,8.2dvh,82px);
       align-content:center;background:#e5e7eb;border-color:#b2b7bd;color:#343b45;
     }
@@ -36,7 +35,7 @@
       #lesson-progress-left > button {padding-block:4px;gap:3px;grid-template-rows:18px minmax(0,1fr) 18px}
       #lesson-progress-left .vertical-phase-icon {font-size:18px}
       #lesson-progress-left .vertical-phase-time {font-size:14px;line-height:18px}
-      #lesson-progress-left > :first-child,#lesson-progress-left > button:last-child {grid-template-rows:18px 18px;flex-basis:48px}
+      #lesson-progress-left > :first-child {grid-template-rows:18px 18px;flex-basis:48px}
     }
     #lesson-progress-left .phase-weather-box {
       display:flex;align-items:center;justify-content:center;min-height:80px;
@@ -64,7 +63,6 @@
     ['👥','Activity','15:00','activity'],
     ['✎','Application','15:00','practice'],
     ['⚑','Closure','5:00','cooldown'],
-    ['🚶','Passing time','3:00',null]
   ];
   const originalButtons = [...original.querySelectorAll('.objective-phase-segment')];
   phases.forEach(([icon,label,time,phase],i) => {
