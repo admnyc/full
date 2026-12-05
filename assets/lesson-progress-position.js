@@ -131,8 +131,8 @@
     const size = parseFloat(labelStyle.fontSize);
     weatherBox.style.setProperty('--weather-font',size + 'px');
     weatherBox.style.setProperty('--weather-family',labelStyle.fontFamily);
-    weatherBox.style.width = Math.max(objectiveLabel.getBoundingClientRect().width,size * 5.8) + 'px';
-    weatherBox.style.height = Math.max(objectiveLabel.getBoundingClientRect().height,size * 4.4 + 20) + 'px';
+    weatherBox.style.width = Math.max(objectiveLabel.getBoundingClientRect().width,size * 7.4) + 'px';
+    weatherBox.style.height = Math.max(objectiveLabel.getBoundingClientRect().height,size * 3.3 + 20) + 'px';
   }).observe(objectiveLabel);
   const announcements = document.querySelector('#announcement-bar .announcement-label');
   const mountForecast = window.mountClassroomForecast;
@@ -151,10 +151,10 @@
     const dateParts = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',month:'short',day:'numeric'}).formatToParts(new Date());
     const part = type => dateParts.find(value => value.type === type)?.value || '';
     const weekday = document.createElement('span');
-    weekday.textContent = part('weekday').toUpperCase();
+    weekday.textContent = part('weekday').toUpperCase() + ', ' + part('month').toUpperCase() + ' ' + part('day');
     const calendarDate = document.createElement('span');
     calendarDate.textContent = part('month').toUpperCase() + ' ' + part('day');
-    dateNode.replaceChildren(weekday,calendarDate);
+    dateNode.replaceChildren(weekday);
     dateNode.style.display = 'flex';
     dateNode.style.flexDirection = 'column';
     dateNode.style.alignItems = 'center';
