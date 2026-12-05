@@ -7,19 +7,23 @@
   style.textContent = `
     #lesson-progress-left {
       --phase-background:color-mix(in srgb,var(--site-objective,#155381) 88%,white);
-      position:fixed;inset:0 auto 0 0;width:64px;display:flex;flex-direction:column;
+      position:fixed;inset:0 auto 0 0;width:max-content;display:flex;flex-direction:column;
       gap:0;padding:0;box-sizing:border-box;background:var(--phase-background);z-index:2200;
       font-family:var(--phase-font-family,Georgia,serif);
     }
     #lesson-progress-left > button {
-      display:grid;grid-template-rows:22px minmax(0,1fr) 20px;align-items:center;
-      justify-items:center;min-height:0;flex:1;gap:5px;width:100%;padding:7px 4px;
-      box-sizing:border-box;border:1px solid #a5c0b1;border-radius:0;
+      display:grid;grid-template-columns:max-content;grid-template-rows:auto minmax(0,1fr) 20px;
+      align-items:center;justify-content:center;justify-items:center;min-height:0;flex:1;gap:5px;padding:7px 4px;
+      box-sizing:border-box;border:0;border-block-end:1px solid #a5c0b1;border-radius:0;
       background:var(--phase-background);color:#fff;font-family:inherit;cursor:pointer;overflow:hidden;
     }
-    #lesson-progress-left > button[aria-pressed=true] {box-shadow:inset -4px 0 #fff}
-    #lesson-progress-left > button.active {background:linear-gradient(to bottom,#ffffff30 var(--phase-progress),transparent var(--phase-progress)),var(--phase-background)}
-    #lesson-progress-left .vertical-phase-icon {font-size:22px;line-height:1}
+    #lesson-progress-left > button[aria-pressed=true] {background:color-mix(in srgb,var(--phase-background) 76%,black)}
+    #lesson-progress-left > button.active:not([aria-pressed=true]) {background:linear-gradient(to bottom,#ffffff30 var(--phase-progress),transparent var(--phase-progress)),var(--phase-background)}
+    #lesson-progress-left .vertical-phase-icon {display:block;inline-size:100%;contain:inline-size}
+    #lesson-progress-left .vertical-phase-icon svg {
+      display:block;width:100%;height:auto;aspect-ratio:1;fill:none;stroke:currentColor;
+      stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;
+    }
     #lesson-progress-left .vertical-phase-label {
       writing-mode:vertical-rl;text-orientation:mixed;font-size:20px;font-weight:700;
       line-height:1.1;white-space:nowrap;min-height:0;max-height:100%;height:100%;
@@ -29,8 +33,7 @@
       font-size:16px;font-weight:700;line-height:20px;white-space:nowrap;
     }
     @media(max-height:600px) {
-      #lesson-progress-left > button {padding-block:4px;gap:3px;grid-template-rows:18px minmax(0,1fr) 18px}
-      #lesson-progress-left .vertical-phase-icon {font-size:18px}
+      #lesson-progress-left > button {padding-block:4px;gap:3px;grid-template-rows:auto minmax(0,1fr) 18px}
       #lesson-progress-left .vertical-phase-time {font-size:14px;line-height:18px}
     }
     html body .header-objective-copy.header-objective-copy:has(#objective-weather-box) {grid-template-columns:max-content minmax(0,1fr) max-content!important}
@@ -85,27 +88,24 @@
     html body[data-progress-position=left] #announcement-bar .announcement-label {
       font:700 13px/1.2 Arial!important;white-space:nowrap!important;padding:6px 10px!important;
     }
-    html body[data-progress-position=left] main.shell.shell {margin-left:64px!important;width:calc(100% - 64px)!important}
+    html body[data-progress-position=left] main.shell.shell {margin-left:var(--lesson-progress-width,48px)!important;width:calc(100% - var(--lesson-progress-width,48px))!important}
     html body[data-progress-position=left] #objective-phase-progress#objective-phase-progress {display:none!important}
   `;
   document.head.append(style);
   const phases = [
-    ['🚶','Preparation','2:00',null],
-    ['📖','Overview','10:00','summary'],
-    ['👥','Activity','15:00','activity'],
-    ['✎','Practice','15:00','practice'],
-    ['⚑','Closure','5:00','cooldown'],
+    ['Overview','10:00'],
+    ['Activity','15:00'],
+    ['Practice','15:00'],
+    ['Closure','5:00'],
   ];
   const originalButtons = [...original.querySelectorAll('.objective-phase-segment')];
-  phases.forEach(([icon,label,time,phase],i) => {
+  phases.forEach(([label,time],i) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.setAttribute('aria-label',label);
-    button.setAttribute('aria-pressed',String(i === 1));
-    const source = phase ? originalButtons[i-1] : null;
-    const symbol = document.createElement('span');
+    const source = originalButtons[i];
+    const symbol = source?.querySelector('.objective-phase-icon')?.cloneNode(true) || document.createElement('span');
     symbol.className = 'vertical-phase-icon';
-    symbol.textContent = icon;
     const text = document.createElement('span');
     text.className = 'vertical-phase-label';
     text.textContent = label;
@@ -113,12 +113,11 @@
     clock.className = 'vertical-phase-time';
     clock.textContent = time;
     button.append(symbol);
-    if (phase) button.append(text);
+    button.append(text);
     button.append(clock);
     if (source) button.onclick = () => source.click();
-    const timerSource = source || original.querySelector(i === 0 ? '.lesson-starts-in' : '.school-passing-time');
     function sync() {
-      const timeText = timerSource?.querySelector('.objective-phase-time,.passing-time-countdown')?.textContent.trim();
+      const timeText = source?.querySelector('.objective-phase-time')?.textContent.trim();
       clock.textContent = timeText || time;
       clock.setAttribute('aria-label',timeText || time);
       const current = source?.getAttribute('aria-current') === 'step';
@@ -146,13 +145,16 @@
       }
     }
   }
-  new ResizeObserver(fitLabels).observe(rail);
+  new ResizeObserver(() => {
+    const {width} = rail.getBoundingClientRect();
+    if (width) document.body.style.setProperty('--lesson-progress-width',width + 'px');
+    fitLabels();
+  }).observe(rail);
   document.fonts?.ready.then(fitLabels);
   const weatherBox = document.createElement('div');
   weatherBox.className = 'phase-weather-box';
   weatherBox.id = 'objective-weather-box';
   weatherBox.hidden = true;
-  rail.firstElementChild.remove();
   const objectiveLabel = document.getElementById('objective-label');
   objectiveLabel.closest('.header-objective-copy').append(weatherBox);
   const objectiveCopy = objectiveLabel.closest('.header-objective-copy');
