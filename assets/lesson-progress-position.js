@@ -33,12 +33,16 @@
       #lesson-progress-left .vertical-phase-time {font-size:14px;line-height:18px}
     }
     html body .header-objective-copy.header-objective-copy:has(#objective-weather-box) {grid-template-columns:max-content minmax(0,1fr) max-content!important}
-    html body .header-objective-copy:has(#objective-weather-box) > #objective-label {text-transform:uppercase!important;align-self:start!important;height:var(--objective-card-height,106px)!important;min-height:0!important}
+    html body .header-objective-copy:has(#objective-weather-box) > #objective-label {text-transform:uppercase!important;align-self:start!important;min-height:0!important}
     html body :is(#learning-header,#objective-side-slot) .header-objective-copy > #objective-label#objective-label {
       display:block!important;align-content:center!important;text-align:center!important;
       font-weight:700!important;line-height:1.1!important;letter-spacing:normal!important;
       padding:6px 12px!important;margin:0!important;box-sizing:border-box!important;
       white-space:nowrap!important;
+    }
+    html body :is(#learning-header,#objective-side-slot) .header-objective-copy:has(> #objective-weather-box:not([hidden])) > #objective-label#objective-label {
+      height:auto!important;min-height:0!important;align-self:start!important;align-content:start!important;text-align:left!important;
+      line-height:calc(1.1em + 2px)!important;padding:2px 4px 0!important;border-width:1px!important;
     }
     html body #objective-weather-box,html body #objective-weather-box * {color:#173c32!important;-webkit-text-fill-color:#173c32!important}
     html body #objective-weather-box > .objective-size-controls {
@@ -152,20 +156,14 @@
   objectiveLabel.closest('.header-objective-copy').append(weatherBox);
   const objectiveCopy = objectiveLabel.closest('.header-objective-copy');
   const objectiveTools = objectiveCopy.querySelector('.objective-size-controls');
-  const objectiveText = document.getElementById('objective-text');
-  function sizeObjectiveBoxes() {
-    objectiveLabel.style.setProperty('line-height','1.1','important');
+  function syncWeatherFont() {
     const labelStyle = getComputedStyle(objectiveLabel);
-    const size = parseFloat(labelStyle.fontSize);
-    const height = Math.max(objectiveText.getBoundingClientRect().height,size * 3.3 + 12);
-    objectiveCopy.style.setProperty('--objective-card-height',height + 'px');
-    weatherBox.style.setProperty('--weather-font',size + 'px');
+    weatherBox.style.setProperty('--weather-font',labelStyle.fontSize);
     weatherBox.style.setProperty('--weather-family',labelStyle.fontFamily);
   }
-  const objectiveSizer = new ResizeObserver(sizeObjectiveBoxes);
+  const objectiveSizer = new ResizeObserver(syncWeatherFont);
   objectiveSizer.observe(objectiveLabel);
-  objectiveSizer.observe(objectiveText);
-  document.fonts?.ready.then(sizeObjectiveBoxes);
+  document.fonts?.ready.then(syncWeatherFont);
   const announcements = document.querySelector('#announcement-bar .announcement-label');
   const mountForecast = window.mountClassroomForecast;
   const currentTime = document.createElement('span');
