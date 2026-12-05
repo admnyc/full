@@ -61,7 +61,7 @@
     ['🚶','Preparation','2:00',null],
     ['📖','Overview','10:00','summary'],
     ['👥','Activity','15:00','activity'],
-    ['✎','Application','15:00','practice'],
+    ['✎','Practice','15:00','practice'],
     ['⚑','Closure','5:00','cooldown'],
   ];
   const originalButtons = [...original.querySelectorAll('.objective-phase-segment')];
