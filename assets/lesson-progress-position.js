@@ -32,11 +32,12 @@
       #lesson-progress-left .vertical-phase-icon {font-size:18px}
       #lesson-progress-left .vertical-phase-time {font-size:14px;line-height:18px}
     }
-    html body .header-objective-copy.header-objective-copy:has(#objective-weather-box) {grid-template-columns:max-content minmax(0,1fr) max-content max-content!important}
+    html body .header-objective-copy.header-objective-copy:has(#objective-weather-box) {grid-template-columns:max-content minmax(0,1fr) max-content!important}
     html body .header-objective-copy:has(#objective-weather-box) > #objective-label {align-self:start!important;height:max-content!important;min-height:84px!important}
     html body #objective-weather-box,html body #objective-weather-box * {color:#173c32!important;-webkit-text-fill-color:#173c32!important}
+    html body .header-objective-copy.header-objective-copy:has(#objective-weather-box) > .objective-size-controls {grid-column:3!important;grid-row:3!important;justify-self:center!important;align-self:start!important;margin:4px 0 0!important}
     #objective-weather-box {
-      grid-column:4!important;grid-row:2!important;align-self:start;margin-left:6px;
+      grid-column:3!important;grid-row:2!important;align-self:start;margin-left:6px;
       display:flex;align-items:center;justify-content:center;min-height:0;
       border:1px solid #b2b7bd;border-radius:8px;padding:2px;box-sizing:border-box;
       position:relative;isolation:isolate;background:var(--weather-sky,linear-gradient(#c5e5ff,#edf7ff))!important;border-color:#8db7db;color:#173c32;font:700 var(--weather-font,26px)/1.1 var(--weather-family,Georgia);overflow:hidden;
