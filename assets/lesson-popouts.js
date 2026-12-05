@@ -574,7 +574,7 @@
       const rect = rail.getBoundingClientRect();
       if (rect.width && rect.height > rect.width) return rect;
     }
-    const left = verticalRail('compact-navigation-rail');
+    const left = verticalRail('lesson-progress-left') || verticalRail('compact-navigation-rail');
     const right = verticalRail('presentation-toolbar');
     return {
       left:left && left.right < innerWidth / 2 ? Math.max(0,left.right) : 0,
