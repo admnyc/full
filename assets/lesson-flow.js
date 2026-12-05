@@ -6190,16 +6190,14 @@ new MutationObserver(records=>{if(floatingToolsScanPending||!records.some(record
   move.textContent=$('objective-slide-toggle')?.title||actions[3][0];
   move.setAttribute('aria-label',move.textContent);
  });
- const minimum = -4;
- const maximum = 18;
  const step = 2;
  let adjustment = 0;
  try {
   const saved = Number(localStorage.getItem(storageKey));
-  if (Number.isInteger(saved) && saved >= minimum && saved <= maximum && saved % step === 0) adjustment = saved;
+  if (Number.isInteger(saved)) adjustment = saved;
  } catch (error) {}
 
- let scheduled=false, lastWidth=0, lastCardWidth=0;
+ let scheduled=false, lastWidth=0, lastCardWidth=0, sizes;
  function fitObjective(){
   scheduled=false;
   const cardWidth=note.getBoundingClientRect().width;
@@ -6207,24 +6205,37 @@ new MutationObserver(records=>{if(floatingToolsScanPending||!records.some(record
   lastCardWidth=cardWidth;
   note.toggleAttribute('data-compact-objective',cardWidth<=560);
   objective.title=objective.textContent;
-  objective.style.removeProperty('max-height');
   function setSize(size){
    const fontSize=size+'px';
    objective.style.setProperty('font-size',fontSize,'important');
    note.style.setProperty('--objective-label-size',fontSize);
   }
-  let low=8,high=Math.max(12,Math.min(100,Math.floor(innerHeight*.075))),best=low;
-  while(low<=high){
-   const size=Math.floor((low+high)/2);
-   setSize(size);
-   const lineHeight=parseFloat(getComputedStyle(objective).lineHeight)||size*1.15;
-   if(objective.clientWidth>0&&objective.scrollHeight<=Math.ceil(lineHeight*2)+1){
-    best=size;
-    low=size+1;
-   }else high=size-1;
+  const minimum=8;
+  const preferred=Math.max(12,Math.min(100,Math.floor(innerHeight*.075)));
+  const maximum=Math.min(100,preferred+18);
+  function firstSizeWithLines(lines){
+   let low=minimum,high=maximum+1;
+   while(low<high){
+    const size=Math.floor((low+high)/2);
+    setSize(size);
+    const lineHeight=parseFloat(getComputedStyle(objective).lineHeight)||size*1.15;
+    if(!objective.clientWidth||Math.round(objective.scrollHeight/lineHeight)>=lines)high=size;
+    else low=size+1;
+   }
+   return low;
   }
-  setSize(Math.max(8,best+adjustment));
-  if(!adjustment)objective.style.setProperty('max-height','2lh','important');
+  const lower=firstSizeWithLines(2);
+  const upper=firstSizeWithLines(3)-1;
+  if(lower<=upper){
+   const base=Math.max(lower,Math.min(upper,preferred));
+   const current=Math.max(lower,Math.min(upper,base+adjustment));
+   sizes={lower,upper,base,current};
+   setSize(current);
+  }else{
+   sizes=undefined;
+   // Keep the text visible when this viewport and sentence have no two-line size.
+   setSize(upper<minimum?minimum:preferred);
+  }
   lastWidth=objective.getBoundingClientRect().width;
  }
  function queueObjectiveFit(){
@@ -6232,8 +6243,7 @@ new MutationObserver(records=>{if(floatingToolsScanPending||!records.some(record
  }
  function renderObjectiveSize() {
   note.style.setProperty('--objective-size-adjustment', adjustment + 'px');
-  objective.toggleAttribute('data-auto-fit',adjustment===0);
-  toggle.title = 'Cycle objective text size. Shift-click to go smaller.';
+  toggle.title = 'Increase Objective text size. Shift-click to decrease. Stops at two lines.';
   queueObjectiveFit();
  }
  new MutationObserver(queueObjectiveFit).observe(objective,{childList:true,characterData:true,subtree:true});
@@ -6247,8 +6257,11 @@ new MutationObserver(records=>{if(floatingToolsScanPending||!records.some(record
  document.fonts?.ready.then(queueObjectiveFit);
 
  function changeObjectiveSize(delta) {
-  const next = adjustment + delta;
-  adjustment = next > maximum ? minimum : next < minimum ? maximum : next;
+  if(!sizes)return;
+  const {lower,upper,base,current}=sizes;
+  const next=Math.max(lower,Math.min(upper,current+delta));
+  if(next===current)return;
+  adjustment=next-base;
   renderObjectiveSize();
   try {
    localStorage.setItem(storageKey, String(adjustment));
