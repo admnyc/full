@@ -570,7 +570,9 @@
     for (const card of cards) {
       if (!visible(card)) continue;
       const bounds = card.getBoundingClientRect();
-      if (bounds.bottom > 0 && bounds.top < innerHeight / 2) return bounds.bottom;
+      if (bounds.bottom <= 0 || bounds.top >= innerHeight / 2) continue;
+      const headlines = document.querySelector('html[data-headlines-placement="below"] main.shell > #announcement-bar');
+      return headlines && visible(headlines) ? Math.max(bounds.bottom,headlines.getBoundingClientRect().bottom) : bounds.bottom;
     }
     return 0;
   }
@@ -601,11 +603,16 @@
     const x = Math.max(left,Math.min(state.manualLeft ?? center,right - width));
     const y = Math.max(0,Math.min(top,innerHeight - Math.min(180,innerHeight)));
     const availableHeight = innerHeight - y;
+    const backdrop = {
+      '--focus-backdrop-top':Math.max(0,objectiveBottom())+'px',
+      '--focus-backdrop-left':bounds.left+'px',
+      '--focus-backdrop-right':(innerWidth - bounds.right)+'px'
+    };
+    for (const [name,value] of Object.entries(backdrop)) document.documentElement.style.setProperty(name,value);
     apply(state,{position:'fixed',left:x+'px',top:y+'px',right:'auto',bottom:'auto',margin:'0',transform:'none',
       width:width+'px',height:Math.min(state.preferredHeight ?? availableHeight,availableHeight)+'px',
       'min-width':minWidth+'px','max-width':maxWidth+'px','max-height':availableHeight+'px',
-      '--focus-backdrop-top':Math.max(0,objectiveBottom())+'px',
-      '--focus-backdrop-left':bounds.left+'px','--focus-backdrop-right':(innerWidth - bounds.right)+'px'});
+      ...backdrop});
     state.resizeHandle.style.left = (x + width) + 'px';
     state.resizeHandle.style.top = (y + Math.min(state.preferredHeight ?? availableHeight,availableHeight)) + 'px';
     const stretched = y === 0;
@@ -859,6 +866,7 @@
     for (const node of madeInert) node.inert = false;
     madeInert.clear();
     document.documentElement.classList.remove('nexus-popout-page-locked');
+    for (const edge of ['top','left','right']) document.documentElement.style.removeProperty('--focus-backdrop-'+edge);
   }
 
   function sync() {
