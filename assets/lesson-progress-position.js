@@ -201,12 +201,13 @@
     weatherBox.dataset.weather = kind;
     weatherBox.style.setProperty('--weather-sky',scenes[kind][0]);
     weatherBox.style.setProperty('--weather-art',JSON.stringify(scenes[kind][1]));
-    if (weather) weather.textContent = ({sun:'☀️',cloud:'☁️',rain:'🌧️',snow:'❄️',storm:'⛈️',fog:'🌫️',unknown:'🌤️'}[kind]) + ' ' + (weather.textContent.match(/-?\d+°F/)?.[0] || '');
+    weekday.textContent += ' ' + ({sun:'☀️',cloud:'☁️',rain:'🌧️',snow:'❄️',storm:'⛈️',fog:'🌫️',unknown:'🌤️'}[kind]);
+    if (weather) weather.textContent = weather.textContent.match(/-?\d+°F/)?.[0] || '';
     weatherBox.replaceChildren(trigger || date);
     const weatherTimeLine = document.createElement('span');
     weatherTimeLine.className = 'weather-time-line';
-    if (weather) weatherTimeLine.append(weather);
     weatherTimeLine.append(currentTime);
+    if (weather) weatherTimeLine.append(weather);
     (trigger || weatherBox).append(weatherTimeLine);
     if (objectiveTools) weatherBox.append(objectiveTools);
     updateTime();
