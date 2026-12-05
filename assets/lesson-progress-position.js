@@ -33,7 +33,7 @@
       #lesson-progress-left .vertical-phase-time {font-size:14px;line-height:18px}
     }
     html body .header-objective-copy.header-objective-copy:has(#objective-weather-box) {grid-template-columns:max-content minmax(0,1fr) max-content!important}
-    html body .header-objective-copy:has(#objective-weather-box) > #objective-label {text-transform:uppercase!important;align-self:start!important;height:var(--objective-card-height,106px)!important;min-height:0!important}
+    html body .header-objective-copy:has(#objective-weather-box) > #objective-label {text-transform:uppercase!important;align-self:start!important;height:auto!important;min-height:0!important}
     html body :is(#learning-header,#objective-side-slot) .header-objective-copy > #objective-label#objective-label {
       display:block!important;align-content:center!important;text-align:center!important;
       font-weight:700!important;line-height:1.1!important;letter-spacing:normal!important;
@@ -150,9 +150,11 @@
     objectiveLabel.style.setProperty('line-height','1.1','important');
     const labelStyle = getComputedStyle(objectiveLabel);
     const size = parseFloat(labelStyle.fontSize);
-    const height = Math.max(objectiveText.getBoundingClientRect().height,size * 3.3 + 12);
+    const height = size * 2.2 + 12;
+    objectiveLabel.style.setProperty('height',height + 'px','important');
+    objectiveLabel.style.setProperty('align-self','start','important');
     objectiveCopy.style.setProperty('--objective-card-height',height + 'px');
-    weatherBox.style.setProperty('--weather-font',size + 'px');
+    weatherBox.style.setProperty('--weather-font',Math.min(size,Math.max(12,(height - 18) / 3.3)) + 'px');
     weatherBox.style.setProperty('--weather-family',labelStyle.fontFamily);
     weatherBox.style.width = Math.max(objectiveLabel.getBoundingClientRect().width,size * 7.4) + 'px';
     weatherBox.style.height = height + 'px';
