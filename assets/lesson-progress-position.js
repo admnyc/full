@@ -6,7 +6,7 @@
   const style = document.createElement('style');
   style.textContent = `
     #lesson-progress-left {
-      position:fixed;inset:0 auto 0 0;width:82px;display:flex;flex-direction:column;
+      position:fixed;inset:0 auto 0 0;width:64px;display:flex;flex-direction:column;
       gap:4px;padding:4px;box-sizing:border-box;background:#fff;z-index:2200;
       font-family:Arial,sans-serif;
     }
@@ -54,7 +54,7 @@
     html body[data-progress-position=left] #announcement-bar .announcement-label {
       font:700 13px/1.2 Arial!important;white-space:nowrap!important;padding:6px 10px!important;
     }
-    html body[data-progress-position=left] main.shell.shell {margin-left:82px!important;width:calc(100% - 82px)!important}
+    html body[data-progress-position=left] main.shell.shell {margin-left:64px!important;width:calc(100% - 64px)!important}
     html body[data-progress-position=left] #objective-phase-progress#objective-phase-progress {display:none!important}
   `;
   document.head.append(style);
@@ -81,7 +81,7 @@
     text.textContent = label;
     const clock = document.createElement('span');
     clock.className = 'vertical-phase-time';
-    clock.textContent = time;
+    clock.textContent = time.replace(/:00$/, '');
     button.append(symbol);
     if (phase) button.append(text);
     button.append(clock);
@@ -89,7 +89,8 @@
     const timerSource = source || original.querySelector(i === 0 ? '.lesson-starts-in' : '.school-passing-time');
     function sync() {
       const timeText = timerSource?.querySelector('.objective-phase-time,.passing-time-countdown')?.textContent.trim();
-      clock.textContent = timeText || time;
+      clock.textContent = (timeText || time).replace(/:00$/, '');
+      clock.setAttribute('aria-label',(timeText || time).replace(/:00$/, ' minutes'));
       const current = source?.getAttribute('aria-current') === 'step';
       button.setAttribute('aria-pressed',String(current));
       if (current) button.setAttribute('aria-current','step');
