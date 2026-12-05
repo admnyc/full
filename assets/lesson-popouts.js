@@ -334,7 +334,7 @@
     #face-clock-dialog .face-clock-flow-track {background:var(--site-tint,#edf6f1)}
     #face-clock-dialog #face-clock-flow-progress {background:var(--clock-accent)}
     html body #face-clock-dialog#face-clock-dialog > .face-clock-header.face-clock-header {
-      --clock-button-size:38px;
+      --clock-button-size:44px;
       justify-content:flex-end!important;align-items:center!important;flex-wrap:wrap!important;
     }
     #face-clock-dialog #face-clock-title[hidden] {display:none!important}
@@ -431,7 +431,7 @@
       flex:1 1 0;height:auto!important;max-height:none!important;
     }
     html body [data-nexus-focus-window] .nexus-focus-titlebar>.pane-ink-tools {
-      position:static!important;margin-inline-end:auto;align-self:flex-start;
+      position:static!important;margin-inline-end:0;align-self:center;
     }
     html body [data-nexus-focus-window] .nexus-focus-titlebar>button.nexus-focus-stretch {
       display:inline-grid!important;place-items:center;align-self:flex-start;flex:none;
@@ -999,8 +999,9 @@
         position:sticky!important;top:0!important;z-index:206;
         cursor:grab!important;touch-action:none;user-select:none;
         background:#fff;flex-wrap:wrap!important;border-radius:0!important;
+        align-items:center!important;justify-content:flex-end!important;
       }
-      html body [data-nexus-focus-card] .nexus-focus-titlebar>button:is(.nexus-focus-close,.nexus-focus-stretch) {
+      html body [data-nexus-focus-card] .nexus-focus-titlebar>button {
         display:inline-grid!important;place-items:center;flex:none;
         box-sizing:border-box!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;padding:6px!important;border:1px solid var(--site-border,#91b7c0);
         border-radius:6px;background:var(--site-surface,#fff);color:var(--site-ink,#173451);
