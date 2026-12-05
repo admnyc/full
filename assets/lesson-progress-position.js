@@ -70,6 +70,7 @@
       margin:0!important;border:0!important;background:transparent!important;color:#173c32!important;
       font:700 var(--weather-font,26px)/1.1 var(--weather-family,Georgia)!important;white-space:normal!important;
     }
+    #objective-weather-box .weather-time-line {display:flex;align-items:center;justify-content:center;gap:12px;white-space:nowrap}
     #objective-weather-box span {font:700 var(--weather-font,26px)/1.1 var(--weather-family,Georgia)!important}
     html body[data-progress-position=left] #announcement-bar .announcement-label {
       font:700 13px/1.2 Arial!important;white-space:nowrap!important;padding:6px 10px!important;
@@ -154,7 +155,7 @@
     objectiveCopy.style.setProperty('--objective-card-height',height + 'px');
     weatherBox.style.setProperty('--weather-font',size + 'px');
     weatherBox.style.setProperty('--weather-family',labelStyle.fontFamily);
-    weatherBox.style.width = Math.max(objectiveLabel.getBoundingClientRect().width,size * 7.4) + 'px';
+    weatherBox.style.width = Math.max(objectiveLabel.getBoundingClientRect().width,size * 10.5) + 'px';
     weatherBox.style.height = height + 'px';
   }
   const objectiveSizer = new ResizeObserver(sizeObjectiveBoxes);
@@ -202,7 +203,11 @@
     weatherBox.style.setProperty('--weather-art',JSON.stringify(scenes[kind][1]));
     if (weather) weather.textContent = ({sun:'☀️',cloud:'☁️',rain:'🌧️',snow:'❄️',storm:'⛈️',fog:'🌫️',unknown:'🌤️'}[kind]) + ' ' + (weather.textContent.match(/-?\d+°F/)?.[0] || '');
     weatherBox.replaceChildren(trigger || date);
-    (trigger || weatherBox).append(currentTime);
+    const weatherTimeLine = document.createElement('span');
+    weatherTimeLine.className = 'weather-time-line';
+    if (weather) weatherTimeLine.append(weather);
+    weatherTimeLine.append(currentTime);
+    (trigger || weatherBox).append(weatherTimeLine);
     if (objectiveTools) weatherBox.append(objectiveTools);
     updateTime();
     label.textContent = 'Announcements';
