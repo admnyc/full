@@ -22,3 +22,8 @@ html body #learning-header #objective-phase-progress#objective-phase-progress {
  margin-block:0!important;padding-block:0!important;row-gap:0!important;
 }
 html body #learning-header .lesson-objective-row {gap:0!important}
+html:not([data-headlines-hidden="true"]) body:not(.nexus-assessment-child) main.shell > #announcement-bar#announcement-bar {
+ display:flex!important;visibility:visible!important;opacity:1!important;
+ height:auto!important;min-height:36px!important;max-height:none!important;
+ flex:0 0 auto!important;margin:0!important;
+}
