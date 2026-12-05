@@ -70,7 +70,8 @@
       margin:0!important;border:0!important;background:transparent!important;color:#173c32!important;
       font:700 var(--weather-font,26px)/1.1 var(--weather-family,Georgia)!important;white-space:normal!important;
     }
-    #objective-weather-box .weather-time-line {display:flex;align-items:center;justify-content:center;gap:12px;white-space:nowrap}
+    #objective-weather-box .weather-date-and-time {display:flex;flex-direction:column;align-items:flex-start;gap:3px;white-space:nowrap}
+    #objective-weather-box .weather-time-line {display:flex;align-items:center}
     #objective-weather-box span {font:700 var(--weather-font,26px)/1.1 var(--weather-family,Georgia)!important}
     html body[data-progress-position=left] #announcement-bar .announcement-label {
       font:700 13px/1.2 Arial!important;white-space:nowrap!important;padding:6px 10px!important;
@@ -180,13 +181,7 @@
     const part = type => dateParts.find(value => value.type === type)?.value || '';
     const weekday = document.createElement('span');
     weekday.textContent = part('weekday').toUpperCase() + ', ' + part('month').toUpperCase() + ' ' + part('day');
-    const calendarDate = document.createElement('span');
-    calendarDate.textContent = part('month').toUpperCase() + ' ' + part('day');
     dateNode.replaceChildren(weekday);
-    dateNode.style.display = 'flex';
-    dateNode.style.flexDirection = 'column';
-    dateNode.style.alignItems = 'center';
-    dateNode.style.whiteSpace = 'nowrap';
     const conditions = weather?.title || '';
     const kind = /thunder/i.test(conditions) ? 'storm' : /snow|ice|sleet/i.test(conditions) ? 'snow' : /rain|drizzle|shower/i.test(conditions) ? 'rain' : /fog|mist/i.test(conditions) ? 'fog' : /cloud|overcast/i.test(conditions) ? 'cloud' : /clear|sun/i.test(conditions) ? 'sun' : 'unknown';
     const scenes = {
@@ -205,12 +200,15 @@
     weatherIcon.setAttribute('aria-hidden','true');
     weatherIcon.textContent = ({sun:'☀️',cloud:'☁️',rain:'🌧️',snow:'❄️',storm:'⛈️',fog:'🌫️',unknown:'🌤️'}[kind]);
     if (weather) weather.textContent = weather.textContent.match(/-?\d+°F/)?.[0] || '';
-    weatherBox.replaceChildren(trigger || date);
     const weatherTimeLine = document.createElement('span');
     weatherTimeLine.className = 'weather-time-line';
     weatherTimeLine.append(currentTime,weatherIcon);
     if (weather) weatherTimeLine.append(weather);
-    (trigger || weatherBox).append(weatherTimeLine);
+    const weatherDateAndTime = document.createElement('span');
+    weatherDateAndTime.className = 'weather-date-and-time';
+    weatherDateAndTime.append(dateNode,weatherTimeLine);
+    if (trigger) trigger.replaceChildren(weatherDateAndTime);
+    weatherBox.replaceChildren(trigger || weatherDateAndTime);
     if (objectiveTools) weatherBox.append(objectiveTools);
     updateTime();
     label.textContent = 'Announcements';
