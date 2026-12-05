@@ -147,6 +147,7 @@
   const objectiveTools = objectiveCopy.querySelector('.objective-size-controls');
   const objectiveText = document.getElementById('objective-text');
   function sizeObjectiveBoxes() {
+    objectiveLabel.style.setProperty('line-height','1.1','important');
     const labelStyle = getComputedStyle(objectiveLabel);
     const size = parseFloat(labelStyle.fontSize);
     const height = Math.max(objectiveText.getBoundingClientRect().height,size * 3.3 + 12);
