@@ -13,7 +13,7 @@
     #lesson-progress-left > button {
       display:grid;grid-template-rows:22px minmax(0,1fr) 20px;align-items:center;
       justify-items:center;min-height:0;flex:1;gap:5px;width:100%;padding:7px 4px;
-      box-sizing:border-box;border:1px solid #a5c0b1;border-radius:8px;
+      box-sizing:border-box;border:1px solid #a5c0b1;border-radius:0;
       background:var(--site-objective,#155381);color:#fff;cursor:pointer;overflow:hidden;
     }
     #lesson-progress-left > button[aria-pressed=true] {box-shadow:inset -4px 0 #fff}
