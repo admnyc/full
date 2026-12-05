@@ -380,7 +380,7 @@
       overflow:hidden!important;overscroll-behavior:none;
     }
     html body [data-nexus-focus-window] {
-      overscroll-behavior:contain;
+      overscroll-behavior:contain;border-radius:16px!important;
     }
     ${toolStyles}
     ${contentZoomStyles(scalablePanel)}
@@ -449,6 +449,14 @@
     html body #nexus-print-center>.nexus-focus-titlebar>.nexus-focus-close {margin-inline-start:auto}
     html body [data-nexus-focus-window] .nexus-focus-titlebar>button.nexus-focus-close {
       order:0!important;flex:none;align-self:flex-start;
+    }
+    html body [data-nexus-focus-window] .nexus-focus-titlebar > button:is(.nexus-focus-close,.nexus-focus-stretch),
+    html body [data-nexus-focus-window] .nexus-focus-titlebar > .heading-controls-menu > summary {
+      display:inline-grid!important;place-items:center!important;box-sizing:border-box!important;
+      width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;
+      max-width:44px!important;max-height:44px!important;padding:6px!important;margin-block:0!important;
+      border:1px solid var(--site-border,#91b7c0)!important;border-radius:6px!important;
+      font:20px/1 Arial,sans-serif!important;align-self:flex-start!important;
     }
     html body button.nexus-focus-toggle {display:none!important}
     html body :is(${focusPanels}):not(:is(${fullscreen})) button.nexus-focus-toggle {
@@ -786,6 +794,15 @@
       state.placeholderTitle?.classList.add('nexus-focus-image-label');
     }
     installWindowControls(state);
+    state.controlRestores = [];
+    for (const control of state.bar.querySelectorAll('.nexus-focus-close,.nexus-focus-stretch,.heading-controls-menu > summary')) {
+      for (const [property,value] of Object.entries({width:'44px',height:'44px','min-width':'44px','min-height':'44px','max-width':'44px','max-height':'44px','box-sizing':'border-box',padding:'6px'})) {
+        const before = control.style.getPropertyValue(property);
+        const priority = control.style.getPropertyPriority(property);
+        state.controlRestores.push(() => before ? control.style.setProperty(property,before,priority) : control.style.removeProperty(property));
+        control.style.setProperty(property,value,'important');
+      }
+    }
     installResizeHandle(state);
     apply(state,{'box-sizing':'border-box',resize:'none',background:'#fff',
       '--popout-paper':'#fff','min-height':'min(180px,100vh)'});
@@ -811,6 +828,7 @@
     const {panel,bar} = state;
     active = null;
     state.stopSizing();
+    state.controlRestores?.forEach(restore => restore());
     bar.classList.remove('nexus-focus-titlebar','nexus-focus-sticky');
     state.placeholderTitle?.classList.remove('nexus-focus-image-label');
     state.stretch?.remove();
@@ -976,12 +994,17 @@
       }
       html body [data-nexus-focus-card] .nexus-focus-titlebar>button:is(.nexus-focus-close,.nexus-focus-stretch) {
         display:inline-grid!important;place-items:center;flex:none;
-        width:36px;height:36px;padding:4px;border:1px solid var(--site-border,#91b7c0);
+        box-sizing:border-box!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;padding:6px!important;border:1px solid var(--site-border,#91b7c0);
         border-radius:6px;background:var(--site-surface,#fff);color:var(--site-ink,#173451);
         font:20px Arial,sans-serif;cursor:pointer;
       }
       html body [data-nexus-focus-card] .nexus-focus-titlebar>.nexus-focus-close {margin-inline-start:auto!important}
       html body [data-nexus-focus-card] .nexus-focus-titlebar>.heading-controls-menu {margin-inline:0!important}
+      html body [data-nexus-focus-card] .nexus-focus-titlebar>.heading-controls-menu>summary {
+        box-sizing:border-box!important;width:44px!important;height:44px!important;
+        min-width:44px!important;min-height:44px!important;padding:6px!important;
+        display:inline-grid!important;place-items:center!important;font:20px/1 Arial!important;
+      }
       html body [data-nexus-focus-card] .nexus-focus-stretch svg {width:20px;height:20px;pointer-events:none}
     `;
     doc.head.append(style);
