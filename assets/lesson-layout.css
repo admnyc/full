@@ -10,3 +10,15 @@ html body:is(.tools-third-pane,.calculator-docked,.browser-third-pane,.writing-b
  grid-template-columns:0 minmax(0,1fr) var(--manual-pane3-width,var(--calculator-pane-default,var(--calculator-pane-width,280px)))!important;
 }
 html body #lesson-panes#lesson-panes > #materials-dialog {grid-column:2!important}
+html body main.shell > #learning-header#learning-header,
+html body #learning-header .lesson-objective-row,
+html body #learning-header .admin-objective {
+ margin-block:0!important;padding-block:0!important;row-gap:0!important;min-height:0!important;
+}
+html body #learning-header .header-objective-copy.header-objective-copy {
+ margin-block:0!important;
+}
+html body #learning-header #objective-phase-progress#objective-phase-progress {
+ margin-block:0!important;padding-block:0!important;row-gap:0!important;
+}
+html body #learning-header .lesson-objective-row {gap:0!important}
