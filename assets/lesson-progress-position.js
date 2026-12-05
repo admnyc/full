@@ -6,18 +6,19 @@
   const style = document.createElement('style');
   style.textContent = `
     #lesson-progress-left {
+      --phase-background:color-mix(in srgb,var(--site-objective,#155381) 88%,white);
       position:fixed;inset:0 auto 0 0;width:64px;display:flex;flex-direction:column;
-      gap:0;padding:0;box-sizing:border-box;background:var(--site-objective,#155381);z-index:2200;
-      font-family:Arial,sans-serif;
+      gap:0;padding:0;box-sizing:border-box;background:var(--phase-background);z-index:2200;
+      font-family:var(--phase-font-family,Georgia,serif);
     }
     #lesson-progress-left > button {
       display:grid;grid-template-rows:22px minmax(0,1fr) 20px;align-items:center;
       justify-items:center;min-height:0;flex:1;gap:5px;width:100%;padding:7px 4px;
       box-sizing:border-box;border:1px solid #a5c0b1;border-radius:0;
-      background:var(--site-objective,#155381);color:#fff;cursor:pointer;overflow:hidden;
+      background:var(--phase-background);color:#fff;font-family:inherit;cursor:pointer;overflow:hidden;
     }
     #lesson-progress-left > button[aria-pressed=true] {box-shadow:inset -4px 0 #fff}
-    #lesson-progress-left > button.active {background:linear-gradient(to bottom,#ffffff30 var(--phase-progress),transparent var(--phase-progress)),var(--site-objective,#155381)}
+    #lesson-progress-left > button.active {background:linear-gradient(to bottom,#ffffff30 var(--phase-progress),transparent var(--phase-progress)),var(--phase-background)}
     #lesson-progress-left .vertical-phase-icon {font-size:22px;line-height:1}
     #lesson-progress-left .vertical-phase-label {
       writing-mode:vertical-rl;text-orientation:mixed;font-size:20px;font-weight:700;
@@ -163,6 +164,10 @@
     objectiveCopy.style.setProperty('--objective-label-size',fontSize);
     objectiveCopy.style.setProperty('--objective-label-weight',fontWeight);
     objectiveCopy.style.setProperty('--objective-label-line-height',lineHeight);
+    if (rail.style.getPropertyValue('--phase-font-family') !== fontFamily) {
+      rail.style.setProperty('--phase-font-family',fontFamily);
+      fitLabels();
+    }
   }
   new MutationObserver(syncObjectiveTypography).observe(objectiveText,{attributes:true,attributeFilter:['style']});
   new ResizeObserver(() => requestAnimationFrame(syncObjectiveTypography)).observe(objectiveText);
