@@ -33,7 +33,7 @@
       #lesson-progress-left .vertical-phase-time {font-size:14px;line-height:18px}
     }
     html body .header-objective-copy.header-objective-copy:has(#objective-weather-box) {grid-template-columns:max-content minmax(0,1fr) max-content!important}
-    html body .header-objective-copy:has(#objective-weather-box) > #objective-label {align-self:start!important;height:max-content!important;min-height:84px!important}
+    html body .header-objective-copy:has(#objective-weather-box) > #objective-label {align-self:start!important;height:var(--objective-card-height,106px)!important;min-height:0!important}
     html body #objective-weather-box,html body #objective-weather-box * {color:#173c32!important;-webkit-text-fill-color:#173c32!important}
     html body :is(#learning-header,#objective-side-slot) .header-objective-copy.header-objective-copy:has(#objective-weather-box) > .objective-size-controls {grid-column:3!important;grid-row:3!important;justify-self:center!important;align-self:start!important;margin:4px 0 0!important}
     #objective-weather-box {
@@ -127,14 +127,22 @@
   rail.firstElementChild.remove();
   const objectiveLabel = document.getElementById('objective-label');
   objectiveLabel.closest('.header-objective-copy').append(weatherBox);
-  new ResizeObserver(() => {
+  const objectiveCopy = objectiveLabel.closest('.header-objective-copy');
+  const objectiveText = document.getElementById('objective-text');
+  function sizeObjectiveBoxes() {
     const labelStyle = getComputedStyle(objectiveLabel);
     const size = parseFloat(labelStyle.fontSize);
+    const height = Math.max(objectiveText.getBoundingClientRect().height,size * 3.3 + 12);
+    objectiveCopy.style.setProperty('--objective-card-height',height + 'px');
     weatherBox.style.setProperty('--weather-font',size + 'px');
     weatherBox.style.setProperty('--weather-family',labelStyle.fontFamily);
     weatherBox.style.width = Math.max(objectiveLabel.getBoundingClientRect().width,size * 7.4) + 'px';
-    weatherBox.style.height = Math.max(objectiveLabel.getBoundingClientRect().height,size * 3.3 + 20) + 'px';
-  }).observe(objectiveLabel);
+    weatherBox.style.height = height + 'px';
+  }
+  const objectiveSizer = new ResizeObserver(sizeObjectiveBoxes);
+  objectiveSizer.observe(objectiveLabel);
+  objectiveSizer.observe(objectiveText);
+  document.fonts?.ready.then(sizeObjectiveBoxes);
   const announcements = document.querySelector('#announcement-bar .announcement-label');
   const mountForecast = window.mountClassroomForecast;
   const currentTime = document.createElement('span');
