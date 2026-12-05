@@ -1296,6 +1296,22 @@ function openLessonTitle(trigger,lessonCode){
  panel.querySelector('[data-close]').focus({preventScroll:true});
 }
 
+function placeObjectiveLessonLine(){
+ const line=$('objective-lesson-line');
+ const objective=$('objective-text');
+ const ticker=$('announcement-bar')?.querySelector('.announcement-viewport');
+ if(!line||!objective)return;
+ const inHeadlines=ticker&&document.documentElement.dataset.headlinesHidden!=='true'&&
+  !document.body.matches('.nexus-assessment-child,.materials-overlay-open,[data-lesson-display="lesson"]');
+ if(inHeadlines){
+  if(ticker.previousElementSibling!==line)ticker.before(line);
+ }else if(line.parentElement!==objective.parentElement){
+  objective.after(line);
+ }
+}
+new MutationObserver(placeObjectiveLessonLine).observe(document.documentElement,{attributeFilter:['data-headlines-hidden']});
+new MutationObserver(placeObjectiveLessonLine).observe(document.body,{attributeFilter:['class','data-lesson-display']});
+
 function syncObjectiveLessonLine(){
  if(!selectedLesson)return;
  let line=$('objective-lesson-line');
@@ -1304,6 +1320,7 @@ function syncObjectiveLessonLine(){
   line.id='objective-lesson-line';
   $('objective-text').after(line);
  }
+ placeObjectiveLessonLine();
  const course=$('course-select').value;
  const prefix={'Algebra 1':'A1','Algebra 2':'A2','Geometry':'GE'}[course]||course;
  const lessonCode='IM.'+prefix+'.U'+$('unit-select').value+'.L'+selectedLesson.number;
