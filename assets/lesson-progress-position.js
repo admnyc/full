@@ -35,7 +35,7 @@
     html body .header-objective-copy.header-objective-copy:has(#objective-weather-box) {grid-template-columns:max-content minmax(0,1fr) max-content!important}
     html body .header-objective-copy:has(#objective-weather-box) > #objective-label {align-self:start!important;height:max-content!important;min-height:84px!important}
     html body #objective-weather-box,html body #objective-weather-box * {color:#173c32!important;-webkit-text-fill-color:#173c32!important}
-    html body .header-objective-copy.header-objective-copy:has(#objective-weather-box) > .objective-size-controls {grid-column:3!important;grid-row:3!important;justify-self:center!important;align-self:start!important;margin:4px 0 0!important}
+    html body :is(#learning-header,#objective-side-slot) .header-objective-copy.header-objective-copy:has(#objective-weather-box) > .objective-size-controls {grid-column:3!important;grid-row:3!important;justify-self:center!important;align-self:start!important;margin:4px 0 0!important}
     #objective-weather-box {
       grid-column:3!important;grid-row:2!important;align-self:start;margin-left:6px;
       display:flex;align-items:center;justify-content:center;min-height:0;
