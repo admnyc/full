@@ -39,16 +39,21 @@
       grid-column:4!important;grid-row:2!important;align-self:start;margin-left:6px;
       display:flex;align-items:center;justify-content:center;min-height:0;
       border:1px solid #b2b7bd;border-radius:8px;padding:2px;box-sizing:border-box;
-      background:#d7ebff!important;border-color:#8db7db;color:#173c32;font:700 12px/1.3 Arial;overflow:hidden;
+      position:relative;isolation:isolate;background:var(--weather-sky,linear-gradient(#c5e5ff,#edf7ff))!important;border-color:#8db7db;color:#173c32;font:700 var(--weather-font,26px)/1.1 var(--weather-family,Georgia);overflow:hidden;
+    }
+    #objective-weather-box::before {
+      content:var(--weather-art,'');position:absolute;inset:0;z-index:-1;
+      display:flex;align-items:center;justify-content:center;font-size:82px;
+      opacity:.24;white-space:pre-wrap;line-height:1;pointer-events:none;
     }
     #objective-weather-box > button {
       position:static!important;display:flex!important;flex-direction:column!important;
       align-items:center!important;justify-content:center!important;gap:3px!important;
       width:100%!important;min-width:0!important;height:100%!important;padding:2px!important;
       margin:0!important;border:0!important;background:transparent!important;color:#173c32!important;
-      font:700 12px/1.3 Arial!important;white-space:normal!important;
+      font:700 var(--weather-font,26px)/1.1 var(--weather-family,Georgia)!important;white-space:normal!important;
     }
-    #objective-weather-box span {font:700 12px/1.3 Arial!important}
+    #objective-weather-box span {font:700 var(--weather-font,26px)/1.1 var(--weather-family,Georgia)!important}
     html body[data-progress-position=left] #announcement-bar .announcement-label {
       font:700 13px/1.2 Arial!important;white-space:nowrap!important;padding:6px 10px!important;
     }
@@ -122,8 +127,12 @@
   const objectiveLabel = document.getElementById('objective-label');
   objectiveLabel.closest('.header-objective-copy').append(weatherBox);
   new ResizeObserver(() => {
-    weatherBox.style.width = objectiveLabel.getBoundingClientRect().width + 'px';
-    weatherBox.style.height = objectiveLabel.getBoundingClientRect().height + 'px';
+    const labelStyle = getComputedStyle(objectiveLabel);
+    const size = parseFloat(labelStyle.fontSize);
+    weatherBox.style.setProperty('--weather-font',size + 'px');
+    weatherBox.style.setProperty('--weather-family',labelStyle.fontFamily);
+    weatherBox.style.width = Math.max(objectiveLabel.getBoundingClientRect().width,size * 5.8) + 'px';
+    weatherBox.style.height = Math.max(objectiveLabel.getBoundingClientRect().height,size * 4.4 + 20) + 'px';
   }).observe(objectiveLabel);
   const announcements = document.querySelector('#announcement-bar .announcement-label');
   const mountForecast = window.mountClassroomForecast;
@@ -150,6 +159,21 @@
     dateNode.style.flexDirection = 'column';
     dateNode.style.alignItems = 'center';
     dateNode.style.whiteSpace = 'nowrap';
+    const conditions = weather?.title || '';
+    const kind = /thunder/i.test(conditions) ? 'storm' : /snow|ice|sleet/i.test(conditions) ? 'snow' : /rain|drizzle|shower/i.test(conditions) ? 'rain' : /fog|mist/i.test(conditions) ? 'fog' : /cloud|overcast/i.test(conditions) ? 'cloud' : /clear|sun/i.test(conditions) ? 'sun' : 'unknown';
+    const scenes = {
+      sun:['linear-gradient(145deg,#ffe792,#9ddcff)','☀️'],
+      cloud:['linear-gradient(#b5cfdf,#edf2f5)','☁️ ☁️'],
+      rain:['linear-gradient(#a8c2d8,#d7e9f4)','🌧️'],
+      snow:['linear-gradient(#ccdfef,#fff)','❄️ ❄️ ❄️'],
+      storm:['linear-gradient(#a5b3ce,#dce3f2)','⛈️'],
+      fog:['linear-gradient(#cbd4d9,#f0f2f3)','🌫️'],
+      unknown:['linear-gradient(#c5e5ff,#edf7ff)','']
+    };
+    weatherBox.dataset.weather = kind;
+    weatherBox.style.setProperty('--weather-sky',scenes[kind][0]);
+    weatherBox.style.setProperty('--weather-art',JSON.stringify(scenes[kind][1]));
+    if (weather) weather.textContent = ({sun:'☀️',cloud:'☁️',rain:'🌧️',snow:'❄️',storm:'⛈️',fog:'🌫️',unknown:'🌤️'}[kind]) + ' ' + (weather.textContent.match(/-?\d+°F/)?.[0] || '');
     weatherBox.replaceChildren(trigger || date);
     (trigger || weatherBox).append(currentTime);
     updateTime();
