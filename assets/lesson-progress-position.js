@@ -33,16 +33,14 @@
       #lesson-progress-left .vertical-phase-time {font-size:14px;line-height:18px}
     }
     html body .header-objective-copy.header-objective-copy:has(#objective-weather-box) {grid-template-columns:max-content minmax(0,1fr) max-content!important}
-    html body .header-objective-copy:has(#objective-weather-box) > #objective-label {text-transform:uppercase!important;align-self:start!important;min-height:0!important}
-    html body :is(#learning-header,#objective-side-slot) .header-objective-copy > #objective-label#objective-label {
-      display:block!important;align-content:center!important;text-align:center!important;
-      font-weight:700!important;line-height:1.1!important;letter-spacing:normal!important;
-      padding:6px 12px!important;margin:0!important;box-sizing:border-box!important;
-      white-space:nowrap!important;
-    }
-    html body :is(#learning-header,#objective-side-slot) .header-objective-copy:has(> #objective-weather-box:not([hidden])) > #objective-label#objective-label {
+    html body :is(#learning-header,#objective-side-slot) .header-objective-copy:has(> #objective-text) > #objective-label#objective-label {
+      display:block!important;white-space:nowrap!important;text-transform:none!important;letter-spacing:normal!important;
       height:auto!important;min-height:0!important;align-self:start!important;align-content:start!important;text-align:left!important;
-      line-height:calc(1.1em + 2px)!important;padding:2px 4px 0!important;border-width:1px!important;
+      font-family:var(--objective-label-family,Georgia,serif)!important;
+      font-size:var(--objective-label-size,26px)!important;
+      font-weight:var(--objective-label-weight,700)!important;
+      line-height:var(--objective-label-line-height,1.15)!important;
+      padding:0 4px!important;margin:0!important;border-width:1px!important;box-sizing:border-box!important;
     }
     html body #objective-weather-box,html body #objective-weather-box * {color:#173c32!important;-webkit-text-fill-color:#173c32!important}
     html body #objective-weather-box > .objective-size-controls {
@@ -57,6 +55,8 @@
       right:0!important;left:auto!important;
     }
     #objective-weather-box {
+      --weather-font:calc(var(--objective-base-size,26px) + var(--objective-size-adjustment,0px));
+      --weather-family:var(--objective-label-family,Georgia,serif);
       grid-column:3!important;grid-row:2!important;align-self:start;justify-self:start;
       display:grid;grid-template-columns:max-content max-content 1fr;grid-template-rows:auto auto;row-gap:2px;
       border:1px solid #8db7db;border-radius:8px;padding:2px 4px;box-sizing:border-box;
@@ -156,14 +156,17 @@
   objectiveLabel.closest('.header-objective-copy').append(weatherBox);
   const objectiveCopy = objectiveLabel.closest('.header-objective-copy');
   const objectiveTools = objectiveCopy.querySelector('.objective-size-controls');
-  function syncWeatherFont() {
-    const labelStyle = getComputedStyle(objectiveLabel);
-    weatherBox.style.setProperty('--weather-font',labelStyle.fontSize);
-    weatherBox.style.setProperty('--weather-family',labelStyle.fontFamily);
+  const objectiveText = document.getElementById('objective-text');
+  function syncObjectiveTypography() {
+    const {fontFamily,fontSize,fontWeight,lineHeight} = getComputedStyle(objectiveText);
+    objectiveCopy.style.setProperty('--objective-label-family',fontFamily);
+    objectiveCopy.style.setProperty('--objective-label-size',fontSize);
+    objectiveCopy.style.setProperty('--objective-label-weight',fontWeight);
+    objectiveCopy.style.setProperty('--objective-label-line-height',lineHeight);
   }
-  const objectiveSizer = new ResizeObserver(syncWeatherFont);
-  objectiveSizer.observe(objectiveLabel);
-  document.fonts?.ready.then(syncWeatherFont);
+  new MutationObserver(syncObjectiveTypography).observe(objectiveText,{attributes:true,attributeFilter:['style']});
+  new ResizeObserver(() => requestAnimationFrame(syncObjectiveTypography)).observe(objectiveText);
+  document.fonts?.ready.then(syncObjectiveTypography);
   const announcements = document.querySelector('#announcement-bar .announcement-label');
   const mountForecast = window.mountClassroomForecast;
   const currentTime = document.createElement('span');
