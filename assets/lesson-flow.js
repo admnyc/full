@@ -292,6 +292,7 @@ const websiteThemes={
  brooklynNexus:{name:'Brooklyn Nexus · Burgundy & Teal',objective:'#721A31',accent:'#258476',tint:'#E2F3EF',surface:'#FDF7DF',border:'#8DB9B0',ink:'#131838'},
 
  ocean:{name:'Ocean Blue',objective:'#155381',accent:'#195881',tint:'#e2f2fc',surface:'#f5faff',border:'#91b7d1',ink:'#163b59'},
+ adventSnow:{name:'Advent Snow',objective:'#16486c',accent:'#1b587e',tint:'#e4f5fc',surface:'#f5fbff',border:'#91bdd3',ink:'#143952'},
  schoolTeal:{name:'Brooklyn Nexus · Teal & Sage',objective:'#074B61',accent:'#075569',tint:'#DCE6D9',surface:'#F6F3E8',border:'#9CB3A5',ink:'#163D43'},
  forest:{name:'Forest Green',objective:'#25583f',accent:'#2b6045',tint:'#e3f2e8',surface:'#f5faf6',border:'#9abfa8',ink:'#1d4231'},
  plum:{name:'Lavender & Plum',objective:'#663a78',accent:'#68477f',tint:'#f1e7fa',surface:'#fbf7fd',border:'#bca4ce',ink:'#442956'},
@@ -6204,31 +6205,27 @@ new MutationObserver(records=>{if(floatingToolsScanPending||!records.some(record
   const cardWidth=note.getBoundingClientRect().width;
   if(!cardWidth)return;
   lastCardWidth=cardWidth;
-  const compact=cardWidth<=560;
-  note.toggleAttribute('data-compact-objective',compact);
-  const width=objective.getBoundingClientRect().width;
-  if(!width)return;
-  lastWidth=width;
+  note.toggleAttribute('data-compact-objective',cardWidth<=560);
   objective.title=objective.textContent;
   objective.style.removeProperty('max-height');
-  if(compact){
-   const preferred=Math.max(18,Math.min(26,Math.round(width/15)));
-   objective.style.setProperty('font-size',Math.max(12,Math.min(30,preferred+adjustment))+'px','important');
-   return;
+  function setSize(size){
+   const fontSize=size+'px';
+   objective.style.setProperty('font-size',fontSize,'important');
+   note.style.setProperty('--objective-label-size',fontSize);
   }
-  const preferred=width<420?28:40;
-  let low=12,high=preferred,best=low;
+  let low=8,high=Math.max(12,Math.min(100,Math.floor(innerHeight*.075))),best=low;
   while(low<=high){
    const size=Math.floor((low+high)/2);
-   objective.style.setProperty('font-size',size+'px','important');
+   setSize(size);
    const lineHeight=parseFloat(getComputedStyle(objective).lineHeight)||size*1.15;
-   if(objective.scrollHeight<=Math.ceil(lineHeight*2)+1){
+   if(objective.clientWidth>0&&objective.scrollHeight<=Math.ceil(lineHeight*2)+1){
     best=size;
     low=size+1;
    }else high=size-1;
   }
-  objective.style.setProperty('font-size',Math.max(12,best+adjustment)+'px','important');
+  setSize(Math.max(8,best+adjustment));
   if(!adjustment)objective.style.setProperty('max-height','2lh','important');
+  lastWidth=objective.getBoundingClientRect().width;
  }
  function queueObjectiveFit(){
   if(!scheduled){scheduled=true;requestAnimationFrame(fitObjective);}
