@@ -325,7 +325,9 @@ try{
 }catch(e){}
 function applyWebsiteTheme(){
  const root=document.documentElement;
+ const adventChanged=(root.dataset.websiteTheme==='adventSnow')!==(websiteTheme==='adventSnow');
  root.dataset.websiteTheme=websiteTheme;
+ if(adventChanged)updateObjectiveLabel();
  for(const name of websiteThemeVariables){
   const value=websiteThemes[websiteTheme][name];
   if(value)root.style.setProperty('--site-'+name,value);
@@ -1639,7 +1641,12 @@ function updateObjectiveLabel(){
   label.append(document.createTextNode(course));
   label.append(document.createElement('br'));
  }
- label.append(document.createTextNode('Objective '));
+ if(websiteTheme==='adventSnow'){
+  const initial=document.createElement('span');
+  initial.className='objective-snow-initial';
+  initial.textContent='O';
+  label.append(initial,'bjective ');
+ }else label.append('Objective ');
  label.title='What students will demonstrate by the end of the lesson.';
 }
 
