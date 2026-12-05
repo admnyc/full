@@ -394,7 +394,7 @@
     .nexus-focus-resize svg {width:100%;height:100%;pointer-events:none}
     html body [data-nexus-focus-window] > .floating-resize-grip {display:none!important}
     html body [data-nexus-focus-window]::backdrop {
-      background:#fff!important;touch-action:none;
+      background:var(--site-tint,#e1f5ef)!important;touch-action:none;
       inset:var(--focus-backdrop-top,0px) var(--focus-backdrop-right,0px) 0 var(--focus-backdrop-left,0px);
     }
     html body [data-nexus-focus-window] .nexus-focus-titlebar {
