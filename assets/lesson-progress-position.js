@@ -132,6 +132,18 @@
     mountForecast(label,date,weather);
     if (document.body.dataset.progressPosition !== 'left') return;
     const trigger = label.querySelector('#classroom-forecast-trigger');
+    const dateNode = trigger?.querySelector('.fixed-headline-date') || date;
+    const dateParts = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',month:'short',day:'numeric'}).formatToParts(new Date());
+    const part = type => dateParts.find(value => value.type === type)?.value || '';
+    const weekday = document.createElement('span');
+    weekday.textContent = part('weekday').toUpperCase();
+    const calendarDate = document.createElement('span');
+    calendarDate.textContent = part('month').toUpperCase() + ' ' + part('day');
+    dateNode.replaceChildren(weekday,calendarDate);
+    dateNode.style.display = 'flex';
+    dateNode.style.flexDirection = 'column';
+    dateNode.style.alignItems = 'center';
+    dateNode.style.whiteSpace = 'nowrap';
     weatherBox.replaceChildren(trigger || date);
     (trigger || weatherBox).append(currentTime);
     updateTime();
