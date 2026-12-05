@@ -42,8 +42,8 @@
     }
     html body #objective-weather-box,html body #objective-weather-box * {color:#173c32!important;-webkit-text-fill-color:#173c32!important}
     html body #objective-weather-box > .objective-size-controls {
-      position:absolute!important;right:3px!important;bottom:3px!important;
-      margin:0!important;z-index:5!important;
+      position:relative!important;grid-column:2;grid-row:1;align-self:center;
+      margin:0 0 0 4px!important;z-index:5!important;
     }
     html body #objective-weather-box #objective-actions-menu > summary {
       width:26px!important;height:26px!important;min-height:26px!important;
@@ -53,25 +53,29 @@
       right:0!important;left:auto!important;
     }
     #objective-weather-box {
-      grid-column:3!important;grid-row:2!important;align-self:start;margin-left:6px;
-      display:flex;align-items:center;justify-content:center;min-height:0;
-      border:1px solid #b2b7bd;border-radius:8px;padding:2px;box-sizing:border-box;
-      position:relative;isolation:isolate;background:var(--weather-sky,linear-gradient(#c5e5ff,#edf7ff))!important;border-color:#8db7db;color:#173c32;font:700 var(--weather-font,26px)/1.1 var(--weather-family,Georgia);overflow:visible;
+      grid-column:3!important;grid-row:2!important;align-self:start;justify-self:start;
+      display:grid;grid-template-columns:max-content max-content 1fr;grid-template-rows:auto auto;row-gap:2px;
+      border:1px solid #8db7db;border-radius:8px;padding:2px 4px;box-sizing:border-box;
+      position:relative;isolation:isolate;background:var(--weather-sky,linear-gradient(#c5e5ff,#edf7ff))!important;color:#173c32;font:700 var(--weather-font,26px)/1.1 var(--weather-family,Georgia);overflow:visible;
     }
+    #objective-weather-box[hidden] {display:none}
     #objective-weather-box::before {
       content:var(--weather-art,'');position:absolute;inset:0;z-index:-1;
       display:flex;align-items:center;justify-content:center;font-size:82px;
       opacity:.24;white-space:pre-wrap;line-height:1;pointer-events:none;
     }
-    #objective-weather-box > button {
-      position:static!important;display:flex!important;flex-direction:column!important;
-      align-items:center!important;justify-content:center!important;gap:3px!important;
-      width:100%!important;min-width:0!important;height:100%!important;padding:2px!important;
-      margin:0!important;border:0!important;background:transparent!important;color:#173c32!important;
-      font:700 var(--weather-font,26px)/1.1 var(--weather-family,Georgia)!important;white-space:normal!important;
+    #objective-weather-box > .weather-date-and-time {
+      display:grid!important;grid-column:1/-1;grid-row:1/-1;
+      grid-template-columns:subgrid;grid-template-rows:subgrid;
+      align-items:center;justify-items:start;white-space:nowrap!important;
     }
-    #objective-weather-box .weather-date-and-time {display:flex;flex-direction:column;align-items:flex-start;gap:3px;white-space:nowrap}
-    #objective-weather-box .weather-time-line {display:flex;align-items:center}
+    #objective-weather-box > button {
+      position:static!important;min-width:0!important;min-height:0!important;padding:0!important;
+      margin:0!important;border:0!important;background:transparent!important;color:#173c32!important;
+      font:700 var(--weather-font,26px)/1.1 var(--weather-family,Georgia)!important;
+    }
+    #objective-weather-box .fixed-headline-date {grid-column:1;grid-row:1}
+    #objective-weather-box .weather-time-line {grid-column:1/-1;grid-row:2;display:flex;align-items:center}
     #objective-weather-box span {font:700 var(--weather-font,26px)/1.1 var(--weather-family,Georgia)!important}
     html body[data-progress-position=left] #announcement-bar .announcement-label {
       font:700 13px/1.2 Arial!important;white-space:nowrap!important;padding:6px 10px!important;
@@ -142,6 +146,7 @@
   const weatherBox = document.createElement('div');
   weatherBox.className = 'phase-weather-box';
   weatherBox.id = 'objective-weather-box';
+  weatherBox.hidden = true;
   rail.firstElementChild.remove();
   const objectiveLabel = document.getElementById('objective-label');
   objectiveLabel.closest('.header-objective-copy').append(weatherBox);
@@ -156,8 +161,6 @@
     objectiveCopy.style.setProperty('--objective-card-height',height + 'px');
     weatherBox.style.setProperty('--weather-font',size + 'px');
     weatherBox.style.setProperty('--weather-family',labelStyle.fontFamily);
-    weatherBox.style.width = Math.max(objectiveLabel.getBoundingClientRect().width,size * 10.5) + 'px';
-    weatherBox.style.height = height + 'px';
   }
   const objectiveSizer = new ResizeObserver(sizeObjectiveBoxes);
   objectiveSizer.observe(objectiveLabel);
@@ -174,7 +177,11 @@
     if (!lastWeather) return;
     const [label,date,weather] = lastWeather;
     mountForecast(label,date,weather);
-    if (document.body.dataset.progressPosition !== 'left') return;
+    if (document.body.dataset.progressPosition !== 'left') {
+      weatherBox.hidden = true;
+      if (objectiveTools?.parentElement === weatherBox) objectiveCopy.append(objectiveTools);
+      return;
+    }
     const trigger = label.querySelector('#classroom-forecast-trigger');
     const dateNode = trigger?.querySelector('.fixed-headline-date') || date;
     const dateParts = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',month:'short',day:'numeric'}).formatToParts(new Date());
@@ -204,12 +211,12 @@
     weatherTimeLine.className = 'weather-time-line';
     weatherTimeLine.append(currentTime,weatherIcon);
     if (weather) weatherTimeLine.append(weather);
-    const weatherDateAndTime = document.createElement('span');
+    const weatherDateAndTime = trigger || document.createElement('span');
     weatherDateAndTime.className = 'weather-date-and-time';
-    weatherDateAndTime.append(dateNode,weatherTimeLine);
-    if (trigger) trigger.replaceChildren(weatherDateAndTime);
-    weatherBox.replaceChildren(trigger || weatherDateAndTime);
+    weatherDateAndTime.replaceChildren(dateNode,weatherTimeLine);
+    weatherBox.replaceChildren(weatherDateAndTime);
     if (objectiveTools) weatherBox.append(objectiveTools);
+    weatherBox.hidden = false;
     updateTime();
     label.textContent = 'Announcements';
   }
