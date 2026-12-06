@@ -48,8 +48,8 @@
     }
     html body #objective-weather-box,html body #objective-weather-box * {color:#173c32!important;-webkit-text-fill-color:#173c32!important}
     html body #objective-weather-box > .objective-size-controls {
-      position:relative!important;grid-column:2;grid-row:1;align-self:center;
-      margin:0 0 0 4px!important;z-index:5!important;
+      position:relative!important;grid-column:1;grid-row:1;place-self:center end;
+      margin:0!important;z-index:5!important;
     }
     html body #objective-weather-box #objective-actions-menu > summary {
       width:var(--weather-gear-size)!important;height:var(--weather-gear-size)!important;
@@ -65,7 +65,7 @@
       --weather-line-height:var(--objective-label-line-height,1.15em);
       --weather-gear-size:min(var(--weather-line-height),calc(var(--weather-font) * .8));
       grid-column:3!important;grid-row:2!important;align-self:start;justify-self:start;
-      display:grid;grid-template-columns:max-content max-content 1fr;grid-template-rows:auto auto;
+      display:grid;grid-template-columns:max-content;grid-template-rows:auto auto;
       border:1px solid #8db7db;border-radius:8px;padding:0 4px;box-sizing:border-box;
       position:relative;isolation:isolate;background:var(--weather-sky,linear-gradient(#c5e5ff,#edf7ff))!important;color:#173c32;
       font:var(--objective-label-weight,700) var(--weather-font)/var(--weather-line-height) var(--weather-family);overflow:visible;
@@ -87,7 +87,13 @@
       font:inherit!important;
     }
     #objective-weather-box .fixed-headline-date {grid-column:1;grid-row:1}
-    #objective-weather-box .weather-time-line {grid-column:1/-1;grid-row:2;display:flex;align-items:center}
+    #objective-weather-box:has(> .objective-size-controls) .fixed-headline-date {
+      padding-inline-end:calc(var(--weather-gear-size) + 4px);
+    }
+    #objective-weather-box .weather-time-line {
+      grid-column:1;grid-row:2;display:flex;align-items:center;justify-self:stretch;
+    }
+    #objective-weather-box .phase-current-time {margin-inline-end:auto}
     #objective-weather-box .weather-date-and-time span {font:inherit!important}
     html body[data-progress-position=left] #announcement-bar .announcement-label {
       font:700 13px/1.2 Arial!important;white-space:nowrap!important;padding:6px 10px!important;
