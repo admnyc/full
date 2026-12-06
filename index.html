@@ -5623,7 +5623,7 @@ html body :is(#lesson-graph-review,.lesson-graph-review):is(#lesson-graph-review
  height:calc(100dvh - 110px)!important;max-height:calc(100dvh - 110px)!important;
 }
 html body :is(#lesson-graph-review,.lesson-graph-review):is(#lesson-graph-review,.lesson-graph-review).image-only-equation-preview[data-equation-notes]:not([data-inline-equation-graph]):not([data-graph-only-focus]) > .equation-card-heading {
- position:sticky!important;top:0!important;z-index:206!important;background:white!important;flex:0 0 auto!important;
+ position:sticky!important;top:0!important;z-index:206!important;background:var(--site-tint,#e1f5ef)!important;flex:0 0 auto!important;
 }
 html body :is(#lesson-graph-review,.lesson-graph-review):is(#lesson-graph-review,.lesson-graph-review).image-only-equation-preview[data-equation-notes]:not([data-inline-equation-graph]):not([data-graph-only-focus]) > img:not([hidden]) {
  flex:0 0 auto!important;height:var(--equation-note-picture-height)!important;max-height:none!important;
@@ -5686,7 +5686,7 @@ html body .classroom-image-zoom.classroom-image-zoom[data-image-note-space]>.zoo
  flex:0 0 auto!important;height:auto!important;min-height:100%!important;max-height:none!important;overflow:visible!important;
 }
 html body .classroom-image-zoom.classroom-image-zoom[data-image-note-space]>.zoom-surface>.zoom-controls {
- position:sticky!important;top:6px!important;inset-inline:auto!important;z-index:206!important;background:white!important;
+ position:sticky!important;top:6px!important;inset-inline:auto!important;z-index:206!important;background:var(--site-tint,#e1f5ef)!important;
  flex:0 0 auto!important;align-self:stretch!important;justify-content:flex-end!important;
 }
 html body .classroom-image-zoom.classroom-image-zoom[data-image-note-space]>.zoom-surface>.zoom-content {
@@ -5716,6 +5716,30 @@ html body .classroom-image-zoom[data-image-note-space] .image-note-space {flex:0
   const removal=new MutationObserver(()=>{if(!panel.isConnected){observer.disconnect();removal.disconnect();}});removal.observe(document.body,{childList:true,subtree:true});
  }}
  let queued=false;new MutationObserver(()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;mount();});}).observe(document.body,{childList:true,subtree:true});mount();
+})();
+</script>
+
+<script id="colored-card-headings">
+(()=>{
+ const css=`
+ html body :is(.compact-material-title,.im-c-card-heading,.im-c-problem__heading,.lesson-popout-titlebar,.nexus-focus-titlebar,.popout-ink-titlebar,.equation-card-heading,.calculator-header,.web-tool-header,.face-clock-header,.vocabulary-dialog-header,.objective-vocabulary-header,.standard-handle,#notes-handle),
+ html body .lesson :is(h1,h2,h3,h4):has(>.heading-controls-menu),
+ html body #passage-animation-panel>header,
+ html body .classroom-image-zoom>.zoom-surface>.zoom-controls {
+  background:var(--site-tint,#e1f5ef)!important;color:var(--site-ink,#173c4c)!important;
+  border-bottom:1px solid var(--site-border,#91b7ad);border-inline-start:4px solid var(--site-accent,#168477);
+  padding:8px 10px!important;box-sizing:border-box;max-width:100%;border-radius:5px 5px 0 0;
+ }
+ html body :is(.compact-material-title,.im-c-card-heading,.im-c-problem__heading,.lesson-popout-titlebar,.nexus-focus-titlebar,.equation-card-heading)>:is(strong,h2,h3) {color:inherit!important}
+ `;
+ function install(doc){
+  if(!doc?.head||doc.getElementById('colored-card-heading-style'))return;
+  const style=doc.createElement('style');style.id='colored-card-heading-style';style.textContent=css;doc.head.append(style);
+ }
+ install(document);
+ const frame=document.getElementById('material-frame');
+ const mount=()=>{try{install(frame?.contentDocument);}catch{}};
+ frame?.addEventListener('load',mount);mount();
 })();
 </script>
 
