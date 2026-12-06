@@ -2,7 +2,7 @@
   window.installEquationFeatureControls = (calculator, graph) => {
     const group = document.getElementById('feature-controls');
     const message = document.getElementById('feature-status');
-    const data = EquationGraphFeatures.analyze(graph.featureModels || graph.expressions.map(()=>null), graph.point);
+    const data = EquationGraphFeatures.analyze(graph.featureModels || graph.expressions.map(()=>null), graph.point, graph.expressions);
     let saved;
     try { saved=JSON.parse(localStorage.getItem('nexus-graph-feature-options-v1')); } catch {}
     const active = new Set(Array.isArray(saved)?saved.filter(kind=>['intersections','intercepts','asymptotes'].includes(kind)):(graph.point?['intersections']:[]));
@@ -54,7 +54,7 @@
         }
       }
       for(const [kind,button] of buttons) button.setAttribute('aria-pressed',String(kind==='all'?kinds.every(k=>active.has(k)):active.has(kind)));
-      const counts=[...active].map(k=>data[k].length+' '+k).join(' · ');
+      const counts=[...active].map(k=>(data.partial?(data[k].length?data[k].length+' known':'Unavailable'):data[k].length)+' '+k).join(' · ');
       message.textContent=stale?'Equations edited. Reopen the lesson graph to recalculate features.':
         (counts||'Choose graph features.')+(data.partial?' Some features are unavailable for these equations.':'');
       if(zoom&&!stale)fit();
