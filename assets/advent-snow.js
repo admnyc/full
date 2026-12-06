@@ -21,6 +21,8 @@
     const scenery = scene.getContext('2d');
     if (!scenery) return;
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const desmos = document.getElementById('desmos-dialog');
+    const desmosObserver = new MutationObserver(syncVisibility);
     let width, height, scale, snow = [], frame, previous = 0;
 
     function drawScenery() {
@@ -135,19 +137,24 @@
 
     function syncVisibility() {
       pause();
-      if (!document.hidden && !reducedMotion.matches) frame = requestAnimationFrame(animate);
+      // Leave the current snow scene in place while the graph has its own active canvas.
+      if (!document.hidden && !reducedMotion.matches && !desmos?.matches('[open]:not([hidden])')) {
+        frame = requestAnimationFrame(animate);
+      }
     }
 
     document.body.prepend(canvas);
     addEventListener('resize', reset);
     reducedMotion.addEventListener('change', reset);
     document.addEventListener('visibilitychange', syncVisibility);
+    if (desmos) desmosObserver.observe(desmos, {attributeFilter: ['open', 'hidden']});
     reset();
     return () => {
       pause();
       removeEventListener('resize', reset);
       reducedMotion.removeEventListener('change', reset);
       document.removeEventListener('visibilitychange', syncVisibility);
+      desmosObserver.disconnect();
       canvas.remove();
     };
   }
