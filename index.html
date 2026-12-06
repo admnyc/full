@@ -5834,6 +5834,19 @@ html body .classroom-image-zoom[data-image-note-space] .image-note-space {flex:0
  html body .lesson [data-nexus-focus-card] :is(.lesson-worked-controls-row,.closure-title-controls-row):has(>.nexus-focus-titlebar) {
   gap:0!important;margin:0!important;padding:0!important;width:100%!important;
  }
+ /* Give Focus content breathing room while its toolbar stays full width. */
+ html body {--nexus-focus-reading-gutter:clamp(12px,1.6vw,22px)}
+ html body .lesson [data-nexus-focus-card][data-nexus-focus-card] > :not(.nexus-focus-titlebar,:has(.nexus-focus-titlebar),canvas,button,script,style,.pane-ink-tools),
+ html body [data-nexus-focus-window] > :not(.nexus-focus-titlebar,:has(.nexus-focus-titlebar),canvas,button,script,style,iframe,.pane-ink-tools,.equation-inline-graph,.spectrum-video-viewport),
+ html body .classroom-image-zoom[data-nexus-focus-window] .zoom-content {
+  box-sizing:border-box!important;padding-inline:var(--nexus-focus-reading-gutter)!important;
+ }
+ html body .lesson [data-nexus-focus-card][data-nexus-focus-card] > :is(ol,ul) {
+  padding-inline-start:calc(1.4em + var(--nexus-focus-reading-gutter))!important;
+ }
+ html body :is(#lesson-graph-review,.lesson-graph-review):is(#lesson-graph-review,.lesson-graph-review).image-only-equation-preview[data-equation-notes][data-nexus-focus-window]:not([data-inline-equation-graph]):not([data-graph-only-focus])>img:not([hidden]) {
+  padding-inline:var(--nexus-focus-reading-gutter)!important;
+ }
  html body .lesson .im-c-card--lesson:has(.compact-material-title)>.im-c-card-heading {
   display:none!important;padding:0!important;margin:0!important;border:0!important;
  }
