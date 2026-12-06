@@ -3626,9 +3626,11 @@ $('announcement-repeat').textContent=ANNOUNCEMENT_MESSAGE;
 $('announcement-track').style.animationDuration=ANNOUNCEMENT_SECONDS+'s';
 function updateAnnouncementPause(){
  $('announcement-bar').setAttribute('data-paused',String(announcementPaused));
- $('announcement-toggle').setAttribute('aria-pressed',String(announcementPaused));
- $('announcement-toggle').textContent=announcementPaused?'Resume':'Pause';
- $('announcement-toggle').setAttribute('aria-label',announcementPaused?'Resume announcement':'Pause announcement');
+ const toggle=$('announcement-toggle');
+ const label=announcementPaused?'Resume announcement':'Pause announcement';
+ toggle.setAttribute('aria-pressed',String(announcementPaused));
+ toggle.setAttribute('aria-label',label);
+ toggle.title=label;
 }
 $('announcement-toggle').addEventListener('click',()=>{announcementPaused=!announcementPaused;updateAnnouncementPause();});
 updateAnnouncementPause();
