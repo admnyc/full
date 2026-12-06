@@ -14,7 +14,7 @@
   const titlebars = new WeakMap();
   let order = 0;
   let pendingReveal;
-  let observedColumn;
+  let columnNavigation;
   let scrollRunway;
 
   function move(panel, host) {
@@ -177,9 +177,27 @@
     scrollRunway.style.height = height + 'px';
   }
 
-  function prepareColumnScrolling(column) {
-    if (column === observedColumn) return;
-    observedColumn = column;
+  function installColumnNavigation(column) {
+    const rail = document.getElementById('passage-control-rail');
+    if (!rail || columnNavigation) return;
+    columnNavigation = document.createElement('div');
+    columnNavigation.className = 'lesson-column-navigation';
+    columnNavigation.setAttribute('role', 'group');
+    columnNavigation.setAttribute('aria-label', 'Column 2 popout navigation');
+    for (const [direction, symbol, label] of [[-1, '↑', 'Previous popout in column 2'], [1, '↓', 'Next popout in column 2']]) {
+      const button = control(symbol, label, 'nexus-reveal-button', () => {
+        const cards = orderedCards(column);
+        const top = column.getBoundingClientRect().top + column.clientTop;
+        const next = direction > 0
+          ? (column.scrollTop < 2 ? cards[1] : cards.find(card => cardTop(card) > top + 2))
+          : cards.findLast(card => cardTop(card) < top - 2);
+        if (next) reveal(next);
+        else column.scrollBy({top: direction * column.clientHeight * .8});
+      });
+      button.setAttribute('aria-controls', column.id);
+      columnNavigation.append(button);
+    }
+    rail.prepend(columnNavigation);
     if (!column.hasAttribute('tabindex')) column.tabIndex = 0;
     new ResizeObserver(queueColumnRunway).observe(column);
     queueColumnRunway();
@@ -195,7 +213,7 @@
       pendingReveal = null;
       const column = document.getElementById('nexus-overview-framing');
       if (latest.parentElement !== column || latest.hidden || !latest.getClientRects().length) return;
-      prepareColumnScrolling(column);
+      installColumnNavigation(column);
       updateColumnRunway(column);
       if (document.documentElement.dataset.nexusEdition === 'mobile' && innerWidth <= 700) {
         latest.scrollIntoView({block:'start', inline:'nearest'});
@@ -210,7 +228,7 @@
   window.revealNexusLessonPopout = reveal;
   window.dockNexusLessonPopout = dock;
   window.isNexusLessonPopout = isLessonPopout;
-  window.installNexusColumnNavigation = prepareColumnScrolling;
+  window.installNexusColumnNavigation = installColumnNavigation;
   window.refreshNexusColumnNavigation = queueColumnRunway;
   window.orderNexusLessonPopout = orderCard;
   window.prepareNexusFramingCard = prepareTitlebar;
@@ -382,6 +400,13 @@
       background:var(--site-tint,#e1f5ef)!important;touch-action:none;
       inset:var(--focus-backdrop-top,0px) var(--focus-backdrop-right,0px) 0 var(--focus-backdrop-left,0px);
     }
+    html body .nexus-focus-calculator-launcher {
+      position:fixed!important;top:var(--focus-backdrop-top,0px);left:var(--focus-backdrop-left,0px);
+      z-index:2147483647;width:44px;height:44px;display:grid;place-items:center;
+      padding:4px;border:1px solid var(--site-border,#91b7c0);border-radius:6px;
+      background:var(--site-surface,#fff);color:var(--site-ink,#173451);cursor:pointer;
+    }
+    .nexus-focus-calculator-launcher svg {width:24px;height:24px}
     html body [data-nexus-focus-window] .nexus-focus-titlebar {
       cursor:grab!important;touch-action:none;user-select:none;flex-wrap:wrap!important;
     }
@@ -618,7 +643,8 @@
 
   function floatingFocusGeometry(state,bounds) {
     const halfWidth = Math.max(1,(bounds.right-bounds.left)/2);
-    const gutter = Math.min(8,halfWidth/2);
+    const reserveLauncherSpace = state.calculatorLauncher && (!state.regentsFocus || innerWidth >= 440);
+    const gutter = Math.min(reserveLauncherSpace ? 48 : 8,halfWidth/2);
     // Balance the space reserved for the rails so the viewport remains the center.
     const inset = Math.min(Math.max(bounds.left,innerWidth - bounds.right) + gutter,(innerWidth - 1)/2);
     const left = inset;
@@ -845,6 +871,20 @@
     document.documentElement.classList.remove('nexus-popout-page-locked');
   }
 
+  function keepCalculatorLauncher(state) {
+    if (state.native || state.panel.id === 'calculator-dialog') return;
+    const launcher = document.querySelector('#nexus-unified-icons > button[data-focus-calculator]');
+    if (!launcher) return;
+    const marker = document.createComment('calculator launcher position');
+    launcher.before(marker);
+    launcher.classList.add('nexus-focus-calculator-launcher');
+    document.body.append(launcher);
+    state.calculatorLauncher = () => {
+      launcher.classList.remove('nexus-focus-calculator-launcher');
+      marker.replaceWith(launcher);
+    };
+  }
+
   function liftFramingCard(state) {
     const {panel} = state;
     if (!panel.matches('#nexus-overview-framing > section[id^="nexus-framing-"]') ||
@@ -924,6 +964,7 @@
       }
     }
     installResizeHandle(state);
+    keepCalculatorLauncher(state);
     apply(state,{'box-sizing':'border-box',resize:'none',background:'var(--popout-paper)',
       '--popout-paper':'var(--lesson-popout-surface,#fff)','min-height':'min(180px,100vh)'});
     if (resume?.docked) setPane3Dock(state,true);
@@ -950,6 +991,7 @@
     active = null;
     setPane3Dock(state,false);
     state.stopSizing();
+    state.calculatorLauncher?.();
     state.controlRestores?.forEach(restore => restore());
     bar.classList.remove('nexus-focus-titlebar','nexus-focus-sticky');
     state.placeholderTitle?.classList.remove('nexus-focus-image-label');
