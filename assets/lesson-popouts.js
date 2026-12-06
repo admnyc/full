@@ -382,13 +382,6 @@
       background:var(--site-tint,#e1f5ef)!important;touch-action:none;
       inset:var(--focus-backdrop-top,0px) var(--focus-backdrop-right,0px) 0 var(--focus-backdrop-left,0px);
     }
-    html body .nexus-focus-calculator-launcher {
-      position:fixed!important;top:var(--focus-backdrop-top,0px);left:var(--focus-backdrop-left,0px);
-      z-index:2147483647;width:44px;height:44px;display:grid;place-items:center;
-      padding:4px;border:1px solid var(--site-border,#91b7c0);border-radius:6px;
-      background:var(--site-surface,#fff);color:var(--site-ink,#173451);cursor:pointer;
-    }
-    .nexus-focus-calculator-launcher svg {width:24px;height:24px}
     html body [data-nexus-focus-window] .nexus-focus-titlebar {
       cursor:grab!important;touch-action:none;user-select:none;flex-wrap:wrap!important;
     }
@@ -625,8 +618,7 @@
 
   function floatingFocusGeometry(state,bounds) {
     const halfWidth = Math.max(1,(bounds.right-bounds.left)/2);
-    const reserveLauncherSpace = state.calculatorLauncher && (!state.regentsFocus || innerWidth >= 440);
-    const gutter = Math.min(reserveLauncherSpace ? 48 : 8,halfWidth/2);
+    const gutter = Math.min(8,halfWidth/2);
     // Balance the space reserved for the rails so the viewport remains the center.
     const inset = Math.min(Math.max(bounds.left,innerWidth - bounds.right) + gutter,(innerWidth - 1)/2);
     const left = inset;
@@ -767,7 +759,7 @@
     button.className = 'nexus-focus-stretch';
     button.setAttribute('aria-label','Stretch to top of screen');
     button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16M12 20V8m-5 5 5-5 5 5"/></svg>';
-    bar.insertBefore(button,firstControl);
+    bar.insertBefore(button,state.material?.button || firstControl);
     state.stretch = button;
     button.addEventListener('click',() => {
       state.preferredHeight = undefined;
@@ -853,20 +845,6 @@
     document.documentElement.classList.remove('nexus-popout-page-locked');
   }
 
-  function keepCalculatorLauncher(state) {
-    if (state.native || state.panel.id === 'calculator-dialog') return;
-    const launcher = document.querySelector('#nexus-unified-icons > button[data-focus-calculator]');
-    if (!launcher) return;
-    const marker = document.createComment('calculator launcher position');
-    launcher.before(marker);
-    launcher.classList.add('nexus-focus-calculator-launcher');
-    document.body.append(launcher);
-    state.calculatorLauncher = () => {
-      launcher.classList.remove('nexus-focus-calculator-launcher');
-      marker.replaceWith(launcher);
-    };
-  }
-
   function liftFramingCard(state) {
     const {panel} = state;
     if (!panel.matches('#nexus-overview-framing > section[id^="nexus-framing-"]') ||
@@ -946,7 +924,6 @@
       }
     }
     installResizeHandle(state);
-    keepCalculatorLauncher(state);
     apply(state,{'box-sizing':'border-box',resize:'none',background:'var(--popout-paper)',
       '--popout-paper':'var(--lesson-popout-surface,#fff)','min-height':'min(180px,100vh)'});
     if (resume?.docked) setPane3Dock(state,true);
@@ -973,7 +950,6 @@
     active = null;
     setPane3Dock(state,false);
     state.stopSizing();
-    state.calculatorLauncher?.();
     state.controlRestores?.forEach(restore => restore());
     bar.classList.remove('nexus-focus-titlebar','nexus-focus-sticky');
     state.placeholderTitle?.classList.remove('nexus-focus-image-label');
@@ -1190,6 +1166,10 @@
         font:20px Arial,sans-serif;cursor:pointer;
       }
       html body [data-nexus-focus-card] .nexus-focus-titlebar>.nexus-focus-exit {margin-inline-start:auto!important}
+      html body [data-nexus-focus-card] .nexus-focus-titlebar>.nexus-focus-stretch {
+        order:3;margin-inline-start:auto!important;
+      }
+      html body [data-nexus-focus-card] .nexus-focus-titlebar>.nexus-focus-stretch + [data-material-focus-toggle],
       html body [data-nexus-focus-card] .nexus-focus-titlebar>.heading-controls-menu {margin-inline:0!important}
       html body [data-nexus-focus-card] .nexus-focus-titlebar>.heading-controls-menu>summary {
         box-sizing:border-box!important;width:44px!important;height:44px!important;
