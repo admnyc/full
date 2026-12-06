@@ -1306,12 +1306,12 @@ function openLessonTitle(trigger,lessonCode){
 function placeObjectiveLessonLine(){
  const line=$('objective-lesson-line');
  const objective=$('objective-text');
- const ticker=$('announcement-bar')?.querySelector('.announcement-viewport');
+ const announcementLabel=$('announcement-bar')?.querySelector('.announcement-label');
  if(!line||!objective)return;
- const inHeadlines=ticker&&document.documentElement.dataset.headlinesHidden!=='true'&&
+ const inHeadlines=announcementLabel&&document.documentElement.dataset.headlinesHidden!=='true'&&
   !document.body.matches('.nexus-assessment-child,.materials-overlay-open,[data-lesson-display="lesson"]');
  if(inHeadlines){
-  if(ticker.previousElementSibling!==line)ticker.before(line);
+  if(announcementLabel.previousElementSibling!==line)announcementLabel.before(line);
  }else if(line.parentElement!==objective.parentElement){
   objective.after(line);
  }
