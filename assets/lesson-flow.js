@@ -3,6 +3,7 @@
 (function(){
 'use strict';
 const presentationUrl=new URL(location.href);
+const externalDesmos=presentationUrl.searchParams.get('desmos')==='external';
 const presentationToken=presentationUrl.searchParams.get('nexusPresentation');
 const presentationWindow=Boolean(presentationToken||history.state?.accessimPresentation);
 let receivedPresentation=false;
@@ -2425,6 +2426,7 @@ function syncLessonDesmos(){
 window.calculateClassroomExpression=async(expression,kind='desmos')=>{
  const text=cleanLessonEquation(expression);
  if(kind==='desmos'){
+  if(externalDesmos){await openExternalDesmos(text);return;}
   try{await graphLessonEquations(text);lessonGraphMessage('Calculate: '+text);}
   catch(e){lessonGraphMessage('Calculator could not load. Try again.');}
   return;
@@ -2802,7 +2804,13 @@ function openLessonGraphReview(target,inColumnTwo=false){
   finally{read.disabled=false;}
  };
  read.disabled=!imageSource;read.addEventListener('click',readPicture);
- graph.addEventListener('click',async()=>{graph.disabled=true;say('Opening Desmos…');try{const point=await graphLessonEquations(input.value,inColumnTwo?panel:null);if(!point)say('Graph ready.');if(!inColumnTwo){panel.close();panel.remove();}}catch(e){say(e.message||'Desmos could not load. Try again.');}finally{graph.disabled=false;}});
+ graph.addEventListener('click',async()=>{
+  if(externalDesmos){
+   const copied=await openExternalDesmos(input.value.trim());
+   say(copied?'Equation copied. Paste it into the Desmos tab.':'Enter or copy the equation into the Desmos tab.');
+   return;
+  }
+  graph.disabled=true;say('Opening Desmos…');try{const point=await graphLessonEquations(input.value,inColumnTwo?panel:null);if(!point)say('Graph ready.');if(!inColumnTwo){panel.close();panel.remove();}}catch(e){say(e.message||'Desmos could not load. Try again.');}finally{graph.disabled=false;}});
  panel.addEventListener('close',()=>panel.remove(),{once:true});
  say(exact?'Equation text found. Check it, then graph in Desmos.':'Try the picture reader, or type the equation while viewing the picture.');
  if(!exact&&imageSource)readPicture();
@@ -2887,7 +2895,7 @@ function lessonGraphMessage(message){
 window.graphClassroomEquation=sendLessonEquationToGraph;
 function sendLessonEquationToGraph(target){
  const equation=readLessonEquation(target);
- if(!canGraphLessonEquation(equation)){openLessonGraphReview(target);return;}
+ if(externalDesmos||!canGraphLessonEquation(equation)){openLessonGraphReview(target);return;}
  // Queue loading and additions so fast successive clicks do not reset the calculator.
  lessonGraphMessage('Opening Desmos…');
  lessonEquationQueue=lessonEquationQueue.catch(()=>{}).then(async()=>{
@@ -5207,6 +5215,14 @@ const CALCULATORS={
  ti84:{title:'TI-84 Calculator',url:'https://ti84calculator.io/ti84calc',frame:'calculator-ti84-frame',note:'The calculator used on k478.org · Independent website.'},
  desmos:{title:'Desmos Graphing Calculator',url:'https://www.desmos.com/calculator',frame:'calculator-desmos-frame',note:'Desmos Graphing Calculator'}
 };
+function openExternalDesmos(equation=''){
+ let copied=Promise.resolve(false);
+ if(equation&&navigator.clipboard){
+  copied=navigator.clipboard.writeText(equation).then(()=>true,()=>false);
+ }
+ window.open(CALCULATORS.desmos.url,'_blank','noopener');
+ return copied;
+}
 let calculatorReturnFocus=null,desmosReturnFocus=null,calculatorsSwapped=false;
 const calculatorPanels={ti84:$('calculator-dialog'),desmos:$('desmos-dialog')};
 function calculatorIsOpen(kind){
@@ -5314,6 +5330,7 @@ window.addEventListener('resize',()=>requestAnimationFrame(fitCalculatorViewport
 function openCalculator(kind,trigger,review=null){
  const config=CALCULATORS[kind],panel=calculatorPanels[kind];
  if(!config)return;
+ if(kind==='desmos'&&externalDesmos){openExternalDesmos();return;}
  const wasOpen=calculatorIsOpen(kind);
  if(kind==='desmos'){
   setGraphEquationReview(review);
@@ -5619,7 +5636,7 @@ function openDefaultClassroomCalculator(){
     !matchMedia('(min-width:701px)').matches||calculatorIsOpen('ti84'))return;
  const previousFocus=document.activeElement;
  openCalculator('ti84');
- if(document.body.dataset.lessonDisplay!=='lesson'&&!calculatorIsOpen('desmos')&&$('nexus-overview-framing')){
+ if(!externalDesmos&&document.body.dataset.lessonDisplay!=='lesson'&&!calculatorIsOpen('desmos')&&$('nexus-overview-framing')){
   setDesmosColumn(true);
   // Leave the lesson cards in view when Desmos opens beneath them at startup.
   window.orderNexusLessonPopout?.(calculatorPanels.desmos,true);
