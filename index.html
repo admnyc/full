@@ -4019,7 +4019,13 @@ if(phaseLabel&&!heading.querySelector('[data-material-phase-label]')){
   task.append(node);
  }
  const label=doc.createElement('strong');label.setAttribute('data-material-phase-label','');label.textContent=phaseLabel;heading.prepend(label);
- if(task.textContent.trim()&&!/^(?:Cool[ -]?Down|Learning Check|Activity)$/i.test(task.textContent.trim()))heading.after(task);
+ if(task.textContent.trim()&&!/^(?:Cool[ -]?Down|Learning Check|Activity)$/i.test(task.textContent.trim())){
+  // Some phases place the bar inside a horizontal control row.
+  // The task belongs after that entire row, in the card's passage flow.
+  let anchor=heading;
+  while(anchor.parentElement&&anchor.parentElement!==card)anchor=anchor.parentElement;
+  anchor.after(task);
+ }
 }
 window.mountIllustratedMaterialActions?.(panel);const strip=card.querySelector(':scope>.material-control-strip');if(strip&&!strip.children.length)strip.remove();}}
 frame.addEventListener('load',sync);setInterval(sync,400);sync();})();
@@ -5776,8 +5782,17 @@ html body .classroom-image-zoom[data-image-note-space] .image-note-space {flex:0
   border-radius:0!important;
  }
  html body .lesson .lesson-task-title {
-  display:block!important;margin:8px 0 10px!important;padding:0!important;border:0!important;background:transparent!important;color:inherit!important;
+  display:block!important;width:100%!important;max-width:100%!important;flex:0 0 100%!important;grid-column:1/-1;clear:both;margin:8px 0 10px!important;padding:0!important;border:0!important;background:transparent!important;color:inherit!important;
   font-family:inherit!important;font-size:1em!important;font-weight:700;line-height:1.25!important;
+ }
+ html body .lesson #student-lesson-summary .compact-material-title {
+  padding:6px 0!important;justify-content:flex-start!important;text-align:left!important;
+ }
+ html body .lesson #student-lesson-summary .compact-material-title>strong {
+  margin-inline-start:0!important;margin-inline-end:auto!important;text-align:left!important;
+ }
+ html body .lesson #student-lesson-summary .compact-material-title>:is(.box-read-aloud,[data-material-focus-toggle],.heading-controls-menu) {
+  margin-inline:0!important;
  }
  html body .lesson .im-c-card--lesson:has(.compact-material-title)>.im-c-card-heading {
   display:none!important;padding:0!important;margin:0!important;border:0!important;
