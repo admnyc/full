@@ -3449,7 +3449,8 @@ let imageSequence=0;
 const simple=node=>['img','svg','canvas','video'].includes(node.tagName.toLowerCase());
 function fit(overlay, graphic, source, originalSize){
  const content=overlay.querySelector('.zoom-content');
- const {width,height}=content.getBoundingClientRect();
+ const {width,height:contentHeight}=content.getBoundingClientRect();
+ const height=overlay.hasAttribute('data-image-note-space')?Math.max(100,overlay.clientHeight-(overlay.querySelector('.zoom-controls')?.offsetHeight||60)-24):contentHeight;
  if(!width||(!height&&!overlay.hasAttribute('data-regents-preview')))return;
  const viewBox=source.viewBox?.baseVal;
  const rect=originalSize;
@@ -5626,7 +5627,7 @@ html body :is(#lesson-graph-review,.lesson-graph-review):is(#lesson-graph-review
 }
 html body :is(#lesson-graph-review,.lesson-graph-review):is(#lesson-graph-review,.lesson-graph-review).image-only-equation-preview[data-equation-notes]:not([data-inline-equation-graph]):not([data-graph-only-focus]) > img:not([hidden]) {
  flex:0 0 auto!important;height:var(--equation-note-picture-height)!important;max-height:none!important;
- object-fit:contain!important;touch-action:pan-y;
+ object-fit:contain!important;object-position:center top!important;touch-action:pan-y;
 }
 html body :is(#lesson-graph-review,.lesson-graph-review):is(#lesson-graph-review,.lesson-graph-review).image-only-equation-preview[data-equation-notes] > .equation-note-space {
  position:relative!important;inset:auto!important;order:10;flex:0 0 auto!important;width:100%!important;
@@ -5647,11 +5648,13 @@ html body .lesson-graph-review[data-graph-only-focus] > .equation-note-space {di
    const size=()=>{
     if(!panel.open||panel.hasAttribute('data-inline-equation-graph')||panel.hasAttribute('data-graph-only-focus'))return;
     const header=panel.querySelector(':scope>.equation-card-heading');
-    const height=Math.max(160,panel.clientHeight-(header?.offsetHeight||60)-24);
+    const available=Math.max(160,panel.clientHeight-(header?.offsetHeight||60)-24);
+    const natural=image?.naturalWidth?panel.clientWidth*image.naturalHeight/image.naturalWidth:available;
+    const height=Math.min(available,natural);
     panel.style.setProperty('--equation-note-picture-height',height+'px');
     panel.style.setProperty('--equation-note-space-height',Math.max(600,panel.clientHeight*2)+'px');
    };
-   const observer=new ResizeObserver(size);observer.observe(panel);size();
+   const observer=new ResizeObserver(size);observer.observe(panel);image?.addEventListener('load',size,{once:true});size();
    panel.addEventListener('close',()=>observer.disconnect(),{once:true});
    let drag;
    panel.addEventListener('pointerdown',event=>{
@@ -5666,6 +5669,53 @@ html body .lesson-graph-review[data-graph-only-focus] > .equation-note-space {di
  let queued=false;
  new MutationObserver(()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;mount();});}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','open']});
  mount();
+})();
+</script>
+
+<style id="top-aligned-image-notes">
+html body #nexus-overview-framing > .classroom-image-zoom.classroom-image-zoom[data-image-note-space]:not([data-nexus-focus-window]):not([data-image-expanded]) {
+ height:calc(100dvh - 110px)!important;max-height:calc(100dvh - 110px)!important;min-height:0!important;flex:0 0 auto!important;
+}
+html body #nexus-overview-framing > .classroom-image-zoom.classroom-image-zoom[data-image-note-space],
+html body .classroom-image-zoom.classroom-image-zoom[data-image-note-space] {
+ display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;
+ overflow-y:auto!important;overflow-x:hidden!important;touch-action:pan-y;overscroll-behavior:contain;
+}
+html body .classroom-image-zoom.classroom-image-zoom[data-image-note-space]>.zoom-surface {
+ display:flex!important;flex-direction:column!important;justify-content:flex-start!important;align-items:stretch!important;
+ flex:0 0 auto!important;height:auto!important;min-height:100%!important;max-height:none!important;overflow:visible!important;
+}
+html body .classroom-image-zoom.classroom-image-zoom[data-image-note-space]>.zoom-surface>.zoom-controls {
+ position:sticky!important;top:6px!important;inset-inline:auto!important;z-index:206!important;background:white!important;
+ flex:0 0 auto!important;align-self:stretch!important;justify-content:flex-end!important;
+}
+html body .classroom-image-zoom.classroom-image-zoom[data-image-note-space]>.zoom-surface>.zoom-content {
+ display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;
+ flex:0 0 auto!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;
+}
+html body .classroom-image-zoom[data-image-note-space] .zoom-content>:not(.image-note-space) {flex-shrink:0!important;margin-block:0!important;object-position:center top!important}
+html body .classroom-image-zoom[data-image-note-space] .image-note-space {flex:0 0 auto!important;width:100%;height:var(--image-note-space-height,1200px);background:white}
+</style>
+<script id="top-aligned-image-note-space">
+(()=>{
+ const seen=new WeakSet();
+ function mount(){for(const panel of document.querySelectorAll('.classroom-image-zoom:not([data-regents-preview])')){
+  if(seen.has(panel))continue;seen.add(panel);panel.setAttribute('data-image-note-space','');
+  const content=panel.querySelector('.zoom-content');if(!content)continue;
+  const space=document.createElement('div');space.className='image-note-space';space.setAttribute('aria-hidden','true');content.append(space);
+  content.querySelectorAll('img').forEach(image=>image.draggable=false);
+  const size=()=>panel.style.setProperty('--image-note-space-height',Math.max(600,panel.clientHeight*2)+'px');
+  const observer=new ResizeObserver(size);observer.observe(panel);size();
+  let drag;
+  panel.addEventListener('pointerdown',event=>{
+   if(event.pointerType!=='mouse'||event.button!==0||!content.contains(event.target)||event.target.closest('button,a,input,select,textarea,canvas'))return;
+   drag={id:event.pointerId,y:event.clientY,scroll:panel.scrollTop};panel.setPointerCapture(event.pointerId);event.preventDefault();
+  });
+  panel.addEventListener('pointermove',event=>{if(drag?.id===event.pointerId)panel.scrollTop=drag.scroll+drag.y-event.clientY;});
+  const end=event=>{if(drag?.id===event.pointerId)drag=null;};panel.addEventListener('pointerup',end);panel.addEventListener('pointercancel',end);
+  const removal=new MutationObserver(()=>{if(!panel.isConnected){observer.disconnect();removal.disconnect();}});removal.observe(document.body,{childList:true,subtree:true});
+ }}
+ let queued=false;new MutationObserver(()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;mount();});}).observe(document.body,{childList:true,subtree:true});mount();
 })();
 </script>
 
