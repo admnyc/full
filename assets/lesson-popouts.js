@@ -860,7 +860,9 @@
     }
     installWindowControls(state);
     state.controlRestores = [];
-    for (const control of state.bar.querySelectorAll('.nexus-focus-close,.nexus-focus-stretch,.heading-controls-menu > summary')) {
+    const uniformControls = panel.matches('#calculator-dialog.ti84-only') ? [] :
+      state.bar.querySelectorAll('.nexus-focus-close,.nexus-focus-stretch,.heading-controls-menu > summary');
+    for (const control of uniformControls) {
       for (const [property,value] of Object.entries({width:'44px',height:'44px','min-width':'44px','min-height':'44px','max-width':'44px','max-height':'44px','box-sizing':'border-box',padding:'6px'})) {
         const before = control.style.getPropertyValue(property);
         const priority = control.style.getPropertyPriority(property);

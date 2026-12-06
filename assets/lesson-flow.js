@@ -5192,6 +5192,16 @@ function ensureTI84SplitView(wrap){
  const url=CALCULATORS.ti84.url;split.querySelectorAll('iframe').forEach(frame=>{frame.src=url;});
  return split;
 }
+function positionTI84Controls(dialog,frame){
+ const box=frame.getBoundingClientRect();
+ if(!box.width||!box.height)return;
+ const scaleX=box.width/frame.offsetWidth,scaleY=box.height/frame.offsetHeight;
+ // The centered faceplate spans 256 SVG units and the controls sit 8 units inside its right edge.
+ const faceplateInset=120*ti84ContentHeight/604;
+ const right=box.left+box.width/2+faceplateInset*scaleX-dialog.getBoundingClientRect().left;
+ dialog.style.setProperty('--ti84-controls-right',right+'px');
+ dialog.style.setProperty('--ti84-control-size',Math.min(24,20*scaleY*ti84ContentHeight/604)+'px');
+}
 function fitCalculatorViewport(){
  if(!calculatorOpen||activeCalculatorKind!=='ti84')return;
  const frame=$('calculator-ti84-frame'),dialog=$('calculator-dialog'),wrap=frame.parentElement;
@@ -5218,6 +5228,7 @@ function fitCalculatorViewport(){
   frame.style.top=(-79*scaleY)+'px';
   frame.style.transformOrigin='top left';
   frame.style.transform='scale('+scaleX+','+scaleY+')';
+  positionTI84Controls(dialog,frame);
   return;
  }
  const h=Math.max(1,wrap.clientHeight-2);
@@ -5238,7 +5249,7 @@ function fitCalculatorViewport(){
   screenFrame.style.clipPath='inset(0 0 '+Math.max(0,displayHeight-screenCut)+'px 0)';
   if(dialog.classList.contains('ti84-layout-flipped')){splitView.appendChild(keypadPanel);splitView.appendChild(screenPanel);}else{splitView.appendChild(screenPanel);splitView.appendChild(keypadPanel);}
  }
- else{const splitView=document.getElementById('ti84-split-view');if(splitView)splitView.hidden=true;frame.hidden=false;wrap.style.removeProperty('--ti84-layout-width');wrap.style.removeProperty('--ti84-layout-height');frame.style.left=(1+(w-displayWidth)/2-(g.nativeWidth*g.scaleX-visibleWidth)*calculatorDisplayScale/2)+'px';frame.style.top=(1-74*g.scale*calculatorDisplayScale)+'px';frame.style.transform='rotate(0deg) scale('+(g.scaleX*calculatorDisplayScale)+','+(g.scale*calculatorDisplayScale)+')';}
+ else{const splitView=document.getElementById('ti84-split-view');if(splitView)splitView.hidden=true;frame.hidden=false;wrap.style.removeProperty('--ti84-layout-width');wrap.style.removeProperty('--ti84-layout-height');frame.style.left=(1+(w-displayWidth)/2-(g.nativeWidth*g.scaleX-visibleWidth)*calculatorDisplayScale/2)+'px';frame.style.top=(1-74*g.scale*calculatorDisplayScale)+'px';frame.style.transform='rotate(0deg) scale('+(g.scaleX*calculatorDisplayScale)+','+(g.scale*calculatorDisplayScale)+')';positionTI84Controls(dialog,frame);}
 }
 window.addEventListener('message',event=>{
  if(event.origin!=='https://ti84calculator.io'||event.source!==$('calculator-ti84-frame').contentWindow)return;
@@ -5306,7 +5317,8 @@ function openCalculator(kind,trigger,review=null){
  if(!dock)openCalculatorPopout();
  
  syncLessonDesmos();
- $('close-calculator').focus();requestAnimationFrame(fitCalculatorViewport);
+ if(kind==='desmos')$('close-calculator').focus();
+ requestAnimationFrame(fitCalculatorViewport);
 }
 function calculatorPopoutPlacement(kind){
  // Align the detached window with the RIGHT edge of the middle materials pane,
@@ -5469,7 +5481,13 @@ function closeCalculator(){
  if(!materialsExpanded)document.body.classList.remove('materials-overlay-open');
  if(calculatorReturnFocus){calculatorReturnFocus.focus();calculatorReturnFocus=null;}
 }
-for(const [id,kind]of [['open-ti84','ti84'],['open-desmos','desmos'],['open-ti84-material','ti84'],['open-desmos-material','desmos']]){$(id).addEventListener('click',()=>openCalculator(kind,$(id)));}
+for(const [id,kind]of [['open-ti84','ti84'],['open-desmos','desmos'],['open-ti84-material','ti84'],['open-desmos-material','desmos']]){
+ $(id).addEventListener('click',()=>{
+  const dialog=$('calculator-dialog');
+  if(kind==='ti84'&&activeCalculatorKind==='ti84'&&calculatorOpen&&dialog.open&&!dialog.hidden)closeCalculator();
+  else openCalculator(kind,$(id));
+ });
+}
 $('choose-ti84').addEventListener('click',()=>openCalculator('ti84'));
 $('choose-desmos').addEventListener('click',()=>openCalculator('desmos'));
 $('toggle-ti84-layout').addEventListener('click',()=>{});
