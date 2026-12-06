@@ -650,8 +650,7 @@
     const width = slot ? maxWidth : Math.min(maxWidth,Math.max(minWidth,state.preferredWidth));
     const center = (left + right - width) / 2;
     const x = slot ? left : Math.max(left,Math.min(state.manualLeft ?? center,right - width));
-    top ??= slot?.top ?? objectiveBottom();
-    const y = Math.max(0,Math.min(top,innerHeight - Math.min(180,innerHeight)));
+    const y = slot ? 0 : Math.max(0,Math.min(top ?? objectiveBottom(),innerHeight - Math.min(180,innerHeight)));
     const availableHeight = innerHeight - y;
     const height = slot ? availableHeight : Math.min(state.preferredHeight ?? availableHeight,availableHeight);
     const backdrop = {
