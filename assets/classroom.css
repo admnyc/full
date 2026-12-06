@@ -54,3 +54,71 @@
   }
 }
 
+
+/* One writing surface across the classroom panes. */
+#page-ink-layer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2147483646;
+  pointer-events: none;
+}
+#page-ink-layer polyline {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+body.page-ink-enabled #page-ink-layer {
+  cursor: crosshair;
+  pointer-events: auto;
+  touch-action: none;
+}
+html body.page-ink-enabled #presentation-toolbar#presentation-toolbar {
+  z-index: 2147483647 !important;
+}
+html body #presentation-toolbar > :is(#page-ink-toggle, #page-ink-undo, #page-ink-clear) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  order: -6 !important;
+  width: 42px;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 6px;
+  border: 1px solid var(--site-border, #91bdb5);
+  border-radius: 7px;
+  background: var(--site-tint, #dcf5ee);
+  color: var(--site-ink, #173451);
+  cursor: pointer;
+  font-size: 22px;
+}
+html body #presentation-toolbar > :is(#page-ink-undo, #page-ink-clear)[hidden] {
+  display: none !important;
+}
+#page-ink-toggle[aria-pressed="true"] { outline: 2px solid var(--site-accent, #17636a); }
+#presentation-toolbar > :is(#page-ink-undo, #page-ink-clear):disabled { opacity: .45; cursor: default; }
+
+/* Match the dock to the visible TI-84 case and clip the simulator page around it. */
+@media (min-width: 701px) {
+  html body.tools-third-pane:not([data-focus-pane3-docked]) #lesson-panes#lesson-panes:has(
+    > #pane3-tool-layer > #calculator-dialog[data-popout-placement="pane3"][open]:not([hidden])
+  ) {
+    --ti84-pane3-width: calc(var(--calculator-dock-height, 100dvh) * 256 / 602 + 2px);
+  }
+  html body.tools-third-pane #lesson-panes#lesson-panes:has(
+    > #pane3-tool-layer > #calculator-dialog[data-ti84-pane3-full-height][data-popout-placement="pane3"][open]:not([hidden])
+  ) {
+    --ti84-pane3-width: calc(var(--ti84-pane3-height, 100dvh) * 256 / 602 + 2px);
+  }
+}
+#calculator-dialog[data-ti84-faceplate-fit]:not(.ti84-layout-normal,.ti84-layout-flipped) #calculator-ti84-frame {
+  width: var(--ti84-portrait-frame-width) !important;
+  height: var(--ti84-portrait-frame-height) !important;
+  left: var(--ti84-portrait-left) !important;
+  top: var(--ti84-portrait-top) !important;
+  transform: scale(var(--ti84-portrait-scale)) !important;
+  clip-path: var(--ti84-portrait-clip);
+}

@@ -205,7 +205,7 @@
     const dateParts = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',month:'short',day:'numeric'}).formatToParts(new Date());
     const part = type => dateParts.find(value => value.type === type)?.value || '';
     const weekday = document.createElement('span');
-    weekday.textContent = part('weekday').toUpperCase() + ', ' + part('month').toUpperCase() + ' ' + part('day');
+    weekday.textContent = part('weekday') + ', ' + part('month') + ' ' + part('day');
     dateNode.replaceChildren(weekday);
     const conditions = weather?.title || '';
     const kind = /thunder/i.test(conditions) ? 'storm' : /snow|ice|sleet/i.test(conditions) ? 'snow' : /rain|drizzle|shower/i.test(conditions) ? 'rain' : /fog|mist/i.test(conditions) ? 'fog' : /cloud|overcast/i.test(conditions) ? 'cloud' : /clear|sun/i.test(conditions) ? 'sun' : 'unknown';
