@@ -5221,7 +5221,12 @@ function fitCalculatorViewport(){
   const nativeWidth=Math.max(300,258*unit+32);
   const caseWidth=256*unit,caseHeight=602*unit;
   const widthScale=Math.max(1,wrap.clientWidth)/caseWidth;
-  const heightScale=Math.max(1,wrap.clientHeight)/caseHeight;
+  let availableHeight=wrap.clientHeight;
+  if(innerWidth>700&&dialog.parentElement.id==='pane3-tool-layer'){
+   const bounds=wrap.getBoundingClientRect();
+   availableHeight=Math.min(availableHeight,document.documentElement.clientHeight-bounds.top);
+  }
+  const heightScale=Math.max(1,availableHeight)/caseHeight;
   const scale=Math.min(widthScale,heightScale);
   const splitView=$('ti84-split-view');
   if(splitView)splitView.hidden=true;
@@ -5229,9 +5234,9 @@ function fitCalculatorViewport(){
   wrap.style.removeProperty('--ti84-layout-height');
   frame.hidden=false;
   frame.style.width=nativeWidth+'px';
-  frame.style.height=(ti84ContentHeight+150)+'px';
+  frame.style.height=(Math.max(604,ti84ContentHeight)+150)+'px';
   frame.style.left=((wrap.clientWidth-nativeWidth*scale)/2)+'px';
-  frame.style.top=(-79*scale)+'px';
+  frame.style.top=(-(78+unit)*scale)+'px';
   frame.style.transformOrigin='top left';
   frame.style.transform='scale('+scale+','+scale+')';
   positionTI84Controls(dialog,frame);
