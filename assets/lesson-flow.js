@@ -422,7 +422,7 @@ const ILC_LESSON_OVERRIDES = {};
 const currentOverrides=()=>source==='ilc'?ILC_LESSON_OVERRIDES:LESSON_OVERRIDES;
 let STORE_KEY='k478-all-course-lesson-settings-v1';
 let personalSettings={};try{personalSettings=removePDFCooldowns(JSON.parse(localStorage.getItem(STORE_KEY)||'{}'));localStorage.setItem(STORE_KEY,JSON.stringify(personalSettings));}catch(e){}
-let selectedLesson=null,activeSection='summary',floatingPageSelection=null,floatingPagePhase=null,floatingPagePosition=null;
+let selectedLesson=null,activeSection='summary',floatingPagePhase=0,floatingPageIndex=0,floatingPagePosition=null;
 const fields=[['lesson','Full Lesson'],['summary','Lesson Overview'],['activity','Activities / Synthesis'],['practice','Practice'],['cooldown','Cool Down']];
 const key=()=>[$('course-select').value,$('unit-select').value,$('lesson-select').value].join('|');
 function isPDFCooldownURL(value){
@@ -1429,14 +1429,37 @@ function workbookSectionReference(record,section){
 }
 function workbookReferenceText(reference){return reference?(reference.pages.includes('–')||reference.pages.includes(',')?'Pages ':'Page ')+reference.pages:'';}
 function syncFloatingWorkbookPage(phaseIndex=null){
- if(phaseIndex!==null){
-  if(floatingPagePhase!==null&&floatingPagePhase!==phaseIndex)floatingPageSelection=null;
-  floatingPagePhase=phaseIndex;
- }
- const current=floatingPageSelection??floatingPagePhase??0;
+ if(phaseIndex!==null)floatingPagePhase=phaseIndex;
+ const displayedPhase=['summary','activity','practice','cooldown'].indexOf(activeSection);
+ const current=displayedPhase>=0?displayedPhase:floatingPagePhase;
+ if(floatingPageIndex!==current)floatingPagePosition=null;
+ floatingPageIndex=current;
  $('floating-workbook-pages')?.querySelectorAll('[data-objective-page]').forEach(label=>{label.hidden=Number(label.dataset.objectivePage)!==current;});
  requestAnimationFrame(positionFloatingWorkbookPage);
 }
+function overviewPageBadgeAnchor(frame,passage,badgeWidth){
+ const doc=frame.contentDocument;
+ if(!doc||getComputedStyle(frame).visibility!=='visible')return null;
+ const titles=doc.querySelectorAll('.compact-material-title > strong,[data-section-heading="Lesson Overview"]');
+ for(const heading of titles){
+  const text=Array.from(heading.childNodes).find(node=>node.nodeType===3&&node.textContent.trim()==='Lesson Overview');
+  if(!text||!heading.getClientRects().length)continue;
+  const range=doc.createRange();
+  range.selectNodeContents(text);
+  const rect=range.getBoundingClientRect();
+  if(!rect.width||rect.bottom<=0||rect.top>=frame.clientHeight)continue;
+  const scale=passage.width/frame.offsetWidth;
+  const left=passage.left+rect.right*scale+12;
+  const tools=heading.closest('.compact-material-title')?.querySelector('.heading-controls-menu')||
+   heading.querySelector('.heading-controls-menu');
+  const toolsRect=tools?.getBoundingClientRect();
+  const right=toolsRect?.width?passage.left+toolsRect.left*scale:passage.right;
+  if(left+badgeWidth+8>right)return null;
+  return {x:left+badgeWidth/2,y:passage.top+(rect.top+rect.height/2)*scale};
+ }
+ return null;
+}
+
 function positionFloatingWorkbookPage(){
  const box=$('floating-workbook-pages');if(!box)return;
  const {left,top,width,height}=pane2FloatingBounds();
@@ -1444,8 +1467,15 @@ function positionFloatingWorkbookPage(){
  const text=box.querySelector('.objective-phase-page:not([hidden])>.objective-phase-page-text');
  if(text)text.tabIndex=text.scrollWidth>text.clientWidth?0:-1;
  const halfW=box.offsetWidth/2,halfH=box.offsetHeight/2;
- const x=floatingPagePosition?floatingPagePosition.x*width:halfW+8;
- const y=floatingPagePosition?floatingPagePosition.y*height:height-halfH-8;
+ const frame=$('material-frame');
+ const passage=frame.getBoundingClientRect();
+ const passageLeft=Math.max(left,passage.left);
+ const passageRight=Math.min(left+width,passage.right);
+ const bottomCenter=passageRight>passageLeft?(passageLeft+passageRight)/2:left+width/2;
+ const heading=activeSection==='summary'&&!floatingPagePosition&&passage.width
+  ?overviewPageBadgeAnchor(frame,passage,box.offsetWidth):null;
+ const x=floatingPagePosition?floatingPagePosition.x*width:(heading?.x??bottomCenter)-left;
+ const y=floatingPagePosition?floatingPagePosition.y*height:heading?heading.y-top:height-halfH-8;
  box.style.left=(left+Math.max(halfW+8,Math.min(width-halfW-8,x)))+'px';
  box.style.top=(top+Math.max(halfH+8,Math.min(height-halfH-8,y)))+'px';
 }
@@ -1485,6 +1515,11 @@ if(typeof ResizeObserver!=='undefined'){
  for(const element of [$('material-content-viewport'),$('objective-phase-progress'),$('floating-workbook-pages').parentElement])if(element)pageAlignmentObserver.observe(element);
 }
 window.addEventListener('scroll',()=>requestAnimationFrame(positionFloatingWorkbookPage),{passive:true});
+$('material-frame').addEventListener('load',()=>{
+ const reposition=()=>requestAnimationFrame(positionFloatingWorkbookPage);
+ $('material-frame').contentDocument?.addEventListener('scroll',reposition,{capture:true,passive:true});
+ requestAnimationFrame(reposition);
+});
 
 function updateObjectivePhasePages(){
  ensureObjectivePhaseProgress();
@@ -1657,7 +1692,7 @@ function updateLessonPickerPreview(){
  for(const [section,label] of [['summary','Lesson Overview'],['activity','Activity & Synthesis'],['practice','Apply & Extend'],['cooldown','Lesson Closure']]){const b=document.createElement('button');b.type='button';b.textContent=label;const available=!!content?.[section];b.title=available?'Preview '+label:'No separate embedded section; open to view available source options';b.dataset.available=String(available);if(!available)b.textContent+=' · Source options';b.onclick=()=>{openSection(section);preview.querySelectorAll('button').forEach(n=>n.setAttribute('aria-pressed',String(n===b)));};b.setAttribute('aria-pressed',String(activeSection===section));links.append(b);}preview.append(links);
  const note=document.createElement('small');note.textContent='Choose a section to preview it on the page. Done closes this menu.';preview.append(note);
 }
-function selectLesson(){if($('framing-dialog').open)closeFramingDialog();const unit=CATALOG[$('course-select').value].find(u=>String(u.number)===$('unit-select').value);selectedLesson=unit.lessons.find(l=>String(l.number)===$('lesson-select').value);updateObjectiveLabel();refreshWorkbookPages();updateWorkbookReferences();$('ilc-sign-in').hidden=source!=='ilc';const saved=settings();$('objective-text').textContent=lessonObjective();applyLessonTextScale();$('objective-input').value=savedObjective();$('objective-input').placeholder=lessonObjective();fields.forEach(([id])=>$('url-'+id).value=saved[id]||'');$('setup-message').textContent='';syncPopupObjectives();positionPresentationMenu();updateInstructionalRoutine();updateOverviewVocabulary();updateObjectiveVocabulary();updateConceptualFocus();openSection('summary');floatingPageSelection=null;syncFloatingWorkbookPage();updateLessonPickerPreview();}
+function selectLesson(){if($('framing-dialog').open)closeFramingDialog();const unit=CATALOG[$('course-select').value].find(u=>String(u.number)===$('unit-select').value);selectedLesson=unit.lessons.find(l=>String(l.number)===$('lesson-select').value);updateObjectiveLabel();refreshWorkbookPages();updateWorkbookReferences();$('ilc-sign-in').hidden=source!=='ilc';const saved=settings();$('objective-text').textContent=lessonObjective();applyLessonTextScale();$('objective-input').value=savedObjective();$('objective-input').placeholder=lessonObjective();fields.forEach(([id])=>$('url-'+id).value=saved[id]||'');$('setup-message').textContent='';syncPopupObjectives();positionPresentationMenu();updateInstructionalRoutine();updateOverviewVocabulary();updateObjectiveVocabulary();updateConceptualFocus();openSection('summary');floatingPagePosition=null;syncFloatingWorkbookPage();updateLessonPickerPreview();}
 
 let contentFitObserver=null,contentFitCleanup=null;
 let materialTextScale=1;
@@ -2597,6 +2632,7 @@ function setGraphEquationReview(review){
   graphEquationReview.style.setProperty('--equation-preview-width',maximizedPreviewWidth()+'px');
  }
  graphEquationReview=review;
+ $('desmos-dialog').toggleAttribute('data-question-graph',Boolean(review?.hasAttribute('data-equation-card')));
 }
 function equationGraphPlacement(){
  const review=graphEquationReview,calculator=$('desmos-dialog');
@@ -2622,6 +2658,13 @@ async function graphLessonEquations(text,review=null){
  const equations=String(text).split(/\n+/).map(cleanLessonEquation).filter(Boolean).map(e=>{const n=normalizeLessonRelation(e);return /[<>]/.test(n)?n:e;});
  if(!equations.length)throw new Error('Enter or correct an equation first.');
  if(equations.length>15||equations.some(e=>e.length>1000))throw new Error('Graph up to 15 equations at a time, one per line.');
+ const graphPanel=$('desmos-dialog');
+ const graphUnderQuestion=review?.hasAttribute('data-equation-card');
+ if(graphUnderQuestion){
+  setCalculatorColumn('desmos',true);
+  if(review.parentElement.id==='nexus-overview-framing')window.orderNexusLessonPopout?.(review,true);
+  window.orderNexusLessonPopout?.(graphPanel,true);
+ }
  openCalculator('desmos',review?.querySelector('.graph-submit-equation')||$('open-desmos'),review);
  await ensureLessonDesmos();
  if(!calculatorIsOpen('desmos'))return;
@@ -2655,10 +2698,21 @@ async function graphLessonEquations(text,review=null){
  const named=axisSpecs.length>0&&axisSpecs[0].xLabel&&axisSpecs.every(s=>s.xLabel===axisSpecs[0].xLabel&&s.yLabel===axisSpecs[0].yLabel);
  lessonDesmos.updateSettings({xAxisLabel:named?axisSpecs[0].xLabel:'',yAxisLabel:named?axisSpecs[0].yLabel:''});
  if(point)showLessonIntersection(point,reads,group.length===1?group[0].spec.xLabel:'');
- requestAnimationFrame(()=>{lessonDesmos.resize();sizeLessonExpressionList();fitLessonGraph(specs,point);});
+ requestAnimationFrame(()=>{
+  lessonDesmos.resize();
+  sizeLessonExpressionList();
+  fitLessonGraph(specs,point);
+  if(!graphUnderQuestion||graphEquationReview!==review||!calculatorIsOpen('desmos'))return;
+  const column=graphPanel.parentElement;
+  const questionFits=review.parentElement===column&&
+   graphPanel.getBoundingClientRect().bottom-review.getBoundingClientRect().top<=column.clientHeight;
+  window.revealNexusLessonPopout?.(questionFits?review:graphPanel);
+  lessonDesmosHost.tabIndex=-1;
+  lessonDesmosHost.focus({preventScroll:true});
+ });
  return point;
 }
-window.previewClassroomEquation=target=>{const panel=openLessonGraphReview(target,true);panel.classList.add('image-only-equation-preview');if(!panel.hasAttribute('data-equation-card'))window.bringLatestClassroomImage?.(panel);const exact=readLessonEquation(target);const graph=panel.querySelector('.graph-submit-equation');const valid=canGraphLessonEquation(exact)&&/[=<>]|[a-z]\s*\(/i.test(exact);graph.hidden=!valid;graph.setAttribute('aria-label','Graph in Desmos in Pane 3');graph.title='Graph in Desmos · Pane 3';graph.innerHTML='<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 3v18h18M4 18c4 0 4-12 8-12s4 12 8 12"/></svg>';panel.querySelector('.graph-read-picture').hidden=true;};
+window.previewClassroomEquation=target=>{const panel=openLessonGraphReview(target,true);panel.classList.add('image-only-equation-preview');if(!panel.hasAttribute('data-equation-card'))window.bringLatestClassroomImage?.(panel);const exact=readLessonEquation(target);const graph=panel.querySelector('.graph-submit-equation');const valid=canGraphLessonEquation(exact)&&/[=<>]|[a-z]\s*\(/i.test(exact);graph.hidden=!valid;graph.setAttribute('aria-label','Graph in Desmos below the equation');graph.title='Graph in Desmos below the equation';graph.innerHTML='<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 3v18h18M4 18c4 0 4-12 8-12s4 12 8 12"/></svg>';panel.querySelector('.graph-read-picture').hidden=true;};
 
 let lessonGraphReviewSequence=0;
 function openLessonGraphReview(target,inColumnTwo=false){
@@ -2749,7 +2803,7 @@ function openLessonGraphReview(target,inColumnTwo=false){
  read.disabled=!imageSource;read.addEventListener('click',readPicture);
  graph.addEventListener('click',async()=>{graph.disabled=true;say('Opening Desmos…');try{const point=await graphLessonEquations(input.value,inColumnTwo?panel:null);if(!point)say('Graph ready.');if(!inColumnTwo){panel.close();panel.remove();}}catch(e){say(e.message||'Desmos could not load. Try again.');}finally{graph.disabled=false;}});
  panel.addEventListener('close',()=>panel.remove(),{once:true});
- say(exact?'Equation text found. Check it, then graph in Pane 3.':'Try the picture reader, or type the equation while viewing the picture.');
+ say(exact?'Equation text found. Check it, then graph in Desmos.':'Try the picture reader, or type the equation while viewing the picture.');
  if(!exact&&imageSource)readPicture();
  return panel;
 }
@@ -3424,8 +3478,8 @@ function openSection(section,openExternal=false){
  if(lessonSelectionReady)queueMicrotask(saveLastLessonSelection);
  $('ilc-pane-actions').hidden=true;$('ilc-version-controls').hidden=true;$('ilc-version-note').hidden=true;document.body.classList.remove('ilc-pane-mode');
  workbookPreview=false;setWorkbookPageNote('');syncPdfWebSwitch();$('switch-workbook-pdf').hidden=true;hideWorkbookNavigation();
- floatingPageSelection=['summary','activity','practice','cooldown'].indexOf(section);if(floatingPageSelection<0)floatingPageSelection=null;syncFloatingWorkbookPage();
  activeSection=section;$('material-frame').dataset.lessonSection=section;
+ syncFloatingWorkbookPage();
  const openPhase=['summary','activity','practice','cooldown'].indexOf(section);
  for(const [index,segment] of Array.from($('objective-phase-progress').querySelectorAll('.objective-phase-segment')).entries()){
   if(index===openPhase)segment.setAttribute('aria-current','step');
