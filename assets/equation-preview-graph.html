@@ -6,15 +6,23 @@
 <title>Desmos equation graph</title>
 <style>
 html,body {height:100%;margin:0}
-body {display:grid;grid-template-rows:auto minmax(0,1fr);font:15px system-ui,sans-serif;background:white;color:#173c4c}
+body {display:grid;grid-template-rows:auto auto minmax(0,1fr);font:15px system-ui,sans-serif;background:white;color:#173c4c}
 #status {margin:0;padding:6px 10px}
 #status[hidden] {display:none}
-#calculator {grid-row:2;min-width:0;min-height:0}
+#calculator {grid-row:3;min-width:0;min-height:0}
+#feature-bar {display:flex;align-items:center;gap:6px;padding:4px 6px;background:#e8f3fa}
+#feature-controls {display:flex;gap:4px;flex:none}
+#feature-controls button {width:36px;height:36px;border:1px solid #91b7d1;border-radius:5px;background:white;color:#173c4c;font-size:23px;cursor:pointer}
+#feature-controls button[aria-pressed=true] {background:#fff0a3;outline:2px solid #195881}
+#feature-status {font-size:12px;line-height:1.2}
 </style>
 </head>
 <body>
 <p id="status" role="status">Loading graph…</p>
-<div id="calculator" aria-label="Desmos graph"></div>
+<div id="feature-bar"><div id="feature-controls" role="group" aria-label="Graph features"></div><span id="feature-status" role="status"></span></div>
+<div id="calculator"  aria-label="Desmos graph"></div>
+<script src="./graph-features.js?v=20261206"></script>
+<script src="./graph-feature-controls.js?v=20261206"></script>
 <script>
 (() => {
   const status = document.getElementById('status');
@@ -48,13 +56,7 @@ body {display:grid;grid-template-rows:auto minmax(0,1fr);font:15px system-ui,san
         const [left, right, bottom, top] = bounds;
         calculator.setMathBounds({left, right, bottom, top});
       }
-      if (Array.isArray(point) && point.length === 2 && point.every(Number.isFinite)) {
-        const [x,y] = point.map(value => Number(value.toPrecision(10)));
-        const latex = [x,y].map(value => String(value).replace(/e([+-]?\d+)$/,'\\cdot 10^{$1}'));
-        calculator.setExpression({
-          id:'intersection', latex:'(' + latex.join(',') + ')', color:'#b51630', showLabel:true, label:'(' + x + ', ' + y + ')'
-        });
-      }
+      installEquationFeatureControls(calculator, graph);
       status.hidden = true;
       document.documentElement.dataset.graphReady = 'true';
     } catch {

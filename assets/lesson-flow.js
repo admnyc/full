@@ -2766,9 +2766,25 @@ function showGraphBelowEquation(review,value){
  const labels=specs[0];
  const shareAxes=specs.every(spec=>spec.xLabel===labels.xLabel&&spec.yLabel===labels.yLabel);
  const point=uniqueLessonIntersection(specs);
- const plot=new URL('./assets/equation-preview-graph.html',location.href);
+ const plot=new URL('./assets/equation-preview-graph.html?v=20261206-features',location.href);
  plot.hash=encodeURIComponent(JSON.stringify({
-  expressions, apiKey:LESSON_DESMOS_KEY, point:point?.every(Number.isFinite)?point:null,
+  expressions,
+  featureModels:expressions.map(latex=>{
+   try{
+    if(/[<>]|\\(?:le|ge)/.test(latex))return null;
+    let rational;
+    const relation=lessonTwoVariableRelation(latex);
+    if(relation?.linearCoefficients){
+     const [a,b,c]=relation.linearCoefficients;
+     rational={n:[ldFraction(BigInt(Math.round(c*1e9)),1000000000n),ldFraction(BigInt(Math.round(-a*1e9)),1000000000n)],d:[ldFraction(BigInt(Math.round(b*1e9)),1000000000n)]};
+    }else if(/^y=/.test(latex))rational=ldParse(latex);
+    else return null;
+    const convert=p=>p.map(c=>Number(c.n)/Number(c.d));
+    const n=convert(rational.n),d=convert(rational.d);
+    return [...n,...d].every(Number.isFinite)?{n,d}:null;
+   }catch{return null;}
+  }),
+  apiKey:LESSON_DESMOS_KEY, point:point?.every(Number.isFinite)?point:null,
   bounds:specs.length===1?labels.equationBounds:undefined,
   xAxisLabel:shareAxes?labels.xLabel:undefined,yAxisLabel:shareAxes?labels.yLabel:undefined
  }));
