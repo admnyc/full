@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 const presentationUrl=new URL(location.href);
-const externalDesmos=presentationUrl.searchParams.get('desmos')==='external';
+const externalDesmos=presentationUrl.searchParams.get('desmos')!=='embedded';
 const presentationToken=presentationUrl.searchParams.get('nexusPresentation');
 const presentationWindow=Boolean(presentationToken||history.state?.accessimPresentation);
 let receivedPresentation=false;
@@ -5640,12 +5640,6 @@ function openDefaultClassroomCalculator(){
     !matchMedia('(min-width:701px)').matches||calculatorIsOpen('ti84'))return;
  const previousFocus=document.activeElement;
  openCalculator('ti84');
- if(!externalDesmos&&document.body.dataset.lessonDisplay!=='lesson'&&!calculatorIsOpen('desmos')&&$('nexus-overview-framing')){
-  setDesmosColumn(true);
-  // Leave the lesson cards in view when Desmos opens beneath them at startup.
-  window.orderNexusLessonPopout?.(calculatorPanels.desmos,true);
-  openCalculator('desmos');
- }
  if(previousFocus===document.body){
   if(Object.values(calculatorPanels).some(panel=>panel.contains(document.activeElement)))document.activeElement.blur();
  }else previousFocus?.focus({preventScroll:true});
