@@ -5731,6 +5731,10 @@ html body .classroom-image-zoom[data-image-note-space] .image-note-space {flex:0
   padding:8px 10px!important;box-sizing:border-box;max-width:100%;border-radius:5px 5px 0 0;
  }
  html body :is(.compact-material-title,.im-c-card-heading,.im-c-problem__heading,.lesson-popout-titlebar,.nexus-focus-titlebar,.equation-card-heading)>:is(strong,h2,h3) {color:inherit!important}
+ html body .lesson .im-c-card--lesson:has(.compact-material-title)>.im-c-card-heading {
+  display:none!important;padding:0!important;margin:0!important;border:0!important;
+ }
+
  `;
  function install(doc){
   if(!doc?.head||doc.getElementById('colored-card-heading-style'))return;
