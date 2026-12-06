@@ -235,8 +235,8 @@ html body #calculator-dialog.ti84-only #close-calculator::after{content:'×'}
 
 /* Size the actual shared tool column, not the inactive legacy calculator dock. */
 @media(min-width:701px){
-html body #calculator-dialog[open].ti84-only[data-popout-placement="pane3"]{padding:0!important;overflow:hidden!important}
-html body #calculator-dialog[open].ti84-only[data-popout-placement="pane3"] .calculator-frame-wrap{width:100%!important;max-width:100%!important;flex:1 1 0!important;height:auto!important;align-self:stretch!important;padding:0!important;margin:0!important}
+html body #calculator-dialog[open].ti84-only:is([data-popout-placement="pane3"],[data-popout-placement="pane4"]){padding:0!important;overflow:hidden!important}
+html body #calculator-dialog[open].ti84-only:is([data-popout-placement="pane3"],[data-popout-placement="pane4"]) .calculator-frame-wrap{width:100%!important;max-width:100%!important;flex:1 1 0!important;height:auto!important;align-self:stretch!important;padding:0!important;margin:0!important}
 }
 </style><style>/* Shared width for Desmos, TI-84, and the other third-pane tools. */
 @media(min-width:701px){
