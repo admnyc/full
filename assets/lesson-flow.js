@@ -5453,6 +5453,18 @@ function dockCalculatorPanel(panel){
   panel.dataset.popoutPlacement=right?'pane4':'pane3';
  }
 }
+const ti84Pane3FitButton=$('fit-ti84-pane3');
+function setTI84Pane3FullHeight(expanded){
+ calculatorPanels.ti84.toggleAttribute('data-ti84-pane3-full-height',expanded);
+ const label=expanded?'Restore TI-84 size and position':'Fit TI-84 to full Pane 3 height';
+ ti84Pane3FitButton.title=label;
+ ti84Pane3FitButton.setAttribute('aria-label',label);
+ ti84Pane3FitButton.setAttribute('aria-pressed',String(expanded));
+}
+ti84Pane3FitButton.addEventListener('click',()=>{
+ setTI84Pane3FullHeight(!calculatorPanels.ti84.hasAttribute('data-ti84-pane3-full-height'));
+ requestAnimationFrame(fitCalculatorViewport);
+});
 function positionThirdPaneCalculator(){
  const both=calculatorsShareRightPanes();
  if(!calculatorIsOpen('ti84')&&!calculatorIsOpen('desmos'))calculatorsSwapped=false;
@@ -5461,6 +5473,10 @@ function positionThirdPaneCalculator(){
   if(calculatorIsOpen(kind))dockCalculatorPanel(panel);
   panel.querySelector('[data-swap-calculators]').hidden=!both;
  }
+ const ti84InPane3=calculatorIsOpen('ti84')&&!ti84InColumn2&&
+  calculatorPanels.ti84.dataset.popoutPlacement==='pane3'&&innerWidth>700;
+ ti84Pane3FitButton.hidden=!ti84InPane3;
+ if(!ti84InPane3&&calculatorPanels.ti84.hasAttribute('data-ti84-pane3-full-height'))setTI84Pane3FullHeight(false);
  syncToolPane3();
  requestAnimationFrame(fitCalculatorViewport);
 }

@@ -590,6 +590,20 @@
     return 0;
   }
 
+  function visiblePhaseRail() {
+    const rail = document.getElementById('lesson-progress-left');
+    return rail && visible(rail) ? rail : null;
+  }
+
+  function regentsFocusTop() {
+    const chrome = document.querySelectorAll(
+      '#learning-header .header-objective-copy,#objective-side-slot .header-objective-copy,' +
+      '#announcement-bar,#objective-phase-progress'
+    );
+    const bottom = Math.max(0,...[...chrome].filter(visible).map(node=>node.getBoundingClientRect().bottom));
+    return Math.min(bottom,Math.max(0,innerHeight - 48));
+  }
+
   function lessonBounds(panel) {
     function verticalRail(id) {
       const rail = document.getElementById(id);
@@ -642,33 +656,33 @@
 
   function floatingFocusGeometry(state,bounds) {
     const halfWidth = Math.max(1,(bounds.right-bounds.left)/2);
-    const reserveLauncherSpace = state.calculatorLauncher && (!state.centeredRegents || innerWidth >= 440);
+    const reserveLauncherSpace = state.calculatorLauncher && (!state.regentsFocus || innerWidth >= 440);
     const gutter = Math.min(reserveLauncherSpace ? 48 : 8,halfWidth/2);
     const left = bounds.left + gutter;
     const right = bounds.right - gutter;
     const maxWidth = Math.max(1,right-left);
-    const minWidth = state.centeredRegents ? Math.min(340,maxWidth) : Math.min(300,halfWidth);
+    const minWidth = state.regentsFocus ? Math.min(340,maxWidth) : Math.min(300,halfWidth);
     const width = Math.min(maxWidth,Math.max(minWidth,state.preferredWidth ?? halfWidth));
     return {left,right,maxWidth,minWidth,width};
   }
 
   function position(state, top) {
     const slot = state.pane3Slot?.getBoundingClientRect();
-    const bounds = slot || (state.centeredRegents ? {left:0,right:innerWidth} : lessonBounds(state.panel));
+    const bounds = slot || (state.regentsFocus
+      ? {left:visiblePhaseRail()?.getBoundingClientRect().right ?? 0,right:innerWidth}
+      : lessonBounds(state.panel));
     const {left,right,maxWidth,minWidth,width} = slot
       ? {left:slot.left,right:slot.right,maxWidth:slot.width,minWidth:0,width:slot.width}
       : floatingFocusGeometry(state,bounds);
     const center = (left + right - width) / 2;
     const x = slot ? left : Math.max(left,Math.min(state.manualLeft ?? center,right - width));
-    const centeredHeight = state.regentsStretched ? innerHeight :
-      Math.min(innerHeight,Math.max(Math.min(180,innerHeight),state.preferredHeight ?? innerHeight * 0.8));
-    const y = slot ? 0 : state.centeredRegents ? (innerHeight - centeredHeight) / 2 :
-      Math.max(0,Math.min(top ?? objectiveBottom(),innerHeight - Math.min(180,innerHeight)));
+    const anchorTop = state.regentsFocus ? regentsFocusTop() : objectiveBottom();
+    const y = slot ? 0 : state.regentsFocus ? anchorTop :
+      Math.max(0,Math.min(top ?? anchorTop,innerHeight - Math.min(180,innerHeight)));
     const availableHeight = innerHeight - y;
-    const height = slot ? availableHeight : state.centeredRegents ? centeredHeight :
-      Math.min(state.preferredHeight ?? availableHeight,availableHeight);
+    const height = slot ? availableHeight : Math.min(state.preferredHeight ?? availableHeight,availableHeight);
     const backdrop = {
-      '--focus-backdrop-top':Math.max(0,objectiveBottom())+'px',
+      '--focus-backdrop-top':Math.max(0,anchorTop)+'px',
       '--focus-backdrop-left':bounds.left+'px',
       '--focus-backdrop-right':(innerWidth - bounds.right)+'px'
     };
@@ -676,12 +690,14 @@
     apply(state,{position:'fixed',left:x+'px',top:y+'px',right:'auto',bottom:'auto',margin:'0',transform:'none',
       width:width+'px',height:height+'px',
       'min-width':minWidth+'px','max-width':maxWidth+'px','max-height':availableHeight+'px',
+      ...(state.regentsFocus ? {'min-height':Math.min(180,availableHeight)+'px'} : {}),
       ...backdrop});
     state.resizeHandle.style.left = (x + width) + 'px';
     state.resizeHandle.style.top = (y + height) + 'px';
-    const stretched = y === 0;
+    const stretched = state.regentsFocus ? height === availableHeight : y === 0;
     state.stretch.setAttribute('aria-pressed',String(stretched));
-    state.stretch.title = stretched ? (state.centeredRegents ? 'Center Focus window' : 'Align below objective') : 'Stretch to top of screen';
+    state.stretch.title = state.regentsFocus ? 'Fit Focus window below objective' :
+      stretched ? 'Align below objective' : 'Stretch to top of screen';
     state.stretch.setAttribute('aria-label',state.stretch.title);
   }
 
@@ -695,7 +711,6 @@
     handle.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="m5 13 8-8m-4 8 4-4m0 4h.01"/></svg>';
     let drag;
     function resize(width,height) {
-      state.regentsStretched = false;
       state.preferredWidth = width;
       state.preferredHeight = Math.max(Math.min(180,innerHeight),height);
       position(state,state.manualTop ? panel.getBoundingClientRect().top : undefined);
@@ -738,7 +753,8 @@
     observer.observe(panel,{box:'border-box'});
     if (bar !== panel) observer.observe(bar,{box:'border-box'});
     const paneObserver = new ResizeObserver(() => {if (active === state) recenter();});
-    for (const id of ['materials-dialog','learning-header','announcement-bar','calculator-dialog','desmos-dialog']) {
+    for (const id of ['materials-dialog','learning-header','announcement-bar','calculator-dialog','desmos-dialog',
+      'lesson-progress-left','objective-phase-progress']) {
       const element = document.getElementById(id);
       if (element && element !== panel) paneObserver.observe(element);
     }
@@ -785,14 +801,13 @@
     bar.insertBefore(button,firstControl);
     state.stretch = button;
     button.addEventListener('click',() => {
-      const bounds = panel.getBoundingClientRect();
-      if (state.centeredRegents) {
-        state.regentsStretched = !state.regentsStretched;
+      state.preferredHeight = undefined;
+      if (state.regentsFocus) {
         position(state);
         return;
       }
+      const bounds = panel.getBoundingClientRect();
       state.manualTop = bounds.top > 0;
-      state.preferredHeight = undefined;
       position(state,state.manualTop ? 0 : undefined);
     });
   }
@@ -832,6 +847,12 @@
     document.documentElement.classList.add('nexus-popout-page-locked');
     if (state.native) return;
     const panels = [state.panel];
+    if (state.regentsFocus) {
+      const rail = visiblePhaseRail();
+      const phaseProgress = document.getElementById('objective-phase-progress');
+      if (rail) panels.push(rail);
+      if (phaseProgress) panels.push(phaseProgress);
+    }
     if (state.panel.id !== 'calculator-dialog') {
       for (const tool of document.querySelectorAll(calculatorControls)) {
         if (!state.panel.contains(tool)) panels.push(tool);
@@ -902,7 +923,7 @@
     const resume = request?.resume;
     if (resume) delete request.resume;
     const state = {panel,native:nativeModal(panel),button:controls.get(panel),geometry:new Map(),drag:null,material,
-      centeredRegents:panel.id === 'nysed-regents-resources'};
+      regentsFocus:panel.id === 'nysed-regents-resources'};
     active = state;
     const {display,overflow} = getComputedStyle(panel);
     if (resume) {
@@ -926,7 +947,7 @@
       }
       liftFramingCard(state);
       if (panel.tagName !== 'DIALOG') panel.setAttribute('role','dialog');
-      panel.setAttribute('aria-modal','true');
+      if (!state.regentsFocus) panel.setAttribute('aria-modal','true');
       apply(state,{
         display:display === 'inline' ? 'block' : display,
         overflow:['flex','grid'].includes(display) && panel.querySelector('iframe') ? overflow : 'auto',
@@ -945,7 +966,7 @@
     }
     installWindowControls(state);
     state.controlRestores = [];
-    const uniformControls = state.centeredRegents || panel.matches('#calculator-dialog:is(.ti84-only,.desmos-only)') ? [] :
+    const uniformControls = state.regentsFocus || panel.matches('#calculator-dialog:is(.ti84-only,.desmos-only)') ? [] :
       state.bar.querySelectorAll('.nexus-focus-exit,.nexus-focus-stretch,.heading-controls-menu > summary');
     for (const control of uniformControls) {
       for (const [property,value] of Object.entries({width:'44px',height:'44px','min-width':'44px','min-height':'44px','max-width':'44px','max-height':'44px','box-sizing':'border-box',padding:'6px'})) {
@@ -1045,7 +1066,7 @@
   }
 
   function startDrag(event) {
-    if (!active || active.centeredRegents || active.drag || !event.isPrimary || event.button !== 0 || !active.bar.contains(event.target) ||
+    if (!active || active.regentsFocus || active.drag || !event.isPrimary || event.button !== 0 || !active.bar.contains(event.target) ||
         event.target.closest('button,a,input,select,textarea,summary,[contenteditable]')) return;
     const {panel,bar} = active;
     const bounds = panel.getBoundingClientRect();
