@@ -2548,6 +2548,7 @@ async function ensureLessonDesmos(){
   wrap.append(lessonDesmosHost);
   $('desmos-dialog').querySelector('.calculator-header').append(original);
   lessonDesmos=Desmos.GraphingCalculator(lessonDesmosHost,{expressions:true,keypad:true,autosize:true});
+  lessonDesmosHost.querySelector('.dcg-api-trial-notice button.dcg-api-trial-notice-close')?.click();
   const state=lessonDesmos.getState();
   if(state.expressions.list.length<2){
    state.expressions.list.push({id:'lesson-second-line',type:'expression',latex:''});
