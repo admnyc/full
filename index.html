@@ -3484,7 +3484,11 @@ frame.addEventListener('load',sync);setInterval(sync,600);sync();})();
 <script id="animation-icon-labels">(()=>{function sync(){for(const p of document.querySelectorAll('#passage-animation-panel,#box-construction-animation'))for(const b of p.querySelectorAll('button[data-play],button[data-back],button[data-next],button[data-reset],button[data-action]')){let label=b.hasAttribute('data-play')?'Play or pause':b.hasAttribute('data-back')?'Previous step':b.hasAttribute('data-next')?'Next step':b.hasAttribute('data-reset')?'Restart':({play:'Play or pause',back:'Previous step',next:'Next step',reset:'Restart'})[b.dataset.action];if(label){b.title=label;b.setAttribute('aria-label',label);}}}setInterval(sync,500);sync();})();</script>
 <style id="compact-animation-icon-buttons">#passage-animation-panel header .animation-controls button,#box-construction-animation header .animation-controls button{width:36px!important;min-width:36px!important;height:36px!important;padding:4px!important;font-size:20px!important}.material-control-strip>.animate-passage-button{width:44px!important}</style>
 <style id="persistent-pane-ink-style">.pane-ink-tools{position:fixed;z-index:2147483647;display:flex;align-items:center;gap:4px;padding:4px;border:1px solid #8aa9a1;border-radius:7px;background:#edf6f1;box-shadow:0 2px 8px #0002}.pane-ink-tools[hidden]{display:none!important}.pane-ink-tools button,.pane-ink-tools select{height:30px;min-width:30px;padding:3px 6px;border:1px solid #90aaa4;border-radius:4px;background:white;color:#043353;font:16px Arial;cursor:pointer}.pane-ink-tools button[aria-pressed=true]{background:#ffe9a4;outline:1px solid #876d21}</style>
-<script id="persistent-pane-ink-script" src="./assets/popout-ink.js?v=20261205-regents-toolbar"></script>
+<style id="pane-ink-selection">
+[data-pane-inking] { user-select:none; }
+[data-pane-inking] :is(input,textarea,select,[contenteditable]) { user-select:text; }
+</style>
+<script id="persistent-pane-ink-script" src="./assets/popout-ink.js?v=20261205-writing-selection"></script>
 
 <style>#enlarge-selection-action{width:36px!important;height:36px!important;padding:4px!important;font-size:22px!important}</style>
 
