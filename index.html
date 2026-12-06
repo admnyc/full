@@ -3033,12 +3033,19 @@ html body #materials-dialog #material-content-viewport.jeopardy-is-open>#pane-in
 html body #announcement-bar > #objective-lesson-line#objective-lesson-line {
   align-self:stretch;flex:0 1 auto;flex-wrap:nowrap!important;
   max-width:calc(100% - 13rem);width:auto!important;min-width:0;overflow-x:auto;
-  box-sizing:border-box;gap:7px!important;margin:0!important;padding:3px 6px;
+  box-sizing:border-box;gap:2px!important;margin:0 2px 0 0!important;padding:0;
   background:var(--site-objective,#153f60);
   font-size:clamp(13px,1.45vw,18px);
 }
 html body #announcement-bar > #objective-lesson-line > .objective-standard-code {
-  white-space:nowrap;margin:0!important;
+  align-self:stretch;white-space:nowrap;margin:0!important;
+  border-radius:0!important;padding:4px 9px;
+}
+html body #announcement-bar#announcement-bar > .announcement-label:not(:has(#classroom-forecast-trigger)) {
+  min-height:36px;box-sizing:border-box;padding:4px 12px!important;
+  background:#cbe8ff!important;color:#12314a!important;-webkit-text-fill-color:#12314a!important;
+  font:800 clamp(14px,1.45vw,18px)/1.2 Arial,sans-serif!important;
+  margin-inline-end:2px;
 }
 html body #announcement-bar > #objective-lesson-line > .objective-standard-code:focus-visible {
   outline-offset:-2px;
