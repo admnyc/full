@@ -1439,32 +1439,15 @@ function syncFloatingWorkbookPage(phaseIndex=null){
 }
 function positionFloatingWorkbookPage(){
  const box=$('floating-workbook-pages');if(!box)return;
- if(box.parentElement.id==='lesson-progress-left')return;
- const parent=box.offsetParent||$('materials-dialog');
- const width=parent.clientWidth,height=parent.clientHeight;
- if(!width||!height)return;
- if(box.classList.contains('page-box-minimized')){
-  const pane=parent.getBoundingClientRect();
-  const rail=$('presentation-toolbar')?.getBoundingClientRect();
-  const scale=parent.offsetWidth?pane.width/parent.offsetWidth:1;
-  const right=rail?.width?Math.min(pane.right,rail.left-6):pane.right-8;
-  box.style.width='64px';
-  box.style.left=Math.max(32,(right-pane.left)/scale-parent.clientLeft-32)+'px';
-  box.style.top=(height/2)+'px';if(box.dataset.miniX){box.style.left=(Number(box.dataset.miniX)*width)+'px';box.style.top=(Number(box.dataset.miniY)*height)+'px';}return;
- }
- const pane=parent.getBoundingClientRect(),scale=parent.offsetWidth?pane.width/parent.offsetWidth:1;
- const index=floatingPageSelection??floatingPagePhase??0;
- const tab=$('objective-phase-progress')?.children[index],anchor=tab?.getBoundingClientRect();
- box.style.removeProperty('width');
+ const {left,top,width,height}=pane2FloatingBounds();
+ if(width<=1||height<=1)return;
  const text=box.querySelector('.objective-phase-page:not([hidden])>.objective-phase-page-text');
  if(text)text.tabIndex=text.scrollWidth>text.clientWidth?0:-1;
  const halfW=box.offsetWidth/2,halfH=box.offsetHeight/2;
- const defaultX=anchor?.width?(anchor.left+anchor.width/2-pane.left)/scale-parent.clientLeft:width/2;
- const defaultY=anchor?.width?(anchor.bottom-pane.top)/scale-parent.clientTop+halfH+4:halfH+8;
- const x=floatingPagePosition?floatingPagePosition.x*width:defaultX;
- const y=floatingPagePosition?floatingPagePosition.y*height:defaultY;
- box.style.left=Math.max(halfW+8,Math.min(width-halfW-8,x))+'px';
- box.style.top=Math.max(halfH+8,Math.min(height-halfH-8,y))+'px';
+ const x=floatingPagePosition?floatingPagePosition.x*width:halfW+8;
+ const y=floatingPagePosition?floatingPagePosition.y*height:height-halfH-8;
+ box.style.left=(left+Math.max(halfW+8,Math.min(width-halfW-8,x)))+'px';
+ box.style.top=(top+Math.max(halfH+8,Math.min(height-halfH-8,y)))+'px';
 }
 const floatingPageBox=$('floating-workbook-pages');
 let floatingPageDrag=null;
@@ -1472,14 +1455,14 @@ floatingPageBox.tabIndex=0;
 floatingPageBox.title='Drag to move page box; use arrow keys to adjust its position';
 floatingPageBox.addEventListener('pointerdown',event=>{
  if(event.button!==0&&event.pointerType!=='touch'&&event.pointerType!=='pen')return;
- if(floatingPageBox.parentElement.id==='lesson-progress-left'||floatingPageDrag||event.target.closest('button')||floatingPageBox.classList.contains('page-box-minimized'))return;
+ if(floatingPageDrag)return;
  const rect=floatingPageBox.getBoundingClientRect();
  floatingPageDrag={id:event.pointerId,x:event.clientX,y:event.clientY,cx:rect.left+rect.width/2,cy:rect.top+rect.height/2};
  captureInkPointer(floatingPageBox,event.pointerId);event.preventDefault();event.stopPropagation();
 });
 floatingPageBox.addEventListener('pointermove',event=>{
  if(floatingPageDrag?.id!==event.pointerId)return;
- const parent=floatingPageBox.offsetParent||$('materials-dialog'),r=parent.getBoundingClientRect();
+ const r=pane2FloatingBounds();
  floatingPagePosition={x:(floatingPageDrag.cx+event.clientX-floatingPageDrag.x-r.left)/r.width,y:(floatingPageDrag.cy+event.clientY-floatingPageDrag.y-r.top)/r.height};
  positionFloatingWorkbookPage();event.preventDefault();
 });
@@ -1489,23 +1472,11 @@ function finishFloatingPageDrag(event){
 }
 for(const type of ['pointerup','pointercancel','lostpointercapture'])floatingPageBox.addEventListener(type,finishFloatingPageDrag);
 window.addEventListener('blur',()=>finishFloatingPageDrag());
-const floatingPageMinimize=$('floating-page-minimize');
-floatingPageMinimize.addEventListener('pointerdown',event=>event.stopPropagation());
-floatingPageMinimize.addEventListener('click',event=>{
- event.stopPropagation();finishFloatingPageDrag();
- const minimized=floatingPageBox.classList.toggle('page-box-minimized');
- floatingPageMinimize.textContent=minimized?'P':'−';
- floatingPageMinimize.setAttribute('aria-expanded',String(!minimized));
- const title=minimized?'Restore page box':'Minimize page box to the side';
- floatingPageMinimize.setAttribute('aria-label',title);floatingPageMinimize.title=title;
- positionFloatingWorkbookPage();
-});
-
 floatingPageBox.addEventListener('keydown',event=>{
- if(event.target!==floatingPageBox||floatingPageBox.classList.contains('page-box-minimized'))return;
+ if(event.target!==floatingPageBox)return;
  const steps={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,-10],ArrowDown:[0,10]},step=steps[event.key];if(!step)return;
- const parent=floatingPageBox.offsetParent||$('materials-dialog');
- floatingPagePosition={x:(parseFloat(floatingPageBox.style.left)+step[0])/parent.clientWidth,y:(parseFloat(floatingPageBox.style.top)+step[1])/parent.clientHeight};
+ const {left,top,width,height}=pane2FloatingBounds();
+ floatingPagePosition={x:(parseFloat(floatingPageBox.style.left)-left+step[0])/width,y:(parseFloat(floatingPageBox.style.top)-top+step[1])/height};
  positionFloatingWorkbookPage();event.preventDefault();
 });
 window.addEventListener('resize',()=>requestAnimationFrame(positionFloatingWorkbookPage));
@@ -5575,15 +5546,20 @@ for(const [kind,panel] of Object.entries(calculatorPanels)){
  panel.addEventListener('cancel',event=>{event.preventDefault();closeCalculator(kind);});
 }
 
-document.addEventListener('DOMContentLoaded',()=>{
- if(assessmentWorkspace||classMode.mode!=='regular'||document.body.dataset.lessonDisplay==='lesson'||
+function openDefaultClassroomCalculator(){
+ if(assessmentWorkspace||classMode.mode==='assessment'||classMode.mode==='map-growth'||
     !matchMedia('(min-width:701px)').matches||calculatorIsOpen('ti84'))return;
  const previousFocus=document.activeElement;
  openCalculator('ti84');
  if(previousFocus===document.body){
   if(calculatorPanels.ti84.contains(document.activeElement))document.activeElement.blur();
  }else previousFocus?.focus({preventScroll:true});
-},{once:true});
+}
+if(document.readyState==='loading'){
+ document.addEventListener('DOMContentLoaded',openDefaultClassroomCalculator,{once:true});
+}else{
+ queueMicrotask(openDefaultClassroomCalculator);
+}
 
 $('presentation-materials').addEventListener('click',expandMaterial);
 // Keep the floating panel outside clipped headers and scrollable icon rails.
