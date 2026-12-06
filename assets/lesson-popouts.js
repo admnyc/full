@@ -293,7 +293,7 @@
       border-radius:8px;background:var(--site-border,#91b7ad);
     }
     html body #nexus-overview-framing > [data-lesson-dock]:not([data-nexus-focus-window],#face-clock-dialog) {
-      --popout-paper:color-mix(in srgb,var(--site-surface,#fff) 88%,var(--site-tint,#edf6f1));
+      --popout-paper:var(--lesson-popout-surface,color-mix(in srgb,var(--site-surface,#fff) 88%,var(--site-tint,#edf6f1)));
       background:var(--popout-paper)!important;
     }
     #nexus-overview-framing #face-clock-dialog[data-lesson-dock]:not([data-nexus-focus-window]) .face-clock-body {
@@ -978,8 +978,8 @@
     }
     installResizeHandle(state);
     keepCalculatorLauncher(state);
-    apply(state,{'box-sizing':'border-box',resize:'none',background:'#fff',
-      '--popout-paper':'#fff','min-height':'min(180px,100vh)'});
+    apply(state,{'box-sizing':'border-box',resize:'none',background:'var(--popout-paper)',
+      '--popout-paper':'var(--lesson-popout-surface,#fff)','min-height':'min(180px,100vh)'});
     if (resume?.docked) setPane3Dock(state,true);
     position(state,resume?.manualTop ? resume.top : undefined);
     observeWindowSize(state);
