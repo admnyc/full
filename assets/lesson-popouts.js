@@ -6,7 +6,7 @@
     'passage-animation-panel', 'box-construction-animation', 'enlarged-selection-panel',
     'lesson-reference-pane', 'lesson-long-division', 'lesson-written-solution',
     'nysed-regents-resources', 'nysed-reference-popout',
-    'face-clock-dialog', 'spectrum-news-column-two', 'browser-tool-pane', 'mathematician-feature', 'desmos-geometry-panel'
+    'face-clock-dialog', 'spectrum-news-column-two', 'browser-tool-pane', 'mathematician-feature', 'desmos-geometry-panel', 'desmos-graphing-panel'
   ]);
   const expanded = '[data-equation-maximized],[data-image-expanded],[data-regents-expanded],[data-visual-expanded],[data-lesson-popout-expanded]';
   const geometry = ['position', 'inset', 'left', 'right', 'top', 'bottom', 'width',
@@ -214,6 +214,53 @@
   window.refreshNexusColumnNavigation = queueColumnRunway;
   window.orderNexusLessonPopout = orderCard;
   window.prepareNexusFramingCard = prepareTitlebar;
+
+  const graphingLauncher = document.getElementById('open-desmos');
+  if (graphingLauncher && new URLSearchParams(location.search).get('desmos') !== 'external') {
+    const calculatorUrl = 'https://www.desmos.com/calculator';
+    let graphingPanel;
+    graphingLauncher.setAttribute('aria-expanded', 'false');
+
+    function closeGraphing() {
+      graphingPanel.hidden = true;
+      graphingLauncher.setAttribute('aria-expanded', 'false');
+      graphingLauncher.focus({preventScroll:true});
+    }
+
+    // The toolbar button also has a handler for the original calculator route.
+    // Capture only a plain activation of this button for the Column 2 workspace.
+    graphingLauncher.addEventListener('click', event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+          !document.getElementById('nexus-overview-framing')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (graphingPanel && !graphingPanel.hidden) {
+        closeGraphing();
+        return;
+      }
+
+      if (!graphingPanel) {
+        graphingPanel = document.createElement('section');
+        graphingPanel.id = 'desmos-graphing-panel';
+        graphingPanel.setAttribute('aria-label', 'Desmos Graphing Calculator');
+        graphingPanel.innerHTML = '<header><strong>Desmos Graphing Calculator</strong>' +
+          '<a class="desmos-graphing-external" target="_blank" rel="noopener" aria-label="Open Desmos Graphing Calculator in a new tab" title="Open in new tab">↗</a>' +
+          '<button type="button" data-close aria-label="Close Desmos Graphing Calculator">×</button></header>' +
+          '<iframe title="Desmos Graphing Calculator workspace" allowfullscreen></iframe>';
+        graphingPanel.querySelector('a').href = calculatorUrl;
+        graphingPanel.querySelector('[data-close]').addEventListener('click', closeGraphing);
+        graphingLauncher.setAttribute('aria-controls', graphingPanel.id);
+        document.body.append(graphingPanel);
+      }
+      graphingPanel.hidden = false;
+      orderCard(graphingPanel, true);
+      dock(graphingPanel);
+      const frame = graphingPanel.querySelector('iframe');
+      if (!frame.hasAttribute('src')) frame.src = calculatorUrl;
+      graphingLauncher.setAttribute('aria-expanded', 'true');
+      reveal(graphingPanel);
+    }, {capture:true});
+  }
 
   new MutationObserver(records => {
     for (const {target: panel, attributeName} of records) {
