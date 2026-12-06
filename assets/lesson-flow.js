@@ -5269,18 +5269,22 @@ function fitCalculatorViewport(){
  const rotation=dialog.classList.contains('ti84-layout-normal')?-90:dialog.classList.contains('ti84-layout-flipped')?90:0;
  const horizontal=rotation!==0;
  if(dialog.hasAttribute('data-calculator-tool')&&!horizontal){
-  // The simulator centers a 258-unit SVG in its iframe. The black case is inset one unit on each side.
+  // Fit the whole SVG and leave clearance for iframe and pane rounding.
   const unit=ti84ContentHeight/604;
-  const nativeWidth=Math.max(300,258*unit+32);
-  const caseWidth=256*unit,caseHeight=602*unit;
-  const widthScale=Math.max(1,wrap.clientWidth)/caseWidth;
+  const faceplateWidth=258*unit;
+  const nativeWidth=Math.max(300,faceplateWidth+32);
+  const edgeGap=6;
+  let availableWidth=wrap.clientWidth;
   let availableHeight=wrap.clientHeight;
   if(innerWidth>700&&dialog.parentElement.id==='pane3-tool-layer'){
    const bounds=wrap.getBoundingClientRect();
-   availableHeight=Math.min(availableHeight,document.documentElement.clientHeight-bounds.top);
+   const viewport=document.documentElement;
+   availableWidth=Math.min(availableWidth,viewport.clientWidth-bounds.left);
+   availableHeight=Math.min(availableHeight,viewport.clientHeight-bounds.top);
   }
-  const heightScale=Math.max(1,availableHeight)/caseHeight;
-  const scale=Math.min(widthScale,heightScale);
+  if(availableWidth<=2*edgeGap||availableHeight<=2*edgeGap)return;
+  const scale=Math.min((availableWidth-2*edgeGap)/faceplateWidth,
+   (availableHeight-2*edgeGap)/ti84ContentHeight);
   const splitView=$('ti84-split-view');
   if(splitView)splitView.hidden=true;
   wrap.style.removeProperty('--ti84-layout-width');
@@ -5288,8 +5292,8 @@ function fitCalculatorViewport(){
   frame.hidden=false;
   frame.style.width=nativeWidth+'px';
   frame.style.height=(Math.max(604,ti84ContentHeight)+150)+'px';
-  frame.style.left=((wrap.clientWidth-nativeWidth*scale)/2)+'px';
-  frame.style.top=(-(78+unit)*scale)+'px';
+  frame.style.left=((availableWidth-nativeWidth*scale)/2)+'px';
+  frame.style.top=(edgeGap-78*scale)+'px';
   frame.style.transformOrigin='top left';
   frame.style.transform='scale('+scale+','+scale+')';
   positionTI84Controls(dialog,frame);
