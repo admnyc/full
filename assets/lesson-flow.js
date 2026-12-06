@@ -1306,18 +1306,22 @@ function openLessonTitle(trigger,lessonCode){
 function placeObjectiveLessonLine(){
  const line=$('objective-lesson-line');
  const objective=$('objective-text');
- const announcementLabel=$('announcement-bar')?.querySelector('.announcement-label');
+ const bar=$('announcement-bar');
  if(!line||!objective)return;
- const inHeadlines=announcementLabel&&document.documentElement.dataset.headlinesHidden!=='true'&&
-  !document.body.matches('.nexus-assessment-child,.materials-overlay-open,[data-lesson-display="lesson"]');
- if(inHeadlines){
-  if(announcementLabel.previousElementSibling!==line)announcementLabel.before(line);
+ const label=bar?.querySelector(':scope > .announcement-label');
+ // The shared headlines bar can remain visible when the lesson is expanded.
+ // Use the rendered bar so badges follow it in both embedded and full-page views.
+ if(label&&bar.getClientRects().length&&getComputedStyle(bar).visibility==='visible'){
+  if(label.previousElementSibling!==line)label.before(line);
  }else if(line.parentElement!==objective.parentElement){
   objective.after(line);
  }
 }
 new MutationObserver(placeObjectiveLessonLine).observe(document.documentElement,{attributeFilter:['data-headlines-hidden']});
 new MutationObserver(placeObjectiveLessonLine).observe(document.body,{attributeFilter:['class','data-lesson-display']});
+const announcementBar=$('announcement-bar');
+if(announcementBar)new ResizeObserver(placeObjectiveLessonLine).observe(announcementBar);
+window.addEventListener('load',placeObjectiveLessonLine,{once:true});
 
 function syncObjectiveLessonLine(){
  if(!selectedLesson)return;
