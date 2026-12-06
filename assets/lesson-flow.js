@@ -2712,6 +2712,7 @@ function openLessonGraphReview(target,inColumnTwo=false){
   close.onclick=()=>panel.close();
   const maximize=document.createElement('button');
   maximize.type='button';
+  maximize.setAttribute('data-max','');
   maximize.className='equation-card-close';
   function fitMaximized(){
    if(graphEquationReview===panel&&equationGraphPlacement())return;
