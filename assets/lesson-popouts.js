@@ -1,7 +1,7 @@
 
 (() => {
   const lessonPopouts = new Set([
-    'framing-dialog', 'lesson-title-popout', 'classroom-forecast', 'objective-vocabulary-panel', 'vocabulary-dialog',
+    'student-tools-pane', 'framing-dialog', 'lesson-title-popout', 'classroom-forecast', 'objective-vocabulary-panel', 'vocabulary-dialog',
     'lesson-standard-popout', 'instructional-routines-popout',
     'passage-animation-panel', 'box-construction-animation', 'enlarged-selection-panel',
     'lesson-reference-pane', 'lesson-long-division', 'lesson-written-solution',
@@ -43,7 +43,7 @@
     if (titlebars.has(panel)) return;
     const home = panel.parentElement;
     const label = panel.getAttribute('aria-label') || panel.querySelector('h3,strong,h2')?.textContent.trim() || 'Lesson material';
-    let header = panel.querySelector(':scope>header,:scope>.standard-handle,:scope>.web-tool-header,:scope>.face-clock-header,:scope>.objective-vocabulary-header,:scope>.vocabulary-dialog-header,:scope>.zoom-surface>.zoom-controls,:scope>.framing-dialog-card>.framing-dialog-top,:scope>form');
+    let header = panel.querySelector(':scope>.student-tools-bar,:scope>header,:scope>.standard-handle,:scope>.web-tool-header,:scope>.face-clock-header,:scope>.objective-vocabulary-header,:scope>.vocabulary-dialog-header,:scope>.zoom-surface>.zoom-controls,:scope>.framing-dialog-card>.framing-dialog-top,:scope>form');
     if (!header) {
       header = document.createElement('header');
       const heading = panel.querySelector(':scope>h3,:scope>h2');
