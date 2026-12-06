@@ -5181,10 +5181,6 @@ const CALCULATORS={
  ti84:{title:'TI-84 Calculator',url:'https://ti84calculator.io/ti84calc',frame:'calculator-ti84-frame',note:'The calculator used on k478.org · Independent website.'},
  desmos:{title:'Desmos Graphing Calculator',url:'https://www.desmos.com/calculator',frame:'calculator-desmos-frame',note:'Desmos Graphing Calculator'}
 };
-const ti84VisibilityKey='nexus-ti84-visibility';
-function rememberTI84Visibility(visible){
- try{sessionStorage.setItem(ti84VisibilityKey,visible?'open':'closed');}catch(e){}
-}
 let calculatorReturnFocus=null,desmosReturnFocus=null,calculatorsSwapped=false;
 const calculatorPanels={ti84:$('calculator-dialog'),desmos:$('desmos-dialog')};
 function calculatorIsOpen(kind){
@@ -5306,7 +5302,6 @@ function openCalculator(kind,trigger,review=null){
   if(!wasOpen){
    calculatorReturnFocus=trigger||$('open-ti84');
    setCalculatorColumn('ti84',false);
-   rememberTI84Visibility(true);
   }
   $('calculator-title').textContent=config.title;
   $('calculator-source-note').textContent=config.note;
@@ -5514,7 +5509,6 @@ calculatorMinimizeButton.id='minimize-calculator';
 calculatorMinimizeButton.hidden=true;
 $('close-calculator').before(calculatorMinimizeButton);
 $('minimize-calculator').addEventListener('click',()=>{
- rememberTI84Visibility(false);
  calculatorPanels.ti84.hidden=true;
  calculatorRestoreButton().hidden=false;
  positionThirdPaneCalculator();
@@ -5551,7 +5545,6 @@ function closeCalculator(kind='ti84'){
   desmosReturnFocus?.focus();
   desmosReturnFocus=null;
  }else{
-  rememberTI84Visibility(false);
   const restore=$('restore-minimized-calculator');
   if(restore)restore.hidden=true;
   panel.close();
@@ -5585,7 +5578,6 @@ for(const [kind,panel] of Object.entries(calculatorPanels)){
 document.addEventListener('DOMContentLoaded',()=>{
  if(assessmentWorkspace||classMode.mode!=='regular'||document.body.dataset.lessonDisplay==='lesson'||
     !matchMedia('(min-width:701px)').matches||calculatorIsOpen('ti84'))return;
- try{if(sessionStorage.getItem(ti84VisibilityKey)==='closed')return;}catch(e){}
  const previousFocus=document.activeElement;
  openCalculator('ti84');
  if(previousFocus===document.body){
