@@ -3176,8 +3176,22 @@ function install(){let doc;try{doc=frame.contentDocument;if(!doc?.body)return;}c
 const source=document.getElementById('material-frame');
 if(!source)return;
 let panel,stage,steps=[],position=-1,timer,playing=false,stepRun=0,endAnnounced=false;
-let narration=true,narrating=false,launchButton;
-try{narration=localStorage.getItem('k478-animation-narration')!=='false';}catch(e){}
+let narration=false,narrating=false,launchButton;
+function syncAudio(){
+ const audio=panel?.querySelector('[data-narration]');
+ if(!audio)return;
+ audio.textContent=narration?'🔊':'🔇';
+ audio.setAttribute('aria-pressed',String(narration));
+ audio.title=narration?'Turn narration off':'Turn narration on';
+ audio.setAttribute('aria-label',audio.title);
+}
+function readPassageBox(section){
+ const text=window.classroomReadableText?.(section)||section.textContent||'';
+ if(!/[\p{L}\p{N}]/u.test(text)||!window.readClassroomText)return;
+ stop();
+ stage.querySelectorAll('.animation-step').forEach(card=>card.classList.toggle('current',card===section));
+ readAnimation(text,section,stepRun);
+}
 function setPlaybackButton(button,active,label){
  if(!button)return;
  const icon=active?'■':'▶';
@@ -3249,6 +3263,17 @@ function render(){
  steps.slice(0,position+1).forEach((node,i)=>{
   const section=document.createElement('div');
   section.className='animation-step'+(i===position?' current':'');
+  section.tabIndex=0;
+  section.setAttribute('role','button');
+  section.setAttribute('aria-label','Read this passage box aloud');
+  section.addEventListener('click',event=>{
+   if(event.target.closest('button,a,input,select,textarea,summary,[data-equation-preview]'))return;
+   readPassageBox(section);
+  });
+  section.addEventListener('keydown',event=>{
+   if(event.target!==section||!['Enter',' '].includes(event.key))return;
+   event.preventDefault();readPassageBox(section);
+  });
   section.append(node.cloneNode(true));
   stage.append(section);
  });
@@ -3267,14 +3292,14 @@ function preserveAnimationMath(copy,doc){
  }
 }
 window.preserveLessonDiagramMath=preserveAnimationMath;
-function open(card,doc,button){endAnnounced=false;if(!card)card=doc.querySelector('.im-c-math-content,.lesson,main')||doc.body;stop();launchButton=button;if(!panel){panel=document.createElement('section');panel.id='passage-animation-panel';panel.setAttribute('aria-label','Passage animation');panel.innerHTML='<header><strong>Animated passage</strong><button type="button" data-narration title="Read animation steps aloud" aria-label="Read animation steps aloud">🔊</button><button type="button" data-close aria-label="Close passage animation">×</button></header><div class="animation-controls"><button type="button" data-play>▶</button><button type="button" data-back>←</button><button type="button" data-next>→</button><button type="button" data-reset>↺</button><label>Step duration <select aria-label="Seconds per animation step"><option value="1000" selected>1 s</option><option value="2000">2 s</option><option value="4000">4 s</option><option value="7000">7 s</option><option value="10000">10 s</option></select></label></div><div class="animation-status" aria-live="polite"></div><div id="passage-animation-stage"></div>';document.body.append(panel);stage=panel.querySelector('#passage-animation-stage');const controls=panel.querySelector('.animation-controls');const duration=controls.querySelector('label');duration.firstChild.textContent='⏱ ';duration.title='Step duration';const durationSelect=duration.querySelector('select');durationSelect.title='Step duration';panel.querySelector('header').insertBefore(controls,panel.querySelector('[data-close]'));const audio=panel.querySelector('[data-narration]');function syncAudio(){audio.textContent=narration?'🔊':'🔇';audio.setAttribute('aria-pressed',String(narration));audio.title=narration?'Turn narration off':'Turn narration on';audio.setAttribute('aria-label',audio.title);}audio.onclick=()=>{narration=!narration;try{localStorage.setItem('k478-animation-narration',String(narration));}catch(e){}const resume=playing;stop();syncAudio();setPlaying(resume);playCurrent();};syncAudio();panel.querySelector('[data-close]').onclick=e=>{e.preventDefault();e.stopPropagation();stop();panel.hidden=true;panel.style.setProperty('display','none','important');};panel.querySelector('[data-play]').onclick=()=>{
+function open(card,doc,button){endAnnounced=false;if(!card)card=doc.querySelector('.im-c-math-content,.lesson,main')||doc.body;stop();narration=false;launchButton=button;if(!panel){panel=document.createElement('section');panel.id='passage-animation-panel';panel.setAttribute('aria-label','Passage animation');panel.innerHTML='<header><strong>Animated passage</strong><button type="button" data-narration title="Read animation steps aloud" aria-label="Read animation steps aloud">🔊</button><button type="button" data-close aria-label="Close passage animation">×</button></header><div class="animation-controls"><button type="button" data-play>▶</button><button type="button" data-back>←</button><button type="button" data-next>→</button><button type="button" data-reset>↺</button><label>Step duration <select aria-label="Seconds per animation step"><option value="1000" selected>1 s</option><option value="2000">2 s</option><option value="4000">4 s</option><option value="7000">7 s</option><option value="10000">10 s</option></select></label></div><div class="animation-status" aria-live="polite"></div><div id="passage-animation-stage"></div>';document.body.append(panel);stage=panel.querySelector('#passage-animation-stage');const controls=panel.querySelector('.animation-controls');const duration=controls.querySelector('label');duration.firstChild.textContent='⏱ ';duration.title='Step duration';const durationSelect=duration.querySelector('select');durationSelect.title='Step duration';panel.querySelector('header').insertBefore(controls,panel.querySelector('[data-close]'));const audio=panel.querySelector('[data-narration]');audio.onclick=()=>{narration=!narration;const resume=playing;stop();syncAudio();setPlaying(resume);playCurrent();};syncAudio();panel.querySelector('[data-close]').onclick=e=>{e.preventDefault();e.stopPropagation();stop();panel.hidden=true;panel.style.setProperty('display','none','important');};panel.querySelector('[data-play]').onclick=()=>{
  if(playing||narrating){stop();return;}
  stop();
  setPlaying(true);
  if(position>=steps.length-1){position=0;endAnnounced=false;render();}
  else playCurrent();
 };panel.querySelector('[data-next]').onclick=()=>{stop();next();};panel.querySelector('[data-back]').onclick=()=>{stop();position=Math.max(0,position-1);render();};panel.querySelector('[data-reset]').onclick=()=>{stop();endAnnounced=false;position=0;render();};panel.querySelector('select').onchange=()=>{if(playing&&!narration)playCurrent();};}
-panel.hidden=false;panel.style.setProperty('display','flex','important');const copy=card.cloneNode(true);preserveAnimationMath(copy,doc);copy.querySelectorAll('button,details.teacher-answers,.heading-controls-menu,script,style').forEach(n=>n.remove());const title=copy.querySelector('h1,h2,h3,h4')?.textContent.trim()||'Passage';copy.querySelectorAll('h1,h2,h3,h4').forEach(n=>n.remove());steps=Array.from(copy.querySelectorAll('p,li,figure,table,.im-c-figure')).filter(n=>!n.parentElement.closest('p,li,figure,table,.im-c-figure')&&(n.textContent.trim()||n.querySelector('img,svg')));if(!steps.length)steps=[copy];steps=steps.flatMap(node=>{if(node.textContent.trim().length<160||node.querySelector('svg,img,math,mjx-container,table,.inline-math'))return[node];const text=node.textContent.trim();const sentences=text.match(/[^.!?]+(?:[.!?](?!\d)|$)/g)||[text];if(sentences.length<2)return[node];return sentences.filter(t=>t.trim()).map(t=>{const p=doc.createElement('p');p.textContent=t.trim();return p;});});steps=steps.map(n=>document.importNode(n,true));
+syncAudio();panel.hidden=false;panel.style.setProperty('display','flex','important');const copy=card.cloneNode(true);preserveAnimationMath(copy,doc);copy.querySelectorAll('button,details.teacher-answers,.heading-controls-menu,script,style').forEach(n=>n.remove());const title=copy.querySelector('h1,h2,h3,h4')?.textContent.trim()||'Passage';copy.querySelectorAll('h1,h2,h3,h4').forEach(n=>n.remove());steps=Array.from(copy.querySelectorAll('p,li,figure,table,.im-c-figure')).filter(n=>!n.parentElement.closest('p,li,figure,table,.im-c-figure')&&(n.textContent.trim()||n.querySelector('img,svg')));if(!steps.length)steps=[copy];steps=steps.flatMap(node=>{if(node.textContent.trim().length<160||node.querySelector('svg,img,math,mjx-container,table,.inline-math'))return[node];const text=node.textContent.trim();const sentences=text.match(/[^.!?]+(?:[.!?](?!\d)|$)/g)||[text];if(sentences.length<2)return[node];return sentences.filter(t=>t.trim()).map(t=>{const p=doc.createElement('p');p.textContent=t.trim();return p;});});steps=steps.map(n=>document.importNode(n,true));
 panel.querySelector('strong').textContent=title;
 position=0;
 setPlaying(steps.length>1);
