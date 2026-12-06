@@ -5741,6 +5741,20 @@ html body .classroom-image-zoom[data-image-note-space] .image-note-space {flex:0
   padding:8px 10px!important;box-sizing:border-box;max-width:100%;border-radius:5px 5px 0 0;
  }
  html body :is(.compact-material-title,.im-c-card-heading,.im-c-problem__heading,.lesson-popout-titlebar,.nexus-focus-titlebar,.equation-card-heading)>:is(strong,h2,h3) {color:inherit!important}
+ html body main.lesson:has(#student-lesson-summary) {padding:0!important;margin:0!important}
+ html body .lesson #student-lesson-summary {
+  padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;
+ }
+ html body .lesson #student-lesson-summary .section-question-card {
+  padding:4px 6px!important;margin:0!important;border-radius:0!important;
+ }
+ html body .lesson #student-lesson-summary .compact-material-title {
+  padding:6px!important;gap:4px!important;margin:0!important;
+ }
+ html body .lesson #student-lesson-summary .compact-material-title>strong {
+  font-size:clamp(20px,5.5vw,26px)!important;line-height:1.15!important;
+  word-break:normal!important;overflow-wrap:normal!important;white-space:normal!important;min-width:0;
+ }
  html body .lesson .im-c-card--lesson:has(.compact-material-title)>.im-c-card-heading {
   display:none!important;padding:0!important;margin:0!important;border:0!important;
  }
