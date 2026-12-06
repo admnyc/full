@@ -652,32 +652,19 @@
     return Math.min(bottom,Math.max(0,innerHeight - 48));
   }
 
-  function lessonBounds(panel) {
+  function focusPageBounds() {
     function verticalRail(id) {
       const rail = document.getElementById(id);
-      if (!rail || getComputedStyle(rail).visibility !== 'visible') return;
+      if (!rail || !visible(rail)) return;
       const rect = rail.getBoundingClientRect();
-      if (rect.width && rect.height > rect.width) return rect;
+      if (rect.height > rect.width) return rect;
     }
     const left = verticalRail('lesson-progress-left') || verticalRail('compact-navigation-rail');
     const right = verticalRail('presentation-toolbar');
-    const bounds = {
+    return {
       left:left && left.right < innerWidth / 2 ? Math.max(0,left.right) : 0,
-      right:right && right.left > (left?.right ?? 0) ? Math.min(innerWidth,right.left) : innerWidth
+      right:right && right.left > innerWidth / 2 ? Math.min(innerWidth,right.left) : innerWidth
     };
-    const pane = document.getElementById('materials-dialog');
-    if (pane && visible(pane)) {
-      const {left:paneLeft,right:paneRight} = pane.getBoundingClientRect();
-      bounds.left = Math.max(bounds.left,paneLeft);
-      bounds.right = Math.min(bounds.right,paneRight);
-    }
-    for (const calculator of document.querySelectorAll('[data-calculator-tool][open]:not([hidden])')) {
-      if (calculator === panel || !visible(calculator)) continue;
-      const {left:calculatorLeft,right:calculatorRight} = calculator.getBoundingClientRect();
-      if (calculatorLeft > bounds.left && calculatorLeft < bounds.right) bounds.right = calculatorLeft;
-      else if (calculatorRight > bounds.left && calculatorRight < bounds.right) bounds.left = calculatorRight;
-    }
-    return bounds;
   }
 
   function setPane3Dock(state,docked) {
@@ -706,8 +693,10 @@
     const halfWidth = Math.max(1,(bounds.right-bounds.left)/2);
     const reserveLauncherSpace = state.calculatorLauncher && (!state.regentsFocus || innerWidth >= 440);
     const gutter = Math.min(reserveLauncherSpace ? 48 : 8,halfWidth/2);
-    const left = bounds.left + gutter;
-    const right = bounds.right - gutter;
+    // Balance the space reserved for the rails so the viewport remains the center.
+    const inset = Math.min(Math.max(bounds.left,innerWidth - bounds.right) + gutter,(innerWidth - 1)/2);
+    const left = inset;
+    const right = innerWidth - inset;
     const maxWidth = Math.max(1,right-left);
     const minWidth = state.regentsFocus ? Math.min(340,maxWidth) : Math.min(300,halfWidth);
     const width = Math.min(maxWidth,Math.max(minWidth,state.preferredWidth ?? halfWidth));
@@ -716,9 +705,7 @@
 
   function position(state, top) {
     const slot = state.pane3Slot?.getBoundingClientRect();
-    const bounds = slot || (state.regentsFocus
-      ? {left:visiblePhaseRail()?.getBoundingClientRect().right ?? 0,right:innerWidth}
-      : lessonBounds(state.panel));
+    const bounds = slot || focusPageBounds();
     const {left,right,maxWidth,minWidth,width} = slot
       ? {left:slot.left,right:slot.right,maxWidth:slot.width,minWidth:0,width:slot.width}
       : floatingFocusGeometry(state,bounds);
@@ -802,7 +789,7 @@
     if (bar !== panel) observer.observe(bar,{box:'border-box'});
     const paneObserver = new ResizeObserver(() => {if (active === state) recenter();});
     for (const id of ['materials-dialog','learning-header','announcement-bar','calculator-dialog','desmos-dialog',
-      'lesson-progress-left','objective-phase-progress']) {
+      'lesson-progress-left','objective-phase-progress','presentation-toolbar','compact-navigation-rail']) {
       const element = document.getElementById(id);
       if (element && element !== panel) paneObserver.observe(element);
     }
