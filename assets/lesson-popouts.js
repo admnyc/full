@@ -253,12 +253,12 @@
 
 (() => {
   const printSelector = '#nexus-print-center';
-  const calculatorControls = '#calculator-dialog,#restore-minimized-calculator,#pane3-width-grip,' +
+  const calculatorControls = '[data-calculator-tool],#restore-minimized-calculator,#pane3-width-grip,' +
     '#open-ti84,#open-desmos,#open-ti84-material,#open-desmos-material,[data-focus-calculator]';
   const focusIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/></svg>';
   const columnTwo = '#nexus-overview-framing > :is(section,dialog,[data-lesson-dock]),' +
     '#nexus-overview-framing #learning-check-prompts,[data-popout-placement="column2"]';
-  const focusPanels = columnTwo + ',#calculator-dialog[data-pane3-calculator],' +
+  const focusPanels = columnTwo + ',' +
     'section[id^="nexus-framing-"][data-nexus-focus-window]';
   const fullscreen = '[data-regents-screen],[data-equation-maximized],[data-image-expanded],' +
     '[data-visual-expanded],.illustrated-fullscreen,[data-lesson-popout-expanded]';
@@ -515,6 +515,7 @@
   }
 
   function installControl(panel) {
+    if (panel.hasAttribute('data-calculator-tool')) return;
     const header = panel.querySelector(titlebars);
     const existing = controls.get(panel);
     if (!header || (existing && header.contains(existing))) return;
@@ -608,8 +609,8 @@
       bounds.left = Math.max(bounds.left,paneLeft);
       bounds.right = Math.min(bounds.right,paneRight);
     }
-    const calculator = document.querySelector('#calculator-dialog[data-pane3-calculator][open]:not([hidden])');
-    if (calculator && calculator !== panel && visible(calculator)) {
+    for (const calculator of document.querySelectorAll('[data-calculator-tool][open]:not([hidden])')) {
+      if (calculator === panel || !visible(calculator)) continue;
       const {left:calculatorLeft,right:calculatorRight} = calculator.getBoundingClientRect();
       if (calculatorLeft > bounds.left && calculatorLeft < bounds.right) bounds.right = calculatorLeft;
       else if (calculatorRight > bounds.left && calculatorRight < bounds.right) bounds.left = calculatorRight;
@@ -730,7 +731,7 @@
     observer.observe(panel,{box:'border-box'});
     if (bar !== panel) observer.observe(bar,{box:'border-box'});
     const paneObserver = new ResizeObserver(() => {if (active === state) recenter();});
-    for (const id of ['materials-dialog','learning-header','announcement-bar','calculator-dialog']) {
+    for (const id of ['materials-dialog','learning-header','announcement-bar','calculator-dialog','desmos-dialog']) {
       const element = document.getElementById(id);
       if (element && element !== panel) paneObserver.observe(element);
     }
