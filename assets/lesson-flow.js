@@ -2735,6 +2735,65 @@ async function graphLessonEquations(text,review=null){
 }
 window.previewClassroomEquation=target=>{const panel=openLessonGraphReview(target,true);panel.classList.add('image-only-equation-preview');if(!panel.hasAttribute('data-equation-card'))window.bringLatestClassroomImage?.(panel);const exact=readLessonEquation(target);const graph=panel.querySelector('.graph-submit-equation');const valid=canGraphLessonEquation(exact)&&/[=<>]|[a-z]\s*\(/i.test(exact);graph.hidden=!valid;graph.setAttribute('aria-label','Graph in Desmos below the equation');graph.title='Graph in Desmos below the equation';graph.innerHTML='<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 3v18h18M4 18c4 0 4-12 8-12s4 12 8 12"/></svg>';panel.querySelector('.graph-read-picture').hidden=true;};
 
+
+function equationPreviewGraphSpec(source){
+ const compact=source.replace(/\s+/g,'');
+ const definition=compact.match(/^([A-Za-z])\(([A-Za-z])\)=(.+)$/);
+ const model=compact.match(/^([A-Za-z])=(.+)$/);
+ if(definition){
+  const [,name,variable,rhs]=definition;
+  return {latex:'y='+rhs.replace(/\\[A-Za-z]+|[A-Za-z]+/g,token=>token===variable?'x':token),xLabel:variable,yLabel:name+'('+variable+')'};
+ }
+ if(model&&model[1]!=='x'){
+  const [,dependent,rhs]=model;
+  const variables=[...new Set(rhs.match(/\\[A-Za-z]+|[A-Za-z]+/g)||[])].filter(token=>/^[A-Za-z]$/.test(token)&&token!=='e');
+  const [variable]=variables;
+  if(variables.length===1&&variable!==dependent){
+   return {latex:'y='+rhs.replace(/\\[A-Za-z]+|[A-Za-z]+/g,token=>token===variable?'x':token),xLabel:variable,yLabel:dependent};
+  }
+ }
+ return lessonGraphSpec(source);
+}
+function showGraphBelowEquation(review,value){
+ const equations=value.split(/\n+/).map(cleanLessonEquation).filter(Boolean).map(equation=>{
+  const relation=normalizeLessonRelation(equation);
+  return /[<>]/.test(relation)?relation:equation;
+ });
+ if(!equations.length||equations.length>15||equations.some(equation=>equation.length>1000))return;
+ const specs=equations.map(equationPreviewGraphSpec);
+ const expressions=specs.flatMap(spec=>[spec.latex,...(spec.extraLatex?[spec.extraLatex]:[])])
+  .map(latex=>latex.replace(/<=/g,'\\le ').replace(/>=/g,'\\ge '));
+ const labels=specs[0];
+ const shareAxes=specs.every(spec=>spec.xLabel===labels.xLabel&&spec.yLabel===labels.yLabel);
+ const point=uniqueLessonIntersection(specs);
+ const plot=new URL('./assets/equation-preview-graph.html',location.href);
+ plot.hash=encodeURIComponent(JSON.stringify({
+  expressions, apiKey:LESSON_DESMOS_KEY, point:point?.every(Number.isFinite)?point:null,
+  bounds:specs.length===1?labels.equationBounds:undefined,
+  xAxisLabel:shareAxes?labels.xLabel:undefined,yAxisLabel:shareAxes?labels.yLabel:undefined
+ }));
+ let region=review.querySelector(':scope > .equation-inline-graph');
+ if(!region){
+  region=document.createElement('section');
+  region.className='equation-inline-graph';
+  region.setAttribute('aria-label','Graph below the equation');
+  const frame=document.createElement('iframe');
+  frame.title='Interactive Desmos graph of the equation';
+  region.append(frame);
+  review.append(region);
+  review.setAttribute('data-inline-equation-graph','');
+ }
+ const frame=region.querySelector('iframe');
+ if(frame.src!==plot.href)frame.src=plot.href;
+ requestAnimationFrame(()=>{
+  const host=review.parentElement;
+  const previewHeight=region.getBoundingClientRect().top-review.getBoundingClientRect().top;
+  if(host?.id==='nexus-overview-framing'&&previewHeight+150<=host.clientHeight){
+   window.revealNexusLessonPopout?.(review);
+  }else region.scrollIntoView({block:'nearest'});
+ });
+}
+
 let lessonGraphReviewSequence=0;
 function openLessonGraphReview(target,inColumnTwo=false){
  const existing=[...document.querySelectorAll('.lesson-graph-review[open]')].find(panel=>panel.previewTarget===target&&panel.classList.contains('equation-preview-card')===inColumnTwo);
@@ -2823,6 +2882,10 @@ function openLessonGraphReview(target,inColumnTwo=false){
  };
  read.disabled=!imageSource;read.addEventListener('click',readPicture);
  graph.addEventListener('click',async()=>{
+  if(panel.classList.contains('image-only-equation-preview')){
+   showGraphBelowEquation(panel,input.value);
+   return;
+  }
   if(externalDesmos){
    const copied=await openExternalDesmos(input.value.trim());
    say(copied?'Equation copied. Paste it into the Desmos tab.':'Enter or copy the equation into the Desmos tab.');

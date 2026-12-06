@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desmos equation graph</title>
+<style>
+html,body {height:100%;margin:0}
+body {display:grid;grid-template-rows:auto minmax(0,1fr);font:15px system-ui,sans-serif;background:white;color:#173c4c}
+#status {margin:0;padding:6px 10px}
+#status[hidden] {display:none}
+#calculator {grid-row:2;min-width:0;min-height:0}
+</style>
+</head>
+<body>
+<p id="status" role="status">Loading graph…</p>
+<div id="calculator" aria-label="Desmos graph"></div>
+<script>
+(() => {
+  const status = document.getElementById('status');
+  const host = document.getElementById('calculator');
+  let graph;
+  try {
+    graph = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+    if (!Array.isArray(graph.expressions) || !graph.expressions.length || graph.expressions.length > 30 ||
+        graph.expressions.some(expression => typeof expression !== 'string' || expression.length > 1100) ||
+        typeof graph.apiKey !== 'string') throw new Error('Invalid graph');
+  } catch {
+    status.textContent = 'The equation could not be read. Open the graph again from the lesson.';
+    return;
+  }
+  const script = document.createElement('script');
+  const url = new URL('https://www.desmos.com/api/v1.12/calculator.js');
+  url.searchParams.set('apiKey', graph.apiKey);
+  script.src = url.href;
+  const failed = () => {
+    status.hidden = false;
+    status.textContent = 'Desmos could not load. Reopen the equation preview to retry.';
+  };
+  script.addEventListener('error', failed);
+  script.addEventListener('load', () => {
+    try {
+      const calculator = Desmos.GraphingCalculator(host, {expressions:true, keypad:true, autosize:true});
+      calculator.setExpressions(graph.expressions.map((latex, index) => ({id:'equation-' + (index+1), latex})));
+      calculator.updateSettings({xAxisLabel:graph.xAxisLabel || '', yAxisLabel:graph.yAxisLabel || ''});
+      const {bounds, point} = graph;
+      if (Array.isArray(bounds) && bounds.length === 4 && bounds.every(Number.isFinite)) {
+        const [left, right, bottom, top] = bounds;
+        calculator.setMathBounds({left, right, bottom, top});
+      }
+      if (Array.isArray(point) && point.length === 2 && point.every(Number.isFinite)) {
+        const [x,y] = point.map(value => Number(value.toPrecision(10)));
+        const latex = [x,y].map(value => String(value).replace(/e([+-]?\d+)$/,'\\cdot 10^{$1}'));
+        calculator.setExpression({
+          id:'intersection', latex:'(' + latex.join(',') + ')', color:'#b51630', showLabel:true, label:'(' + x + ', ' + y + ')'
+        });
+      }
+      status.hidden = true;
+      document.documentElement.dataset.graphReady = 'true';
+    } catch {
+      failed();
+    }
+  });
+  document.head.append(script);
+})();
+</script>
+</body>
+</html>
