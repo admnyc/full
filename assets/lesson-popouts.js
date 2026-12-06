@@ -639,15 +639,23 @@
     lockBackground(state);
   }
 
-  function position(state, top) {
-    const slot = state.pane3Slot?.getBoundingClientRect();
-    const bounds = slot || lessonBounds(state.panel);
-    const gutter = slot ? 0 : Math.min(state.calculatorLauncher ? 48 : 8,Math.max(0,(bounds.right - bounds.left - 1) / 2));
+  function floatingFocusGeometry(state,bounds) {
+    const halfWidth = Math.max(1,(bounds.right-bounds.left)/2);
+    const gutter = Math.min(state.calculatorLauncher ? 48 : 8,halfWidth/2);
     const left = bounds.left + gutter;
     const right = bounds.right - gutter;
     const maxWidth = Math.max(1,right-left);
-    const minWidth = slot ? 0 : Math.min(300,maxWidth);
-    const width = slot ? maxWidth : Math.min(maxWidth,Math.max(minWidth,state.preferredWidth));
+    const minWidth = Math.min(300,halfWidth);
+    const width = Math.min(maxWidth,Math.max(minWidth,state.preferredWidth ?? halfWidth));
+    return {left,right,maxWidth,minWidth,width};
+  }
+
+  function position(state, top) {
+    const slot = state.pane3Slot?.getBoundingClientRect();
+    const bounds = slot || lessonBounds(state.panel);
+    const {left,right,maxWidth,minWidth,width} = slot
+      ? {left:slot.left,right:slot.right,maxWidth:slot.width,minWidth:0,width:slot.width}
+      : floatingFocusGeometry(state,bounds);
     const center = (left + right - width) / 2;
     const x = slot ? left : Math.max(left,Math.min(state.manualLeft ?? center,right - width));
     const y = slot ? 0 : Math.max(0,Math.min(top ?? objectiveBottom(),innerHeight - Math.min(180,innerHeight)));
@@ -872,12 +880,9 @@
     if (resume) delete request.resume;
     const state = {panel,native:nativeModal(panel),button:controls.get(panel),geometry:new Map(),drag:null,material};
     active = state;
-    const initial = panel.getBoundingClientRect();
     const {display,overflow} = getComputedStyle(panel);
-    const defaultWidth = panel.matches(classroomTools + ',' + animationPanels) ? 760 : 560;
-    state.preferredWidth = resume?.preferredWidth ??
-      (state.native ? initial.width : Math.min(850,Math.max(defaultWidth,initial.width)));
     if (resume) {
+      state.preferredWidth = resume.preferredWidth;
       state.preferredHeight = resume.preferredHeight;
       state.manualTop = resume.manualTop;
       state.manualLeft = resume.manualLeft;
@@ -1042,8 +1047,7 @@
       if (drag.wasDocked) {
         const {width} = state.panel.getBoundingClientRect();
         setPane3Dock(state,false);
-        const limits = lessonBounds(state.panel);
-        const restoredWidth = Math.min(state.preferredWidth,limits.right-limits.left);
+        const {width:restoredWidth} = floatingFocusGeometry(state,lessonBounds(state.panel));
         drag.dx *= restoredWidth / Math.max(1,width);
       }
       state.panel.setAttribute('data-focus-dragging','');
