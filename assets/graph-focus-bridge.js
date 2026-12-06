@@ -5,11 +5,15 @@
     const frame=Array.from(frames()).find(frame=>frame.contentWindow===event.source);
     const preview=frame?.closest('.lesson-graph-review');
     if(!preview)return;
-    preview.querySelector('button.nexus-focus-toggle')?.click();
+    const alreadyFocused=preview.hasAttribute('data-nexus-focus-window');
+    const graphFocused=preview.hasAttribute('data-graph-only-focus');
+    if(!graphFocused)preview.setAttribute('data-graph-only-focus','');
+    if(!alreadyFocused||graphFocused)preview.querySelector('button.nexus-focus-toggle')?.click();
   });
   new MutationObserver(records=>{
     for(const {target} of records){
       if(!target.matches?.('.lesson-graph-review'))continue;
+      if(!target.hasAttribute('data-nexus-focus-window'))target.removeAttribute('data-graph-only-focus');
       const frame=target.querySelector('.equation-inline-graph > iframe');
       frame?.contentWindow?.postMessage({type:'nexus-equation-graph-focus-state',focused:target.hasAttribute('data-nexus-focus-window')},location.origin);
     }

@@ -16,6 +16,7 @@
   let pendingReveal;
   let observedColumn;
   let scrollRunway;
+  let blankScrollHeight = 0;
 
   function move(panel, host) {
     if (panel.parentElement === host) return;
@@ -170,16 +171,20 @@
     const cards = orderedCards(column);
     const last = cards.at(-1);
     // Keep the last card reachable by native scrolling even after navigating back up.
-    const height = cards.length > 1
-      ? Math.max(0, Math.ceil(column.clientHeight - (last.getBoundingClientRect().height)))
-      : 0;
+    const baseHeight = Math.max(column.clientHeight, cards.length > 1 ? column.clientHeight - last.getBoundingClientRect().height : 0);
+    const height = Math.ceil(Math.max(baseHeight, blankScrollHeight));
     scrollRunway.hidden = height === 0;
-    scrollRunway.style.height = height + 'px';
+    if (scrollRunway.style.height !== height + 'px') scrollRunway.style.height = height + 'px';
   }
 
   function prepareColumnScrolling(column) {
     if (column === observedColumn) return;
     observedColumn = column;
+    column.addEventListener('scroll', () => {
+      if (!scrollRunway || column.scrollTop + column.clientHeight < column.scrollHeight - column.clientHeight / 2) return;
+      blankScrollHeight = Math.max(blankScrollHeight, scrollRunway.offsetHeight) + column.clientHeight;
+      queueColumnRunway();
+    }, {passive:true});
     if (!column.hasAttribute('tabindex')) column.tabIndex = 0;
     new ResizeObserver(queueColumnRunway).observe(column);
     queueColumnRunway();
