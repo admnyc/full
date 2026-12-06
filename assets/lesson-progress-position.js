@@ -236,7 +236,7 @@
     if (objectiveTools) weatherBox.append(objectiveTools);
     weatherBox.hidden = false;
     updateTime();
-    label.textContent = 'Announcements';
+    label.textContent = 'Updates';
   }
   window.mountClassroomForecast = (...args) => {
     lastWeather = args;
