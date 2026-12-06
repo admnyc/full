@@ -5221,9 +5221,7 @@ function fitCalculatorViewport(){
   const caseWidth=256*unit,caseHeight=602*unit;
   const widthScale=Math.max(1,wrap.clientWidth)/caseWidth;
   const heightScale=Math.max(1,wrap.clientHeight)/caseHeight;
-  const manuallySized=Boolean(getComputedStyle(dialog).getPropertyValue('--manual-pane3-width').trim());
-  const scaleX=manuallySized?widthScale:Math.min(widthScale,heightScale);
-  const scaleY=manuallySized?heightScale:scaleX;
+  const scale=Math.min(widthScale,heightScale);
   const splitView=$('ti84-split-view');
   if(splitView)splitView.hidden=true;
   wrap.style.removeProperty('--ti84-layout-width');
@@ -5231,10 +5229,10 @@ function fitCalculatorViewport(){
   frame.hidden=false;
   frame.style.width=nativeWidth+'px';
   frame.style.height=(ti84ContentHeight+150)+'px';
-  frame.style.left=((wrap.clientWidth-nativeWidth*scaleX)/2)+'px';
-  frame.style.top=(-79*scaleY)+'px';
+  frame.style.left=((wrap.clientWidth-nativeWidth*scale)/2)+'px';
+  frame.style.top=(-79*scale)+'px';
   frame.style.transformOrigin='top left';
-  frame.style.transform='scale('+scaleX+','+scaleY+')';
+  frame.style.transform='scale('+scale+','+scale+')';
   positionTI84Controls(dialog,frame);
   return;
  }
