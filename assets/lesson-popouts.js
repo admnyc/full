@@ -258,7 +258,8 @@
   const focusIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/></svg>';
   const columnTwo = '#nexus-overview-framing > :is(section,dialog,[data-lesson-dock]),' +
     '#nexus-overview-framing #learning-check-prompts,[data-popout-placement="column2"]';
-  const focusPanels = columnTwo + ',#calculator-dialog[data-pane3-calculator]';
+  const focusPanels = columnTwo + ',#calculator-dialog[data-pane3-calculator],' +
+    'section[id^="nexus-framing-"][data-nexus-focus-window]';
   const fullscreen = '[data-regents-screen],[data-equation-maximized],[data-image-expanded],' +
     '[data-visual-expanded],.illustrated-fullscreen,[data-lesson-popout-expanded]';
   const animationPanels = '#passage-animation-panel,#box-construction-animation';
@@ -811,6 +812,25 @@
     };
   }
 
+  function liftFramingCard(state) {
+    const {panel} = state;
+    if (!panel.matches('#nexus-overview-framing > section[id^="nexus-framing-"]') ||
+        panel.matches(':popover-open')) return;
+    // Without a top-layer popover, the scrolling column can clip the Focus window.
+    const parent = panel.parentNode;
+    const next = panel.nextSibling;
+    const host = panel.closest('dialog:modal') ||
+      (document.fullscreenElement?.contains(panel) && document.fullscreenElement) || document.body;
+    const style = getComputedStyle(panel);
+    const appearance = {
+      color:style.color, 'font-size':style.fontSize, 'line-height':style.lineHeight,
+      padding:style.padding, border:style.border
+    };
+    host.append(panel);
+    apply(state,appearance);
+    state.restoreFramingCard = () => parent.insertBefore(panel,next?.parentNode === parent ? next : null);
+  }
+
   function activate(panel) {
     const request = focused?.panel === panel ? focused : undefined;
     const material = request?.material;
@@ -840,6 +860,7 @@
         try { panel.showPopover(); state.addedPopover = true; }
         catch { restoreAttribute(panel,'popover',state.originalPopover); }
       }
+      liftFramingCard(state);
       if (panel.tagName !== 'DIALOG') panel.setAttribute('role','dialog');
       panel.setAttribute('aria-modal','true');
       apply(state,{
@@ -921,6 +942,7 @@
       if (panel.matches(':popover-open')) panel.hidePopover();
       restoreAttribute(panel,'popover',state.originalPopover);
     }
+    state.restoreFramingCard?.();
     restoreAttribute(panel,'aria-modal',state.modal);
     restoreAttribute(panel,'aria-label',state.label);
     restoreAttribute(panel,'role',state.role);
