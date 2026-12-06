@@ -3626,54 +3626,37 @@ $('announcement-toggle').addEventListener('click',()=>{announcementPaused=!annou
 updateAnnouncementPause();
 window.resumeClassroomHeadlines=()=>{announcementPaused=false;updateAnnouncementPause();$('announcement-toggle').hidden=false;};
 
-let pendingPresentation=null;
-window.nexusTakePresentation=token=>{
- if(pendingPresentation?.token!==token)return null;
- const snapshot=pendingPresentation.snapshot;
- pendingPresentation=null;
- return snapshot;
-};
-function openLessonWorkspace(){
+async function togglePresentationFullscreen(){
  const message=$('workspace-message');
- const url=new URL(location.href);
- url.searchParams.delete('nexusWorkspace');
- const token=crypto.randomUUID();
- url.searchParams.set('nexusPresentation',token);
- url.hash='';
- const snapshot={source,course:$('course-select').value,unit:$('unit-select').value,lesson:$('lesson-select').value,section:activeSection,view:supplementalView,settings:personalSettings,announcementPaused,workbookPages:workbookPageSettings};
- pendingPresentation={token,snapshot};
- const popup=window.open(url.href,'K478_Lesson_Workspace_'+$('course-select').value.replace(/\W/g,''),'popup=yes,width=1280,height=900,resizable=yes,scrollbars=yes');
- if(!popup){
-  pendingPresentation=null;
-  message.textContent='The browser blocked the window. Allow pop-ups for this site, then click Lesson Presentation again.';
-  return;
- }
- window.setTimeout(()=>{if(pendingPresentation?.token===token)pendingPresentation=null;},30000);
- popup.focus();
- message.textContent='';
+ try{
+  if(document.fullscreenElement)await document.exitFullscreen();
+  else await document.documentElement.requestFullscreen();
+  message.textContent='';
+ }catch(error){message.textContent='Fullscreen could not start. Use your browser’s fullscreen shortcut to hide the address bar.';}
 }
-$('open-workspace').addEventListener('click',openLessonWorkspace);
 
-if(presentationWindow&&document.fullscreenEnabled){
- const button=document.createElement('button');
- button.type='button';
- button.id='presentation-fullscreen-shortcut';
- button.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg>';
- function updateFullscreenButton(){
-  const label=document.fullscreenElement?'Exit fullscreen':'Present fullscreen';
-  button.title=label;
-  button.setAttribute('aria-label',label);
- }
- button.onclick=async()=>{
-  try{
-   if(document.fullscreenElement)await document.exitFullscreen();
-   else await document.documentElement.requestFullscreen();
-  }catch(error){$('workspace-message').textContent='Fullscreen could not start. Try your browser’s fullscreen shortcut.';}
- };
- document.addEventListener('fullscreenchange',updateFullscreenButton);
- updateFullscreenButton();
- $('presentation-toolbar').prepend(button);
+const presentationButton=$('open-workspace');
+presentationButton.addEventListener('click',togglePresentationFullscreen);
+const fullscreenShortcut=presentationWindow&&document.fullscreenEnabled?document.createElement('button'):null;
+if(fullscreenShortcut){
+ fullscreenShortcut.type='button';
+ fullscreenShortcut.id='presentation-fullscreen-shortcut';
+ fullscreenShortcut.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg>';
+ fullscreenShortcut.addEventListener('click',togglePresentationFullscreen);
+ $('presentation-toolbar').prepend(fullscreenShortcut);
 }
+function updatePresentationFullscreenControls(){
+ const active=document.fullscreenElement===document.documentElement;
+ presentationButton.setAttribute('aria-pressed',String(active));
+ presentationButton.title=active?'Exit fullscreen presentation':'Start fullscreen lesson presentation';
+ if(fullscreenShortcut){
+  const label=active?'Exit fullscreen':'Present fullscreen';
+  fullscreenShortcut.title=label;
+  fullscreenShortcut.setAttribute('aria-label',label);
+ }
+}
+document.addEventListener('fullscreenchange',updatePresentationFullscreenControls);
+updatePresentationFullscreenControls();
 
 function positionPresentationMenu(){
  const menu=$('presentation-lesson-menu'),panel=$('presentation-lesson-panel');
