@@ -5614,6 +5614,7 @@ for(const [kind,panel] of Object.entries(calculatorPanels)){
 }
 
 function openDefaultClassroomCalculator(){
+ if(presentationUrl.searchParams.get('calculators')==='off')return;
  if(assessmentWorkspace||classMode.mode==='assessment'||classMode.mode==='map-growth'||
     !matchMedia('(min-width:701px)').matches||calculatorIsOpen('ti84'))return;
  const previousFocus=document.activeElement;
