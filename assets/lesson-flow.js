@@ -5245,6 +5245,10 @@ function positionTI84Controls(dialog,frame){
 function fitCalculatorViewport(){
  if(!calculatorIsOpen('ti84'))return;
  const frame=$('calculator-ti84-frame'),dialog=$('calculator-dialog'),wrap=frame.parentElement;
+ if(dialog.hasAttribute('data-calculator-column2')){
+  const height=dialog.parentElement.clientHeight;
+  if(height)dialog.style.setProperty('--ti84-section-height',height+'px');
+ }
  const rotation=dialog.classList.contains('ti84-layout-normal')?-90:dialog.classList.contains('ti84-layout-flipped')?90:0;
  const horizontal=rotation!==0;
  if(dialog.hasAttribute('data-calculator-tool')&&!horizontal){
@@ -5331,6 +5335,9 @@ function openCalculator(kind,trigger,review=null){
  if(!panel.open)panel.show();
  syncPopupObjectives();
  positionThirdPaneCalculator();
+ if(kind==='ti84'&&!wasOpen&&panel.hasAttribute('data-calculator-column2')){
+  window.revealNexusLessonPopout?.(panel);
+ }
  if(kind==='desmos'){
   if(!lessonDesmos)ensureLessonDesmos().catch(()=>{
    if(!calculatorIsOpen('desmos')||lessonDesmos)return;
@@ -5410,19 +5417,22 @@ function calculatorRestoreButton(){
  }
  return button;
 }
-let desmosInColumn2=false;
+let ti84InColumn2=true,desmosInColumn2=false;
 function calculatorsShareRightPanes(){
- return !desmosInColumn2&&calculatorIsOpen('ti84')&&calculatorIsOpen('desmos');
+ return !ti84InColumn2&&!desmosInColumn2&&calculatorIsOpen('ti84')&&calculatorIsOpen('desmos');
 }
 function dockCalculatorPanel(panel){
  const kind=panel.dataset.calculatorTool;
- const inColumn2=kind==='desmos'&&desmosInColumn2;
+ const inColumn2=kind==='desmos'?desmosInColumn2:ti84InColumn2&&Boolean($('nexus-overview-framing'));
  panel.toggleAttribute('data-calculator-column2',inColumn2);
  if(inColumn2){
   panel.removeAttribute('data-equation-side');
+  // Start the TI-84 above the phase cards so the keypad is visible on open.
+  if(kind==='ti84')panel.style.order='-10';
   window.dockNexusLessonPopout?.(panel);
   return;
  }
+ if(kind==='ti84')panel.style.removeProperty('order');
  panel.removeAttribute('data-lesson-dock');
  const pair=kind==='desmos'&&equationGraphPlacement();
  const layer=pair?document.body:pane3ToolLayer();
@@ -5453,6 +5463,15 @@ function positionThirdPaneCalculator(){
  syncToolPane3();
  requestAnimationFrame(fitCalculatorViewport);
 }
+const ti84DockButton=calculatorPanels.ti84.querySelector('[data-dock-calculator]');
+ti84DockButton.addEventListener('click',()=>{
+ ti84InColumn2=!ti84InColumn2;
+ const label=ti84InColumn2?'Dock TI-84 in Column 3':'Return TI-84 to Column 2, Section 3';
+ ti84DockButton.title=label;
+ ti84DockButton.setAttribute('aria-label',label);
+ positionThirdPaneCalculator();
+ if(ti84InColumn2)window.revealNexusLessonPopout?.(calculatorPanels.ti84);
+});
 const desmosDockButton=calculatorPanels.desmos.querySelector('[data-dock-calculator]');
 function setDesmosColumn(inColumn2){
  desmosInColumn2=inColumn2;
