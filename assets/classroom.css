@@ -50,22 +50,7 @@
   }
   html body #materials-dialog#materials-dialog
   #material-content-viewport#material-content-viewport.nexus-empty-prompt-column.has-passage-control-rail {
-    grid-template-columns: 50px minmax(0, 1fr) !important;
+    grid-template-columns: var(--passage-rail-width, 50px) minmax(0, 1fr) !important;
   }
 }
 
-/* Keep the practice resources at the top of the compact toolbar. */
-html[data-nexus-edition="full"] #passage-control-rail[data-unified] > :is(#apply-extend-regents, #apply-extend-reference).nysed-resource-button:not([hidden]) {
-  display: flex !important;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 44px;
-  min-width: 44px;
-  min-height: 44px;
-}
-#passage-control-rail > #apply-extend-regents {
-  order: -2;
-}
-#passage-control-rail > #apply-extend-reference {
-  order: -1;
-}

@@ -403,6 +403,32 @@ function fitReference(){
  referencePanel.toggleAttribute('data-regents-expanded',referenceExpanded);
  window.positionNexusColumnPopout?.(referencePanel);
 }
-function sync(){fitReference();const rail=document.getElementById('passage-control-rail');if(rail){for(const [which,icon,title]of [['reference','📄','NYSED Reference Sheet'],['regents','🎓','Related Regents Questions']]){if(!launchers[which]){const b=document.createElement('button');b.type='button';b.className='nysed-resource-button';b.id='apply-extend-'+which;b.textContent=icon;b.title=title;b.setAttribute('aria-label',title);b.onclick=()=>open(which);launchers[which]=b;}if(launchers[which].parentElement!==rail)rail.append(launchers[which]);launchers[which].hidden=frame.dataset.lessonSection!=='practice';}}if(panel&&!panel.hidden){if(contextKey!==context().key)closeRegents();else fit();}}
+function sync(){
+ fitReference();
+ const toolbar=document.getElementById('presentation-toolbar');
+ if(toolbar){
+  const isPractice=frame.dataset.lessonSection==='practice';
+  for(const [which,icon,title] of [['regents','🎓','Related Regents Questions'],['reference','📄','NYSED Reference Sheet']]){
+   let button=launchers[which];
+   if(!button){
+    button=document.createElement('button');
+    button.type='button';
+    button.className='nysed-resource-button';
+    button.id='apply-extend-'+which;
+    button.textContent=icon;
+    button.title=title;
+    button.setAttribute('aria-label',title);
+    button.onclick=()=>open(which);
+    launchers[which]=button;
+   }
+   if(button.parentElement!==toolbar)toolbar.append(button);
+   button.hidden=!isPractice;
+  }
+ }
+ if(panel&&!panel.hidden){
+  if(contextKey!==context().key)closeRegents();
+  else fit();
+ }
+}
 frame.addEventListener('load',sync);window.addEventListener('resize',fit);setInterval(sync,500);sync();})();
 

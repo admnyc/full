@@ -2052,7 +2052,25 @@ function installHeadingControlsMenu(doc,heading){
 function syncPassageControlRail(){
  const viewport=$('material-content-viewport'),bar=$('overview-views');if(!viewport||!bar)return;
  let rail=$('passage-control-rail');
- if(!rail){rail=document.createElement('nav');rail.id='passage-control-rail';rail.setAttribute('aria-label','Lesson passage controls');viewport.prepend(rail);}
+ if(!rail){
+  rail=document.createElement('nav');
+  rail.id='passage-control-rail';
+  rail.setAttribute('aria-label','Lesson passage controls');
+  viewport.prepend(rail);
+
+  const updateRailSpace=()=>{
+   const hasControls=Array.from(rail.children).some(control=>control.getBoundingClientRect().height>0);
+   rail.toggleAttribute('data-empty',!hasControls);
+  };
+  const resizeObserver=new ResizeObserver(updateRailSpace);
+  const observeControls=()=>{
+   resizeObserver.disconnect();
+   for(const control of rail.children)resizeObserver.observe(control);
+   updateRailSpace();
+  };
+  new MutationObserver(observeControls).observe(rail,{childList:true});
+  observeControls();
+ }
  rail.hidden=bar.hidden;viewport.classList.toggle('has-passage-control-rail',!rail.hidden);
  const section=$('overview-original');if(section&&section.parentElement!==rail)rail.append(section);
  let worked=$('passage-worked-solution');
