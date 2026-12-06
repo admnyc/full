@@ -2766,7 +2766,7 @@ function showGraphBelowEquation(review,value){
  const labels=specs[0];
  const shareAxes=specs.every(spec=>spec.xLabel===labels.xLabel&&spec.yLabel===labels.yLabel);
  const point=uniqueLessonIntersection(specs);
- const plot=new URL('./assets/equation-preview-graph.html?v=20261206-features',location.href);
+ const plot=new URL('./assets/equation-preview-graph.html?v=20261206-writing-tools',location.href);
  plot.hash=encodeURIComponent(JSON.stringify({
   expressions,
   featureModels:expressions.map(latex=>{

@@ -3,7 +3,9 @@
     const group = document.getElementById('feature-controls');
     const message = document.getElementById('feature-status');
     const data = EquationGraphFeatures.analyze(graph.featureModels || graph.expressions.map(()=>null), graph.point);
-    const active = new Set(graph.point ? ['intersections'] : []);
+    let saved;
+    try { saved=JSON.parse(localStorage.getItem('nexus-graph-feature-options-v1')); } catch {}
+    const active = new Set(Array.isArray(saved)?saved.filter(kind=>['intersections','intercepts','asymptotes'].includes(kind)):(graph.point?['intersections']:[]));
     const ids = [];
     const kinds = ['intersections','intercepts','asymptotes'];
     const symbols = ['⋂','⊕','┆'];
@@ -71,6 +73,7 @@
           active.clear();
           if(!all)kinds.forEach(k=>active.add(k));
         }else if(active.has(kind))active.delete(kind);else active.add(kind);
+        try { localStorage.setItem('nexus-graph-feature-options-v1',JSON.stringify([...active])); } catch {}
         render();
       };
       buttons.set(kind,button);
