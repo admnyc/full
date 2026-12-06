@@ -5299,6 +5299,29 @@ function openCalculator(kind,trigger,review=null){
   syncLessonDesmos();
  }
 }
+let desmosGeometryWindow;
+$('open-desmos-geometry').addEventListener('click',event=>{
+ if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+ if(desmosGeometryWindow&&!desmosGeometryWindow.closed){
+  event.preventDefault();
+  desmosGeometryWindow.focus();
+  return;
+ }
+ const screenWidth=window.screen.availWidth||innerWidth;
+ const screenHeight=window.screen.availHeight||innerHeight;
+ const width=Math.min(920,Math.max(280,screenWidth-32));
+ const height=Math.min(720,Math.max(240,screenHeight-64));
+ const left=(window.screen.availLeft||0)+Math.max(0,screenWidth-width-24);
+ const top=(window.screen.availTop||0)+Math.max(0,(screenHeight-height)/2);
+ const popup=window.open('about:blank','_blank',
+  'popup=yes,resizable=yes,width='+width+',height='+height+',left='+left+',top='+top);
+ if(!popup)return;
+ event.preventDefault();
+ popup.opener=null;
+ popup.location.replace(event.currentTarget.href);
+ desmosGeometryWindow=popup;
+});
+
 function calculatorPopoutPlacement(kind){
  // Align the detached window with the RIGHT edge of the middle materials pane,
  // not with the lesson-flow pane. Keep it in the third-column screen region.
@@ -5337,6 +5360,21 @@ function calculatorRestoreButton(){
  }
  return button;
 }
+let ti84InColumn2=false;
+function positionTI84InColumn2(){
+ if(!ti84InColumn2||!calculatorIsOpen('ti84'))return;
+ const bounds=rightColumnBounds();
+ const width=Math.min(bounds.width,bounds.height*256/602);
+ const panel=calculatorPanels.ti84;
+ for(const [key,value] of Object.entries({
+  '--ti84-column2-left':bounds.left+bounds.width-width,
+  '--ti84-column2-top':bounds.top,
+  '--ti84-column2-width':width,
+  '--ti84-column2-height':bounds.height
+ })){
+  if(panel.style.getPropertyValue(key)!==value+'px')panel.style.setProperty(key,value+'px');
+ }
+}
 function dockCalculatorPanel(panel){
  const pair=panel===calculatorPanels.desmos&&equationGraphPlacement();
  const layer=pair?document.body:pane3ToolLayer();
@@ -5351,14 +5389,18 @@ function dockCalculatorPanel(panel){
   panel.style.setProperty('--paired-graph-top',pair.top+'px');
   panel.style.setProperty('--paired-graph-width',pair.width+'px');
   panel.style.setProperty('--paired-graph-height',pair.height+'px');
+ }else if(panel===calculatorPanels.ti84&&ti84InColumn2){
+  panel.dataset.popoutPlacement='column2';
+  positionTI84InColumn2();
  }else{
-  const both=calculatorIsOpen('ti84')&&calculatorIsOpen('desmos');
+  const both=!ti84InColumn2&&calculatorIsOpen('ti84')&&calculatorIsOpen('desmos');
   const right=both&&((panel===calculatorPanels.ti84)!==calculatorsSwapped);
   panel.dataset.popoutPlacement=right?'pane4':'pane3';
  }
 }
 function positionThirdPaneCalculator(){
- const both=calculatorIsOpen('ti84')&&calculatorIsOpen('desmos');
+ const both=!ti84InColumn2&&calculatorIsOpen('ti84')&&calculatorIsOpen('desmos');
+ document.body.toggleAttribute('data-ti84-in-column2',ti84InColumn2&&calculatorIsOpen('ti84'));
  if(!calculatorIsOpen('ti84')&&!calculatorIsOpen('desmos'))calculatorsSwapped=false;
  document.body.toggleAttribute('data-dual-calculators',both);
  for(const [kind,panel] of Object.entries(calculatorPanels)){
@@ -5366,10 +5408,21 @@ function positionThirdPaneCalculator(){
   panel.querySelector('[data-swap-calculators]').hidden=!both;
  }
  syncToolPane3();
+ positionTI84InColumn2();
  requestAnimationFrame(fitCalculatorViewport);
 }
+const ti84ColumnDock=$('dock-ti84-column2');
+ti84ColumnDock.addEventListener('click',()=>{
+ ti84InColumn2=!ti84InColumn2;
+ const label=ti84InColumn2?'Return TI-84 to calculator panes':'Dock TI-84 in Column 2';
+ ti84ColumnDock.title=label;
+ ti84ColumnDock.setAttribute('aria-label',label);
+ ti84ColumnDock.setAttribute('aria-pressed',String(ti84InColumn2));
+ positionThirdPaneCalculator();
+});
+new ResizeObserver(positionTI84InColumn2).observe($('materials-dialog'));
 function swapCalculators(){
- if(!calculatorIsOpen('ti84')||!calculatorIsOpen('desmos'))return;
+ if(ti84InColumn2||!calculatorIsOpen('ti84')||!calculatorIsOpen('desmos'))return;
  calculatorsSwapped=!calculatorsSwapped;
  positionThirdPaneCalculator();
 }
@@ -5396,7 +5449,7 @@ for(const panel of Object.values(calculatorPanels)){
   const moved=drag.moved;
   drag=null;
   panel.style.removeProperty('translate');
-  if(event.type!=='pointerup'||!moved||!calculatorIsOpen('ti84')||!calculatorIsOpen('desmos'))return;
+  if(event.type!=='pointerup'||!moved||ti84InColumn2||!calculatorIsOpen('ti84')||!calculatorIsOpen('desmos'))return;
   const rail=pane3ToolLayer().getBoundingClientRect();
   if(event.clientX<rail.left-24)return;
   const right=event.clientX>=rail.left+rail.width/2;
