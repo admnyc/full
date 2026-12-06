@@ -5299,27 +5299,35 @@ function openCalculator(kind,trigger,review=null){
   syncLessonDesmos();
  }
 }
-let desmosGeometryWindow;
-$('open-desmos-geometry').addEventListener('click',event=>{
+const geometryLauncher=$('open-desmos-geometry');
+let geometryPanel;
+function closeDesmosGeometry(){
+ geometryPanel.hidden=true;
+ geometryLauncher.setAttribute('aria-expanded','false');
+ geometryLauncher.focus({preventScroll:true});
+}
+geometryLauncher.addEventListener('click',event=>{
  if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
- if(desmosGeometryWindow&&!desmosGeometryWindow.closed){
-  event.preventDefault();
-  desmosGeometryWindow.focus();
+ event.preventDefault();
+ if(geometryPanel&&!geometryPanel.hidden){
+  closeDesmosGeometry();
   return;
  }
- const screenWidth=window.screen.availWidth||innerWidth;
- const screenHeight=window.screen.availHeight||innerHeight;
- const width=Math.min(920,Math.max(280,screenWidth-32));
- const height=Math.min(720,Math.max(240,screenHeight-64));
- const left=(window.screen.availLeft||0)+Math.max(0,screenWidth-width-24);
- const top=(window.screen.availTop||0)+Math.max(0,(screenHeight-height)/2);
- const popup=window.open('about:blank','_blank',
-  'popup=yes,resizable=yes,width='+width+',height='+height+',left='+left+',top='+top);
- if(!popup)return;
- event.preventDefault();
- popup.opener=null;
- popup.location.replace(event.currentTarget.href);
- desmosGeometryWindow=popup;
+ if(!geometryPanel){
+  geometryPanel=document.createElement('section');
+  geometryPanel.id='desmos-geometry-panel';
+  geometryPanel.setAttribute('aria-label','Desmos Geometry');
+  geometryPanel.innerHTML='<header><strong>Desmos Geometry</strong><button type="button" data-close aria-label="Close Desmos Geometry">×</button></header><iframe title="Desmos Geometry construction workspace" allowfullscreen></iframe>';
+  geometryPanel.querySelector('[data-close]').addEventListener('click',closeDesmosGeometry);
+  document.body.append(geometryPanel);
+ }
+ geometryPanel.hidden=false;
+ window.orderNexusLessonPopout?.(geometryPanel,true);
+ window.dockNexusLessonPopout?.(geometryPanel);
+ const geometryFrame=geometryPanel.querySelector('iframe');
+ if(!geometryFrame.hasAttribute('src'))geometryFrame.src=geometryLauncher.href;
+ geometryLauncher.setAttribute('aria-expanded','true');
+ window.revealNexusLessonPopout?.(geometryPanel);
 });
 
 function calculatorPopoutPlacement(kind){

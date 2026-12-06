@@ -6,7 +6,7 @@
     'passage-animation-panel', 'box-construction-animation', 'enlarged-selection-panel',
     'lesson-reference-pane', 'lesson-long-division', 'lesson-written-solution',
     'nysed-regents-resources', 'nysed-reference-popout',
-    'face-clock-dialog', 'spectrum-news-column-two', 'browser-tool-pane', 'mathematician-feature'
+    'face-clock-dialog', 'spectrum-news-column-two', 'browser-tool-pane', 'mathematician-feature', 'desmos-geometry-panel'
   ]);
   const expanded = '[data-equation-maximized],[data-image-expanded],[data-regents-expanded],[data-visual-expanded],[data-lesson-popout-expanded]';
   const geometry = ['position', 'inset', 'left', 'right', 'top', 'bottom', 'width',
