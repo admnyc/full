@@ -5678,7 +5678,7 @@ html body :is(#lesson-graph-review,.lesson-graph-review):is(#lesson-graph-review
  height:calc(100dvh - 110px)!important;max-height:calc(100dvh - 110px)!important;
 }
 html body :is(#lesson-graph-review,.lesson-graph-review):is(#lesson-graph-review,.lesson-graph-review).image-only-equation-preview[data-equation-notes]:not([data-inline-equation-graph]):not([data-graph-only-focus]) > .equation-card-heading {
- position:sticky!important;top:0!important;z-index:206!important;background:var(--site-tint,#e1f5ef)!important;flex:0 0 auto!important;
+ position:sticky!important;top:0!important;z-index:206!important;background:transparent!important;flex:0 0 auto!important;
 }
 html body :is(#lesson-graph-review,.lesson-graph-review):is(#lesson-graph-review,.lesson-graph-review).image-only-equation-preview[data-equation-notes]:not([data-inline-equation-graph]):not([data-graph-only-focus]) > img:not([hidden]) {
  flex:0 0 auto!important;height:var(--equation-note-picture-height)!important;max-height:none!important;
@@ -5741,7 +5741,7 @@ html body .classroom-image-zoom.classroom-image-zoom[data-image-note-space]>.zoo
  flex:0 0 auto!important;height:auto!important;min-height:100%!important;max-height:none!important;overflow:visible!important;
 }
 html body .classroom-image-zoom.classroom-image-zoom[data-image-note-space]>.zoom-surface>.zoom-controls {
- position:sticky!important;top:6px!important;inset-inline:auto!important;z-index:206!important;background:var(--site-tint,#e1f5ef)!important;
+ position:sticky!important;top:6px!important;inset-inline:auto!important;z-index:206!important;background:transparent!important;
  flex:0 0 auto!important;align-self:stretch!important;justify-content:flex-end!important;
 }
 html body .classroom-image-zoom.classroom-image-zoom[data-image-note-space]>.zoom-surface>.zoom-content {
@@ -5781,11 +5781,18 @@ html body .classroom-image-zoom[data-image-note-space] .image-note-space {flex:0
  html body .lesson :is(h1,h2,h3,h4):has(>.heading-controls-menu),
  html body #passage-animation-panel>header,
  html body .classroom-image-zoom>.zoom-surface>.zoom-controls {
-  background:var(--site-tint,#e1f5ef)!important;color:var(--site-ink,#173c4c)!important;
+  background:transparent!important;color:var(--site-ink,#173c4c)!important;
   border-bottom:1px solid var(--site-border,#91b7ad);border-inline-start:0!important;
   padding:8px 10px!important;box-sizing:border-box;max-width:100%;border-radius:0!important;
  }
  html body :is(.compact-material-title,.im-c-card-heading,.im-c-problem__heading,.lesson-popout-titlebar,.nexus-focus-titlebar,.equation-card-heading)>:is(strong,h2,h3) {color:inherit!important}
+ html body :is([data-nexus-focus-window],[data-nexus-focus-card]) :is(.compact-material-title,.im-c-card-heading,.im-c-problem__heading,.lesson-popout-titlebar,.nexus-focus-titlebar,.popout-ink-titlebar,.equation-card-heading,.calculator-header,.web-tool-header,.face-clock-header,.vocabulary-dialog-header,.objective-vocabulary-header,.standard-handle,#notes-handle,.zoom-controls) {
+  background:var(--site-tint,#e1f5ef)!important;
+ }
+ html body :is(#lesson-graph-review,.lesson-graph-review):is(#lesson-graph-review,.lesson-graph-review).image-only-equation-preview[data-equation-notes][data-nexus-focus-window]:not([data-inline-equation-graph]):not([data-graph-only-focus])>.equation-card-heading {
+  background:var(--site-tint,#e1f5ef)!important;
+ }
+
  html body main.lesson {padding:0!important;margin:0!important}
  html body .lesson :is(#student-lesson-summary,.im-c-card--lesson,.im-c-card--problem,.native-cooldown) {
   padding:0!important;margin:0 0 6px!important;border:0!important;border-radius:0!important;background:transparent!important;
