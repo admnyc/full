@@ -767,7 +767,7 @@
       button.style.setProperty('display','none','important');
       return () => button.style.setProperty('display',display,priority);
     });
-    if (state.material || !state.button) {
+    if (!state.button && !state.bar.contains(state.material?.button ?? null)) {
       const exit = doc.createElement('button');
       exit.type = 'button';
       exit.className = 'nexus-focus-exit';
@@ -1160,6 +1160,7 @@
     for (const control of buttons) {
       if (materialControlCards.get(control) !== card) continue;
       control.setAttribute('aria-pressed',String(pressed));
+      control.setAttribute('aria-label',pressed ? 'Exit Focus mode' : 'Focus mode');
       control.title = pressed ? 'Exit Focus mode' : 'Open ' + title + ' in Focus mode';
     }
   }
@@ -1249,14 +1250,16 @@
     if (!frame || !panel) return;
     let observedDoc;
     const contentObserver = new MutationObserver(mount);
+    const menuButtons = new Map();
 
     function install(actions,card,section,doc) {
-      const existing = actions.querySelector('[data-material-focus-toggle]');
+      const menu = actions.parentElement;
+      const existing = menuButtons.get(menu);
       if (existing) {
         materialControlCards.set(existing,card);
+        if (menu.previousElementSibling !== existing) menu.before(existing);
         return;
       }
-      const trigger = actions.parentElement.querySelector('summary');
       const button = doc.createElement('button');
       button.type = 'button';
       button.setAttribute('data-material-focus-toggle','');
@@ -1269,19 +1272,19 @@
       materialControlCards.set(button,card);
       button.addEventListener('click', () => {
         const currentCard = materialControlCards.get(button);
-        const materialMenu = currentCard.querySelector('.heading-controls-menu');
-        const bar = materialMenu?.parentElement || currentCard.querySelector('.compact-material-title,h2,h3,h4') || currentCard;
-        const material = {frame,card:currentCard,doc,section,trigger,button,bar,title:materialTitle(currentCard,section)};
+        const bar = menu.parentElement;
+        const material = {frame,card:currentCard,doc,section,trigger:button,button,bar,title:materialTitle(currentCard,section)};
         if (!materialIsCurrent(material)) return;
         if (actions.matches(':popover-open')) actions.hidePopover();
-        actions.parentElement.open = false;
+        menu.open = false;
         if (focused?.material?.card === currentCard) leaveFocus();
         else {
           focused = {panel,material};
           sync();
         }
       });
-      actions.append(button);
+      menuButtons.set(menu,button);
+      menu.before(button);
     }
 
     function mount() {
@@ -1289,8 +1292,33 @@
       const section = frame.dataset.lessonSection;
       if (doc !== observedDoc) {
         contentObserver.disconnect();
+        menuButtons.clear();
         observedDoc = doc;
-        if (doc?.body) contentObserver.observe(doc.body,{childList:true,subtree:true});
+        if (doc?.body) {
+          const style = doc.createElement('style');
+          style.textContent = `
+            html body button[data-material-focus-toggle] {
+              display:inline-grid;place-items:center;order:3;flex:none;
+              width:44px;height:44px;min-width:44px;box-sizing:border-box;
+              margin-inline-start:auto;padding:6px;border:1px solid var(--site-accent,#377fa9);
+              border-radius:6px;background:var(--site-tint,#e2f2fc);color:var(--site-ink,#173451);
+              cursor:pointer;
+            }
+            html body button[data-material-focus-toggle] + .heading-controls-menu {
+              margin-inline-start:0!important;
+            }
+            button[data-material-focus-toggle][aria-pressed="true"] {
+              outline:2px solid var(--site-accent,#377fa9);
+            }
+          `;
+          doc.head.append(style);
+          contentObserver.observe(doc.body,{childList:true,subtree:true});
+        }
+      }
+      for (const [menu,button] of menuButtons) {
+        if (menu.isConnected) continue;
+        button.remove();
+        menuButtons.delete(menu);
       }
       if (focused?.material && !materialIsCurrent(focused.material)) schedule();
       if (!materialSections[section] || !doc?.body) return;

@@ -1451,8 +1451,8 @@ function overviewPageBadgeAnchor(frame,passage,badgeWidth){
   if(!rect.width||rect.bottom<=0||rect.top>=frame.clientHeight)continue;
   const scale=passage.width/frame.offsetWidth;
   const left=passage.left+rect.right*scale+12;
-  const tools=heading.closest('.compact-material-title')?.querySelector('.heading-controls-menu')||
-   heading.querySelector('.heading-controls-menu');
+  const title=heading.closest('.compact-material-title')||heading;
+  const tools=title.querySelector('[data-material-focus-toggle],.heading-controls-menu');
   const toolsRect=tools?.getBoundingClientRect();
   const right=toolsRect?.width?passage.left+toolsRect.left*scale:passage.right;
   if(left+badgeWidth+8>right)return null;
