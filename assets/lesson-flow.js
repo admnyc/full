@@ -5213,6 +5213,13 @@ function positionTI84Controls(dialog,frame){
 function fitCalculatorViewport(){
  if(!calculatorIsOpen('ti84'))return;
  const frame=$('calculator-ti84-frame'),dialog=$('calculator-dialog'),wrap=frame.parentElement;
+ if(dialog.hasAttribute('data-ti84-column2-popout')){
+  const {left,top,width,height}=pane2FloatingBounds();
+  const popoutWidth=Math.min(width,height*256/602);
+  dialog.style.setProperty('--ti84-popout-left',(left+(width-popoutWidth)/2)+'px');
+  dialog.style.setProperty('--ti84-popout-top',top+'px');
+  dialog.style.setProperty('--ti84-popout-width',popoutWidth+'px');
+ }
  const rotation=dialog.classList.contains('ti84-layout-normal')?-90:dialog.classList.contains('ti84-layout-flipped')?90:0;
  const horizontal=rotation!==0;
  if(dialog.hasAttribute('data-calculator-tool')&&!horizontal){
@@ -5269,7 +5276,13 @@ window.addEventListener('message',event=>{
  ti84ContentHeight=height-150;fitCalculatorViewport();
 });
 $('calculator-ti84-frame').addEventListener('load',()=>requestAnimationFrame(fitCalculatorViewport));
-if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(fitCalculatorViewport);observer.observe($('calculator-ti84-frame').parentElement);}
+if(typeof ResizeObserver!=='undefined'){
+ const observer=new ResizeObserver(fitCalculatorViewport);
+ for(const element of [$('calculator-ti84-frame').parentElement,$('materials-dialog'),$('learning-header')])observer.observe(element);
+}
+window.addEventListener('scroll',()=>{
+ if($('calculator-dialog').hasAttribute('data-ti84-column2-popout'))requestAnimationFrame(fitCalculatorViewport);
+},{passive:true});
 window.addEventListener('resize',()=>requestAnimationFrame(fitCalculatorViewport));
 function openCalculator(kind,trigger,review=null){
  const config=CALCULATORS[kind],panel=calculatorPanels[kind];
@@ -5280,7 +5293,8 @@ function openCalculator(kind,trigger,review=null){
   if(!wasOpen)desmosReturnFocus=trigger||$('open-desmos');
  }else{
   if(!wasOpen)calculatorReturnFocus=trigger||$('open-ti84');
-  $('calculator-title').textContent=config.title;
+  if(!wasOpen)setCalculatorColumn('ti84',calculatorInColumn2.ti84);
+ $('calculator-title').textContent=config.title;
   $('calculator-source-note').textContent=config.note;
   $('calculator-original').href=config.url;
   $('calculator-ti84-frame').hidden=false;
@@ -5373,14 +5387,24 @@ function calculatorRestoreButton(){
  }
  return button;
 }
-const calculatorInColumn2={ti84:false,desmos:false};
+const calculatorInColumn2={ti84:true,desmos:false};
 function calculatorsShareRightPanes(){
  return !calculatorInColumn2.ti84&&!calculatorInColumn2.desmos&&calculatorIsOpen('ti84')&&calculatorIsOpen('desmos');
 }
 function dockCalculatorPanel(panel){
  const kind=panel.dataset.calculatorTool;
  const inColumn2=calculatorInColumn2[kind];
- panel.toggleAttribute('data-calculator-column2',inColumn2);
+ const centeredTI84=kind==='ti84'&&inColumn2;
+ panel.toggleAttribute('data-ti84-column2-popout',centeredTI84);
+ panel.toggleAttribute('data-calculator-column2',kind==='desmos'&&inColumn2);
+ if(centeredTI84){
+  panel.removeAttribute('data-popout-placement');
+  if(panel.parentElement!==document.body){
+   if(typeof document.body.moveBefore==='function')document.body.moveBefore(panel,null);
+   else document.body.append(panel);
+  }
+  return;
+ }
  if(inColumn2){
   panel.removeAttribute('data-equation-side');
   window.dockNexusLessonPopout?.(panel);
@@ -5428,9 +5452,9 @@ function setCalculatorColumn(kind,inColumn2){
 for(const [kind,panel] of Object.entries(calculatorPanels)){
  panel.querySelector('[data-dock-calculator]').addEventListener('click',()=>{
   setCalculatorColumn(kind,!calculatorInColumn2[kind]);
-  if(calculatorInColumn2[kind])window.orderNexusLessonPopout?.(panel,true);
+  if(kind==='desmos'&&calculatorInColumn2[kind])window.orderNexusLessonPopout?.(panel,true);
   positionThirdPaneCalculator();
-  if(calculatorInColumn2[kind])window.revealNexusLessonPopout?.(panel);
+  if(kind==='desmos'&&calculatorInColumn2[kind])window.revealNexusLessonPopout?.(panel);
  });
 }
 function swapCalculators(){
@@ -5527,9 +5551,9 @@ for(const [id,kind]of [['open-ti84','ti84'],['open-desmos','desmos'],['open-ti84
    return;
   }
   setCalculatorColumn(kind,true);
-  window.orderNexusLessonPopout?.(calculatorPanels[kind],true);
+  if(kind==='desmos')window.orderNexusLessonPopout?.(calculatorPanels[kind],true);
   openCalculator(kind,$(id));
-  window.revealNexusLessonPopout?.(calculatorPanels[kind]);
+  if(kind==='desmos')window.revealNexusLessonPopout?.(calculatorPanels[kind]);
  });
 }
 $('choose-ti84').addEventListener('click',()=>openCalculator('ti84'));
