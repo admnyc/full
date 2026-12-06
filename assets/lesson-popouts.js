@@ -184,7 +184,6 @@
         column.clientTop - column.clientHeight)) : 0;
       const scrollable = columnEnd > 1 && column.clientHeight > 0;
       columnEndpoints.hidden = !scrollable;
-      column.toggleAttribute('data-column-endpoints',scrollable);
       updateEndpointButtons(column);
     }
   }
@@ -193,6 +192,22 @@
     const [up,down] = columnEndpoints.children;
     up.disabled = column.scrollTop <= 1;
     down.disabled = column.scrollTop >= columnEnd - 1;
+    if (columnEndpoints.hidden) return;
+    const {top,bottom} = column.getBoundingClientRect();
+    const arrowHeight = up.offsetHeight;
+    // The arrow overlaps the card edge, so clear any toolbar crossing its starting position.
+    let offset = 0;
+    for (const card of orderedCards(column)) {
+      const bar = card.querySelector(':scope > :is(header,.calculator-header)');
+      if (!bar) continue;
+      const bounds = bar.getBoundingClientRect();
+      if (bounds.bottom > top + offset && bounds.top < top + offset + arrowHeight + 4) {
+        offset = Math.max(offset,bounds.bottom - top);
+      }
+      if (bounds.top > bottom) break;
+    }
+    const room = Math.max(0,column.clientHeight - arrowHeight * 2 - 8);
+    columnEndpoints.style.setProperty('--column-top-arrow-offset',Math.min(offset,room) + 'px');
   }
 
   function installColumnNavigation(column) {
