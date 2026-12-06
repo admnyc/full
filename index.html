@@ -5522,4 +5522,60 @@ html body .lesson-graph-review[data-nexus-focus-window][data-graph-only-focus] >
   display:block!important;position:absolute!important;inset:0!important;width:100%!important;max-width:100%!important;z-index:500;flex:1 1 0!important;min-height:0!important;height:100%!important;zoom:1!important;
 }
 </style>
+<style id="equation-note-scroll-style">
+html body :is(#lesson-graph-review,.lesson-graph-review):is(#lesson-graph-review,.lesson-graph-review).image-only-equation-preview[data-equation-notes]:not([data-inline-equation-graph]):not([data-graph-only-focus]) {
+ overflow-y:auto!important;overflow-x:hidden!important;justify-content:flex-start!important;
+ overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;
+}
+html body :is(#lesson-graph-review,.lesson-graph-review):is(#lesson-graph-review,.lesson-graph-review).image-only-equation-preview[data-equation-notes]:not([data-inline-equation-graph]):not([data-graph-only-focus]):not([data-nexus-focus-window]):not([data-equation-maximized]) {
+ height:calc(100dvh - 110px)!important;max-height:calc(100dvh - 110px)!important;
+}
+html body :is(#lesson-graph-review,.lesson-graph-review):is(#lesson-graph-review,.lesson-graph-review).image-only-equation-preview[data-equation-notes]:not([data-inline-equation-graph]):not([data-graph-only-focus]) > .equation-card-heading {
+ position:sticky!important;top:0!important;z-index:206!important;background:white!important;flex:0 0 auto!important;
+}
+html body :is(#lesson-graph-review,.lesson-graph-review):is(#lesson-graph-review,.lesson-graph-review).image-only-equation-preview[data-equation-notes]:not([data-inline-equation-graph]):not([data-graph-only-focus]) > img:not([hidden]) {
+ flex:0 0 auto!important;height:var(--equation-note-picture-height)!important;max-height:none!important;
+ object-fit:contain!important;touch-action:pan-y;
+}
+html body :is(#lesson-graph-review,.lesson-graph-review):is(#lesson-graph-review,.lesson-graph-review).image-only-equation-preview[data-equation-notes] > .equation-note-space {
+ position:relative!important;inset:auto!important;order:10;flex:0 0 auto!important;width:100%!important;
+ height:var(--equation-note-space-height)!important;margin:0!important;padding:0!important;background:white;
+}
+html body .lesson-graph-review[data-inline-equation-graph] > .equation-note-space,
+html body .lesson-graph-review[data-graph-only-focus] > .equation-note-space {display:none!important}
+</style>
+<script id="equation-note-scroll">
+(()=>{
+ const initialized=new WeakSet();
+ function mount(){
+  for(const panel of document.querySelectorAll('.image-only-equation-preview[open]')){
+   if(initialized.has(panel))continue;
+   initialized.add(panel);panel.setAttribute('data-equation-notes','');
+   const image=panel.querySelector(':scope>img');if(image)image.draggable=false;
+   const space=document.createElement('div');space.className='equation-note-space';space.setAttribute('aria-hidden','true');panel.append(space);
+   const size=()=>{
+    if(!panel.open||panel.hasAttribute('data-inline-equation-graph')||panel.hasAttribute('data-graph-only-focus'))return;
+    const header=panel.querySelector(':scope>.equation-card-heading');
+    const height=Math.max(160,panel.clientHeight-(header?.offsetHeight||60)-24);
+    panel.style.setProperty('--equation-note-picture-height',height+'px');
+    panel.style.setProperty('--equation-note-space-height',Math.max(600,panel.clientHeight*2)+'px');
+   };
+   const observer=new ResizeObserver(size);observer.observe(panel);size();
+   panel.addEventListener('close',()=>observer.disconnect(),{once:true});
+   let drag;
+   panel.addEventListener('pointerdown',event=>{
+    if(event.pointerType!=='mouse'||event.button!==0||!event.target.matches('img,.equation-note-space'))return;
+    drag={id:event.pointerId,y:event.clientY,scroll:panel.scrollTop};panel.setPointerCapture(event.pointerId);event.preventDefault();
+   });
+   panel.addEventListener('pointermove',event=>{if(drag?.id===event.pointerId)panel.scrollTop=drag.scroll+drag.y-event.clientY;});
+   const end=event=>{if(drag?.id===event.pointerId)drag=null;};
+   panel.addEventListener('pointerup',end);panel.addEventListener('pointercancel',end);
+  }
+ }
+ let queued=false;
+ new MutationObserver(()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;mount();});}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','open']});
+ mount();
+})();
+</script>
+
 </body></html>
