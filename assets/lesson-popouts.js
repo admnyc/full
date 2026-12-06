@@ -515,7 +515,9 @@
 
   function installControl(panel) {
     const header = panel.querySelector(titlebars);
-    if (!header || controls.get(panel)?.parentElement === header) return;
+    const existing = controls.get(panel);
+    if (!header || (existing && header.contains(existing))) return;
+    existing?.remove();
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'nexus-focus-toggle';

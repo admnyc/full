@@ -2,14 +2,21 @@
 
 (function(){
 'use strict';
-const presentationToken=new URLSearchParams(location.search).get('nexusPresentation');
+const presentationUrl=new URL(location.href);
+const presentationToken=presentationUrl.searchParams.get('nexusPresentation');
+const presentationWindow=Boolean(presentationToken||history.state?.accessimPresentation);
 let receivedPresentation=false;
-if(presentationToken){
+if(presentationWindow){
  try{
-  const snapshot=window.opener?.nexusTakePresentation?.(presentationToken);
+  const snapshot=presentationToken&&window.opener?.nexusTakePresentation?.(presentationToken);
   if(snapshot){window.K478_POPUP_BOOT=snapshot;receivedPresentation=true;}
  }catch{}
  window.K478_POPUP_BOOT ||= {};
+ if(presentationToken){
+  presentationUrl.searchParams.delete('nexusPresentation');
+  presentationUrl.hash='';
+  try{history.replaceState({...history.state,accessimPresentation:true},'',presentationUrl);}catch{}
+ }
 }
 
 // School period start/end times in minutes after midnight.
@@ -3647,6 +3654,27 @@ function openLessonWorkspace(){
 }
 $('open-workspace').addEventListener('click',openLessonWorkspace);
 
+if(presentationWindow&&document.fullscreenEnabled){
+ const button=document.createElement('button');
+ button.type='button';
+ button.id='presentation-fullscreen-shortcut';
+ button.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg>';
+ function updateFullscreenButton(){
+  const label=document.fullscreenElement?'Exit fullscreen':'Present fullscreen';
+  button.title=label;
+  button.setAttribute('aria-label',label);
+ }
+ button.onclick=async()=>{
+  try{
+   if(document.fullscreenElement)await document.exitFullscreen();
+   else await document.documentElement.requestFullscreen();
+  }catch(error){$('workspace-message').textContent='Fullscreen could not start. Try your browser’s fullscreen shortcut.';}
+ };
+ document.addEventListener('fullscreenchange',updateFullscreenButton);
+ updateFullscreenButton();
+ $('presentation-toolbar').prepend(button);
+}
+
 function positionPresentationMenu(){
  const menu=$('presentation-lesson-menu'),panel=$('presentation-lesson-panel');
  if(!panel.hasAttribute('popover'))panel.setAttribute('popover','manual');if(!menu.open){if(panel.matches(':popover-open'))panel.hidePopover();panel.hidden=true;return;}panel.hidden=false;if(!panel.matches(':popover-open'))panel.showPopover();panel.style.setProperty('z-index','2147483647','important');
@@ -4992,16 +5020,20 @@ function saveLastLessonSelection(){
  if(!lessonSelectionReady)return;
  const selection={source,course:$('course-select').value,unit:$('unit-select').value,lesson:$('lesson-select').value,section:activeSection,view:supplementalView};
  const value=JSON.stringify(selection);
+ if(presentationWindow){
+  try{history.replaceState({...history.state,accessimPresentation:true,accessimPresentationLesson:selection},'');}catch{}
+ }
  try{localStorage.setItem(lastLessonStorageKey,value);}catch(e){}
  try{sessionStorage.setItem(lastLessonStorageKey,value);}catch(e){}
+ if(presentationWindow)return;
  try{const url=new URL(location.href);const hash=new URLSearchParams(url.hash.slice(1));hash.set('lesson',value);url.hash=hash.toString();history.replaceState(history.state,'',url.href);}catch(e){}
 }
 function restoreLastLessonSelection(){
  // A newly opened presentation uses its requested lesson; a refresh uses the latest saved selection.
  const refreshed=window.performance?.getEntriesByType?.('navigation')?.[0]?.type==='reload';
  if(receivedPresentation&&!refreshed)return;
- let selection=null;
- try{selection=JSON.parse(new URLSearchParams(location.hash.slice(1)).get('lesson')||'null');}catch(e){}
+ let selection=presentationWindow?history.state?.accessimPresentationLesson:null;
+ if(!selection)try{selection=JSON.parse(new URLSearchParams(location.hash.slice(1)).get('lesson')||'null');}catch(e){}
  if(!selection)try{selection=JSON.parse(localStorage.getItem(lastLessonStorageKey)||sessionStorage.getItem(lastLessonStorageKey)||'null');}catch(e){try{selection=JSON.parse(sessionStorage.getItem(lastLessonStorageKey)||'null');}catch(e){}}
  if(!selection||typeof selection!=='object'||Array.isArray(selection))return;
  if(['public','ilc'].includes(selection.source)&&selection.source!==source){$('source-select').value=selection.source;$('source-select').dispatchEvent(new Event('change'));}

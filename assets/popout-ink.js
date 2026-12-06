@@ -19,8 +19,9 @@ function position(){if(!root.isConnected||root.closest('[hidden]')||(root.tagNam
  Object.assign(toolbar.style,{position:'static',left:'auto',top:'auto',boxShadow:'none',border:'0',background:'transparent'});
 }else if ((kind === 'image' || kind === 'popout') && header) {
  header.classList.add('popout-ink-titlebar');
- const close=header.querySelector(':scope>[data-close],:scope>.lesson-popout-close');
- if(toolbar.parentElement!==header)header.insertBefore(toolbar,close);
+ const controls=header.querySelector(':scope>.regents-title-controls')||header;
+ const close=controls.querySelector(':scope>[data-close],:scope>.lesson-popout-close');
+ if(toolbar.parentElement!==controls)controls.insertBefore(toolbar,close);
  Object.assign(toolbar.style,{position:'static',left:'auto',top:'auto',boxShadow:'none',border:'0',background:'transparent'});
 }else{if((kind==='image'||kind==='popout')&&toolbar.parentElement!==root)root.append(toolbar);toolbar.style.position='fixed';toolbar.style.left=Math.max(8,Math.min(innerWidth-44,left+8))+'px';toolbar.style.top=Math.max(4,top+(kind==='popout'?inset+5:6))+'px';if(kind==='popout')toolbar.style.left=Math.max(8,Math.min(innerWidth-92,box.right-94))+'px';}}
 function toolCursor(value){if(value!=='pen'&&value!=='eraser')return value==='hand'?'auto':value==='select'?'move':'crosshair';const pen='<path d="M4 24 7 14 21 2l5 5L13 21z" fill="#173c38" stroke="#173c38"/><path d="m7 14 6 7M17 6l5 5M4 24l5-2" fill="none" stroke="#fffde6" stroke-width="1.3"/>',eraser='<path d="m4 18 12-14 9 8-12 14H10z" fill="#e5eceb" stroke="#173c38" stroke-width="1.8"/><path d="m9 12 9 8M12 26h13" stroke="#173c38" stroke-width="1.8"/>';const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width="32" height="32">'+(value==='pen'?pen:eraser)+'</svg>';return 'url("data:image/svg+xml,'+encodeURIComponent(svg)+'") '+(value==='pen'?'4 28':'12 24')+', auto';}
