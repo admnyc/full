@@ -4027,7 +4027,25 @@ if(phaseLabel&&!heading.querySelector('[data-material-phase-label]')){
   anchor.after(task);
  }
 }
-window.mountIllustratedMaterialActions?.(panel);const strip=card.querySelector(':scope>.material-control-strip');if(strip&&!strip.children.length)strip.remove();}}
+window.mountIllustratedMaterialActions?.(panel);const minimize=card.querySelector('.practice-problem-minimize');
+const minimizeRoot=minimize?.closest('.im-c-card--problem,.im-c-card--lesson');
+if(minimize&&minimizeRoot){
+ if(minimize.parentElement!==heading)heading.append(minimize);
+ heading.setAttribute('data-activity-minimize-heading','');
+ const keep=new Set();
+ for(let node=heading;node&&node!==minimizeRoot;node=node.parentElement)keep.add(node);
+ for(const node of minimizeRoot.querySelectorAll('[data-keep-problem-heading]'))if(!keep.has(node))node.removeAttribute('data-keep-problem-heading');
+ for(const node of keep)if(!node.hasAttribute('data-keep-problem-heading'))node.setAttribute('data-keep-problem-heading','');
+ const task=card.querySelector('.lesson-task-title');
+ if(task){
+  let caption=heading.querySelector(':scope>.collapsed-task-label');
+  if(!caption){caption=doc.createElement('span');caption.className='collapsed-task-label';heading.insertBefore(caption,minimize);}
+  const label=task.textContent.replace(/\s+/g,' ').trim();
+  if(caption.textContent!==label)caption.textContent=label;
+  caption.title=label;caption.setAttribute('data-reader-skip','');
+ }
+}
+const strip=card.querySelector(':scope>.material-control-strip');if(strip&&!strip.children.length)strip.remove();}}
 frame.addEventListener('load',sync);setInterval(sync,400);sync();})();
 </script>
 <style id="nysed-regents-resources-style">
@@ -5793,6 +5811,10 @@ html body .classroom-image-zoom[data-image-note-space] .image-note-space {flex:0
  }
  html body .lesson #student-lesson-summary .compact-material-title>:is(.box-read-aloud,[data-material-focus-toggle],.heading-controls-menu) {
   margin-inline:0!important;
+ }
+ html body .lesson .collapsed-task-label {display:none!important}
+ html body .lesson [data-problem-minimized] .collapsed-task-label {
+  display:block!important;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.8em;font-weight:400;
  }
  html body .lesson .im-c-card--lesson:has(.compact-material-title)>.im-c-card-heading {
   display:none!important;padding:0!important;margin:0!important;border:0!important;
