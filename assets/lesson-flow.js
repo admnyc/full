@@ -6591,7 +6591,11 @@ new MutationObserver(records=>{if(floatingToolsScanPending||!records.some(record
  toggle.addEventListener('click', event => changeObjectiveSize(event.shiftKey ? -step : step));
  renderObjectiveSize();
 }
-loadContent();
+loadContent().then(()=>{
+ // Open the options only after the saved lesson and bundled content are ready.
+ // This link never starts a print job; the teacher still chooses Preview/Print.
+ if(new URLSearchParams(location.search).get('print')==='1'&&selectedLesson&&!document.getElementById('nexus-print-center'))printLessonPlan();
+});
 })();
 
 (function(){
