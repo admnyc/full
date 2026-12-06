@@ -2849,12 +2849,93 @@ function requestRyanAudio(text, signal) {
   worker.onmessage = ({ data }) => {
    if (data.error) finish(Error(data.error));
    else if (data.audio) finish(null, data.audio);
-   else if (Number.isFinite(data.progress)) status.textContent = 'Downloading Ryan voice… ' + data.progress + '%';
+   else if (Number.isFinite(data.progress)&&window.classroomReaderBusy) status.textContent = 'Downloading Ryan voice… ' + data.progress + '%';
   };
   worker.onerror = () => finish(Error('Ryan could not start on this device.'));
   worker.postMessage({ text });
  });
 }
+// Prepare short Ryan sections before a click, and serialize the local voice worker.
+const ryanPending=new Map(),ryanQueue=[];
+let ryanGenerating=false;
+function ryanSections(text){
+ const result=[];let at=0;
+ while(at<text.length){
+  const limit=result.length?360:180;
+  let end=Math.min(text.length,at+limit);
+  if(end<text.length){
+   const part=text.slice(at,end),sentence=[...part.matchAll(/[.!?](?=\s|$)/g)].filter(m=>m.index>limit/2).pop();
+   const boundary=sentence?sentence.index+1:part.lastIndexOf(' ');
+   if(boundary>0)end=at+boundary;
+  }
+  result.push({text:text.slice(at,end),at});at=end;
+  while(/\s/.test(text[at]||'')&&at<text.length)at++;
+ }
+ return result;
+}
+function pumpRyan(){
+ if(ryanGenerating||!ryanQueue.length)return;
+ ryanGenerating=true;const job=ryanQueue.shift();
+ requestRyanAudio(job.text,new AbortController().signal).then(blob=>{
+  if(!blob?.size)throw Error('The reader returned empty audio.');
+  cloudCache.set('ryan|'+job.text,blob);
+  if(cloudCache.size>30)cloudCache.delete(cloudCache.keys().next().value);
+  job.resolve(blob);
+ }).catch(job.reject).finally(()=>{ryanPending.delete(job.text);ryanGenerating=false;pumpRyan();});
+}
+function preparedRyan(text,priority=false){
+ const cached=cloudCache.get('ryan|'+text);if(cached)return Promise.resolve(cached);
+ let job=ryanPending.get(text);
+ if(job){if(priority){const index=ryanQueue.indexOf(job);if(index>0){ryanQueue.splice(index,1);ryanQueue.unshift(job);}}return job.promise;}
+ job={text};job.promise=new Promise((resolve,reject)=>Object.assign(job,{resolve,reject}));
+ ryanPending.set(text,job);if(priority)ryanQueue.unshift(job);else ryanQueue.push(job);pumpRyan();return job.promise;
+}
+window.prepareClassroomText=(text,root)=>{
+ if(window.classroomReaderBusy||ryanPending.size>=2)return;
+ const spoken=window.buildClassroomSpeech?.(root)?.text?.trim()||text;
+ const first=ryanSections(spoken||'')[0];
+ if(first&&/[\p{L}\p{N}]/u.test(first.text))preparedRyan(first.text).catch(()=>{});
+};
+async function speakRyanSections(text,follow,options){
+ const id=run,controller=new AbortController();cloudAbort=controller;
+ window.classroomReaderBusy=true;paused=false;status.textContent='Preparing Ryan audio…';
+ const spoken=text+(options.announceEnd===false?'':' End of the passage.');
+ const sections=ryanSections(spoken);
+ try{
+  let pending=preparedRyan(sections[0].text,true);
+  for(let i=0;i<sections.length;i++){
+   const blob=await pending;
+   if(id!==run||controller.signal.aborted)return;
+   if(sections[i+1]){pending=preparedRyan(sections[i+1].text,true);pending.catch(()=>{});}
+   const section=sections[i];cloudURL=URL.createObjectURL(blob);
+   const audio=new Audio(cloudURL);cloudAudio=audio;audio.playbackRate=Number(speedPicker.value)||1;
+   await new Promise((resolve,reject)=>{
+    const abort=()=>reject(new DOMException('Reading stopped','AbortError'));
+    controller.signal.addEventListener('abort',abort,{once:true});
+    const finish=error=>{controller.signal.removeEventListener('abort',abort);error?reject(error):resolve();};
+    audio.onended=()=>finish();audio.onerror=()=>finish(Error('Audio playback failed.'));
+    if(follow)cloudFollow=setInterval(()=>{
+     if(id!==run||audio.paused||!Number.isFinite(audio.duration)||!audio.duration)return;
+     const at=Math.min(text.length-1,section.at+Math.floor(audio.currentTime/audio.duration*section.text.length));
+     window.highlightClassroomSpeech?.(follow.mapping,at);
+    },100);
+    status.textContent='Reading with Ryan…';
+    if(!paused)audio.play().catch(finish);else status.textContent='Paused.';
+   });
+   if(id!==run||controller.signal.aborted)return;
+   if(cloudFollow)clearInterval(cloudFollow);cloudFollow=null;
+   audio.onended=audio.onerror=null;cloudAudio=null;URL.revokeObjectURL(cloudURL);cloudURL=null;
+  }
+  if(id!==run)return;
+  cloudAbort=null;window.classroomReaderBusy=false;window.clearClassroomReadingHighlight?.();
+  status.textContent='Finished reading.';readingFinished(options);
+ }catch(error){
+  if(id!==run||controller.signal.aborted)return;
+  stopCloud();window.classroomReaderBusy=false;window.clearClassroomReadingHighlight?.();
+  status.textContent='Ryan playback failed: '+(error.message||'Try again.');panel.hidden=false;launch.setAttribute('aria-expanded','true');notifyReaderInterrupted();
+ }
+}
+
 async function requestReaderAudio(text,voice,code,signal){const candidates=[voice,...Array.from(cloudVoicePicker.options,o=>o.value).filter(v=>v!==voice)];let last;for(const candidate of candidates){const response=await fetch('https://ygjgqwyucumsaiuogebd.supabase.co/functions/v1/accessim-reader',{method:'POST',headers:{'Content-Type':'application/json','x-reader-passcode':code},body:JSON.stringify({text,voice_id:candidate}),signal});if(response.ok){response.readerVoice=candidate;return response;}let detail='';try{detail=(await response.json()).error||'';}catch(e){}last=Error('HTTP '+response.status+(detail?' — '+detail:''));if(!/library voices|voice.not.found|voice_not_found|voice.*(?:restricted|not available|not allowed|not permitted)|free users cannot use/i.test(detail))throw last;}throw last||Error('No eligible voice found.');}
 window.k478SpeakPhaseCloud=async label=>{expireDailyPass();if(!verifiedCode||verifiedDay!==readerDay())return false;let url,audio,timer;const controller=new AbortController();try{timer=setTimeout(()=>controller.abort(),10000);const response=await requestReaderAudio(label,'JBFqnCBsd6RMkjVDRZzb',verifiedCode,controller.signal);const blob=await response.blob();if(!blob.size||/json|text\//i.test(blob.type))return false;clearTimeout(timer);url=URL.createObjectURL(blob);audio=new Audio(url);await new Promise((resolve,reject)=>{timer=setTimeout(()=>reject(Error('Playback timeout')),20000);audio.onended=resolve;audio.onerror=reject;audio.play().catch(reject);});return true;}catch(e){return false;}finally{clearTimeout(timer);if(audio)audio.pause();if(url)URL.revokeObjectURL(url);}};
 window.testClassroomElevenLabs=async(button,result)=>{if(button.disabled)return;button.disabled=true;let stage='Connection',url,audio,timer;const controller=new AbortController();try{expireDailyPass();const code=passInput.value.trim();if(!code)throw Error('Enter your reader passcode first.');stop();result.textContent='Connecting and requesting sample audio…';timer=setTimeout(()=>controller.abort(),30000);const response=await requestReaderAudio('Hello. Your ElevenLabs classroom reader is working. Two x plus five equals fifteen.',cloudVoicePicker.value,code,controller.signal);if(!response.ok){let detail='';try{const body=await response.json();detail=typeof body.error==='string'?body.error:'';}catch(e){}throw Error('HTTP '+response.status+(detail?' — '+detail:''));}stage='Audio generation';const blob=await response.blob();if(!blob.size||/json|text\//i.test(blob.type))throw Error('The service did not return audio.');clearTimeout(timer);url=URL.createObjectURL(blob);audio=new Audio(url);stage='Playback';result.textContent='Audio received. Starting playback…';await new Promise((resolve,reject)=>{timer=setTimeout(()=>reject(Error('Playback timed out.')),30000);audio.onended=resolve;audio.onerror=()=>reject(Error('Browser could not decode the audio.'));audio.play().then(()=>{result.textContent='Connection and audio generation passed. Playing sample…';}).catch(reject);});result.textContent='Success: connection, audio generation and playback passed. Voice: '+(Array.from(cloudVoicePicker.options).find(o=>o.value===response.readerVoice)?.textContent||'Default voice');}catch(e){result.textContent=stage+' failed: '+(e.name==='AbortError'?'Request timed out.':e.name==='NotAllowedError'?'Browser blocked playback. Check site sound permissions.':e.message||'Unknown error');}finally{clearTimeout(timer);if(audio){audio.pause();audio.onended=null;audio.onerror=null;}if(url)URL.revokeObjectURL(url);button.disabled=false;}};
@@ -2907,6 +2988,7 @@ if(engine==='device'&&!('speechSynthesis'in window)){status.textContent='Read al
 }
 hideReaderPanel();
 interruptReading=options.onInterrupted;
+if(engine==='ryan'){speakRyanSections(text,follow,options);return;}
 if(engine!=='device'){speakAudio(text,follow,options,engine==='ryan');return;}let preference='';try{preference=JSON.parse(localStorage.getItem('k478-phase-chime-v1')||'{}').voiceURI||'';}catch(e){}const voices=speechSynthesis.getVoices().filter(v=>/^en(?:[-_]|$)/i.test(v.lang)),voice=voices.find(v=>v.voiceURI===preference)||voices.find(v=>/natural|neural|premium|enhanced/i.test(v.name))||voices.find(v=>v.default)||voices[0];const chunks=Array.from(text.matchAll(/[\s\S]+?(?:[!?]|\.(?=\s|$)|$)/g)).filter(m=>/[\p{L}\p{N}]/u.test(m[0])),id=run;let index=0;function next(){if(id!==run)return;if(index>=chunks.length){window.clearClassroomReadingHighlight?.();if(options.announceEnd!==false&&chunks.length){status.textContent='End of the passage.';utterance=new SpeechSynthesisUtterance('End of the passage.');if(voice)utterance.voice=voice;utterance.lang=voice?.lang||'en-US';utterance.rate=Number(speedPicker.value);utterance.onend=()=>{if(id===run){window.classroomReaderBusy=false;status.textContent='Finished reading.';readingFinished(options);}};utterance.onerror=()=>{if(id===run){window.classroomReaderBusy=false;status.textContent='Reading stopped.';}};speechSynthesis.speak(utterance);}else{window.classroomReaderBusy=false;status.textContent='Finished reading.';readingFinished(options);}return;}const chunk=chunks[index++];utterance=new SpeechSynthesisUtterance(chunk[0].replace(/\s+([,.!?;:])/g,'$1').replace(/[.!?]+\s*$/g,'').trim());let followTimer=null,elapsed=0,lastBoundary=0,realWordBoundaries=0;const wordMatches=Array.from(chunk[0].matchAll(/\S+/g));const weights=wordMatches.map(m=>Math.max(1,m[0].length/5)),weightTotal=weights.reduce((a,b)=>a+b,0)||1;const duration=Math.max(350,wordMatches.length*60000/(145*utterance.rate));
 function clearFollow(){if(followTimer)clearInterval(followTimer);followTimer=null;}
 utterance.onstart=()=>{if(follow){const firstContent=chunk.index+(chunk[0].search(/\S/)>=0?chunk[0].search(/\S/):0);window.highlightClassroomSpeech?.(follow.mapping,firstContent);const expression=follow.mapping.find(m=>firstContent>=m.at&&firstContent<m.end);if(expression?.math)return;followTimer=setInterval(()=>{if(id!==run){clearFollow();return;}if(paused)return;elapsed+=70;if(realWordBoundaries>1||Date.now()-lastBoundary<900)return;const target=Math.min(weightTotal-.001,elapsed/duration*weightTotal);let sum=0,wi=0;for(;wi<weights.length-1;wi++){sum+=weights[wi];if(sum>=target)break;}const word=wordMatches[wi];if(word)window.highlightClassroomSpeech?.(follow.mapping,chunk.index+word.index);},70);}};
@@ -2962,6 +3044,15 @@ function setLocalReadButton(button,reading){
 }
 function add(root){if(!root||root.closest('button,summary,nav,#presentation-toolbar,#passage-control-rail,#classroom-settings-panel,.chalk-tools,.scores,#jeopardy-awards-summary'))return;const existing=Array.from(root.querySelectorAll('.box-read-aloud'));let button=existing.find(n=>n===activeButton)||existing[0];for(const duplicate of existing)if(duplicate!==button)duplicate.remove();if(!button){button=root.ownerDocument.createElement('button');button.type='button';button.className='box-read-aloud';setLocalReadButton(button,false);root.prepend(button);}if(boundButtons.has(button))return;
  boundButtons.add(button);
+ const prepare=()=>window.prepareClassroomText?.(window.classroomReadableText?.(root)||root.textContent,root);
+ button.addEventListener('pointerenter',prepare);
+ button.addEventListener('focus',prepare);
+ // Warm only visible passages; preparing audio never starts playback.
+ const visibility=new root.ownerDocument.defaultView.IntersectionObserver(entries=>{
+  if(entries.some(entry=>entry.isIntersecting)){
+   visibility.disconnect();setTimeout(()=>{if(root.isConnected)prepare();},500);
+  }
+ });visibility.observe(root);
  button.addEventListener('click',event=>{
   event.preventDefault();
   event.stopPropagation();
