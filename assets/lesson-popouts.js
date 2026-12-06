@@ -557,9 +557,9 @@
 
   window.focusNexusLessonAnimation = (panel,doc) => {
     if (active?.material?.doc !== doc || !panel.matches(animationPanels) || panel.hidden) return;
-    const {preferredWidth,preferredHeight,manualTop,manualLeft,snappedRight,snapWidth} = active;
+    const {preferredWidth,preferredHeight,manualTop,manualLeft,pane3Slot} = active;
     const view = doc.defaultView;
-    focused.resume = {preferredWidth,preferredHeight,manualTop,manualLeft,snappedRight,snapWidth,
+    focused.resume = {preferredWidth,preferredHeight,manualTop,manualLeft,docked:Boolean(pane3Slot),
       top:active.panel.getBoundingClientRect().top,scroll:[view.scrollX,view.scrollY]};
     focused = {panel,returnTo:focused};
     sync();
@@ -617,19 +617,43 @@
     return bounds;
   }
 
-  function position(state, top = objectiveBottom()) {
-    const bounds = lessonBounds(state.panel);
-    const gutter = Math.min(state.calculatorLauncher ? 48 : 8,Math.max(0,(bounds.right - bounds.left - 1) / 2));
+  function setPane3Dock(state,docked) {
+    if (docked === Boolean(state.pane3Slot)) return;
+    if (docked) {
+      const panes = document.getElementById('lesson-panes');
+      const slot = document.createElement('div');
+      slot.className = 'nexus-focus-pane3-slot';
+      slot.setAttribute('aria-hidden','true');
+      panes.append(slot);
+      state.pane3Slot = slot;
+    } else {
+      state.pane3Slot.remove();
+      state.pane3Slot = null;
+    }
+    document.body.toggleAttribute('data-focus-pane3-docked',docked);
+    state.panel.toggleAttribute('data-focus-pane3',docked);
+    if (!state.native) {
+      if (docked) state.panel.removeAttribute('aria-modal');
+      else state.panel.setAttribute('aria-modal','true');
+    }
+    lockBackground(state);
+  }
+
+  function position(state, top) {
+    const slot = state.pane3Slot?.getBoundingClientRect();
+    const bounds = slot || lessonBounds(state.panel);
+    const gutter = slot ? 0 : Math.min(state.calculatorLauncher ? 48 : 8,Math.max(0,(bounds.right - bounds.left - 1) / 2));
     const left = bounds.left + gutter;
-    const right = bounds.right - (state.snappedRight ? Math.min(8,gutter) : gutter);
-    const maxWidth = Math.max(1, Math.floor(right - left));
-    const minWidth = Math.min(300,maxWidth);
-    const desiredWidth = state.snappedRight ? state.snapWidth ?? Math.round(maxWidth / 2) : state.preferredWidth;
-    const width = Math.min(maxWidth,Math.max(minWidth,desiredWidth));
+    const right = bounds.right - gutter;
+    const maxWidth = Math.max(1,right-left);
+    const minWidth = slot ? 0 : Math.min(300,maxWidth);
+    const width = slot ? maxWidth : Math.min(maxWidth,Math.max(minWidth,state.preferredWidth));
     const center = (left + right - width) / 2;
-    const x = state.snappedRight ? right - width : Math.max(left,Math.min(state.manualLeft ?? center,right - width));
+    const x = slot ? left : Math.max(left,Math.min(state.manualLeft ?? center,right - width));
+    top ??= slot?.top ?? objectiveBottom();
     const y = Math.max(0,Math.min(top,innerHeight - Math.min(180,innerHeight)));
     const availableHeight = innerHeight - y;
+    const height = slot ? availableHeight : Math.min(state.preferredHeight ?? availableHeight,availableHeight);
     const backdrop = {
       '--focus-backdrop-top':Math.max(0,objectiveBottom())+'px',
       '--focus-backdrop-left':bounds.left+'px',
@@ -637,11 +661,11 @@
     };
     for (const [name,value] of Object.entries(backdrop)) document.documentElement.style.setProperty(name,value);
     apply(state,{position:'fixed',left:x+'px',top:y+'px',right:'auto',bottom:'auto',margin:'0',transform:'none',
-      width:width+'px',height:Math.min(state.preferredHeight ?? availableHeight,availableHeight)+'px',
+      width:width+'px',height:height+'px',
       'min-width':minWidth+'px','max-width':maxWidth+'px','max-height':availableHeight+'px',
       ...backdrop});
     state.resizeHandle.style.left = (x + width) + 'px';
-    state.resizeHandle.style.top = (y + Math.min(state.preferredHeight ?? availableHeight,availableHeight)) + 'px';
+    state.resizeHandle.style.top = (y + height) + 'px';
     const stretched = y === 0;
     state.stretch.setAttribute('aria-pressed',String(stretched));
     state.stretch.title = stretched ? 'Align below objective' : 'Stretch to top of screen';
@@ -657,8 +681,7 @@
     handle.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="m5 13 8-8m-4 8 4-4m0 4h.01"/></svg>';
     let drag;
     function resize(width,height) {
-      if (state.snappedRight) state.snapWidth = width;
-      else state.preferredWidth = width;
+      state.preferredWidth = width;
       state.preferredHeight = Math.max(Math.min(180,innerHeight),height);
       position(state,state.manualTop ? panel.getBoundingClientRect().top : undefined);
     }
@@ -772,6 +795,10 @@
   }
 
   function lockBackground(state) {
+    if (state.pane3Slot && !state.native) {
+      unlockBackground();
+      return;
+    }
     document.documentElement.classList.add('nexus-popout-page-locked');
     if (state.native) return;
     const panels = [state.panel];
@@ -798,6 +825,12 @@
         }
       }
     }
+  }
+
+  function unlockBackground() {
+    for (const node of madeInert) node.inert = false;
+    madeInert.clear();
+    document.documentElement.classList.remove('nexus-popout-page-locked');
   }
 
   function keepCalculatorLauncher(state) {
@@ -849,8 +882,6 @@
       state.preferredHeight = resume.preferredHeight;
       state.manualTop = resume.manualTop;
       state.manualLeft = resume.manualLeft;
-      state.snappedRight = resume.snappedRight;
-      state.snapWidth = resume.snapWidth;
     }
     state.role = panel.getAttribute('role');
     state.modal = panel.getAttribute('aria-modal');
@@ -900,6 +931,7 @@
     keepCalculatorLauncher(state);
     apply(state,{'box-sizing':'border-box',resize:'none',background:'#fff',
       '--popout-paper':'#fff','min-height':'min(180px,100vh)'});
+    if (resume?.docked) setPane3Dock(state,true);
     position(state,resume?.manualTop ? resume.top : undefined);
     observeWindowSize(state);
     if (panel.matches(printSelector) && !state.label) panel.setAttribute('aria-label','Print Lesson Plan');
@@ -921,6 +953,7 @@
     const state = active;
     const {panel,bar} = state;
     active = null;
+    setPane3Dock(state,false);
     state.stopSizing();
     state.calculatorLauncher?.();
     state.controlRestores?.forEach(restore => restore());
@@ -952,9 +985,7 @@
     restoreAttribute(panel,'aria-label',state.label);
     restoreAttribute(panel,'role',state.role);
     restoreAttribute(panel,'tabindex',state.tabindex);
-    for (const node of madeInert) node.inert = false;
-    madeInert.clear();
-    document.documentElement.classList.remove('nexus-popout-page-locked');
+    unlockBackground();
     for (const edge of ['top','left','right']) document.documentElement.style.removeProperty('--focus-backdrop-'+edge);
   }
 
@@ -995,7 +1026,7 @@
     const {panel,bar} = active;
     const bounds = panel.getBoundingClientRect();
     const {x,y} = dragPoint(active,event);
-    active.drag = {id:event.pointerId,x,y,dx:x-bounds.left,dy:y-bounds.top};
+    active.drag = {id:event.pointerId,x,y,dx:x-bounds.left,dy:y-bounds.top,wasDocked:Boolean(active.pane3Slot)};
     bar.setPointerCapture(event.pointerId);
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -1009,13 +1040,13 @@
     if (!drag.moved) {
       if (Math.hypot(x-drag.x,y-drag.y) < 4) return;
       drag.moved = true;
-      if (state.snappedRight) {
-        const bounds = state.panel.getBoundingClientRect();
+      if (drag.wasDocked) {
+        const {width} = state.panel.getBoundingClientRect();
+        setPane3Dock(state,false);
         const limits = lessonBounds(state.panel);
         const restoredWidth = Math.min(state.preferredWidth,limits.right-limits.left);
-        drag.dx *= restoredWidth / bounds.width;
+        drag.dx *= restoredWidth / Math.max(1,width);
       }
-      state.snappedRight = false;
       state.panel.setAttribute('data-focus-dragging','');
     }
     state.manualLeft = x-drag.dx;
@@ -1028,14 +1059,15 @@
   function endDrag(event) {
     const state = active;
     if (state?.drag?.id !== event.pointerId) return;
-    if (event.type === 'pointerup' && state.drag.moved &&
-        dragPoint(state,event).x >= lessonBounds(state.panel).right - 28) {
-      state.snappedRight = true;
-      state.snapWidth = undefined;
-      state.manualLeft = undefined;
-      state.manualTop = false;
-      state.preferredHeight = undefined;
-      position(state);
+    if (state.drag.moved) {
+      const paneRight = document.getElementById('lesson-panes').getBoundingClientRect().right;
+      const docked = event.type === 'pointerup' ? dragPoint(state,event).x >= paneRight - 28 : state.drag.wasDocked;
+      if (docked || state.drag.wasDocked) {
+        state.manualLeft = undefined;
+        state.manualTop = false;
+        setPane3Dock(state,docked);
+        position(state);
+      }
     }
     state.drag = null;
     state.panel.removeAttribute('data-focus-dragging');
