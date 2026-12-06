@@ -5317,7 +5317,6 @@ function openCalculator(kind,trigger,review=null){
  if(!dock)openCalculatorPopout();
  
  syncLessonDesmos();
- if(kind==='desmos')$('close-calculator').focus();
  requestAnimationFrame(fitCalculatorViewport);
 }
 function calculatorPopoutPlacement(kind){
@@ -5484,7 +5483,7 @@ function closeCalculator(){
 for(const [id,kind]of [['open-ti84','ti84'],['open-desmos','desmos'],['open-ti84-material','ti84'],['open-desmos-material','desmos']]){
  $(id).addEventListener('click',()=>{
   const dialog=$('calculator-dialog');
-  if(kind==='ti84'&&activeCalculatorKind==='ti84'&&calculatorOpen&&dialog.open&&!dialog.hidden)closeCalculator();
+  if(activeCalculatorKind===kind&&calculatorOpen&&dialog.open&&!dialog.hidden)closeCalculator();
   else openCalculator(kind,$(id));
  });
 }
