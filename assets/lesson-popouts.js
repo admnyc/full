@@ -557,9 +557,9 @@
 
   window.focusNexusLessonAnimation = (panel,doc) => {
     if (active?.material?.doc !== doc || !panel.matches(animationPanels) || panel.hidden) return;
-    const {preferredWidth,preferredHeight,manualTop} = active;
+    const {preferredWidth,preferredHeight,manualTop,manualLeft,snappedRight,snapWidth} = active;
     const view = doc.defaultView;
-    focused.resume = {preferredWidth,preferredHeight,manualTop,
+    focused.resume = {preferredWidth,preferredHeight,manualTop,manualLeft,snappedRight,snapWidth,
       top:active.panel.getBoundingClientRect().top,scroll:[view.scrollX,view.scrollY]};
     focused = {panel,returnTo:focused};
     sync();
@@ -621,12 +621,13 @@
     const bounds = lessonBounds(state.panel);
     const gutter = Math.min(state.calculatorLauncher ? 48 : 8,Math.max(0,(bounds.right - bounds.left - 1) / 2));
     const left = bounds.left + gutter;
-    const right = bounds.right - gutter;
+    const right = bounds.right - (state.snappedRight ? Math.min(8,gutter) : gutter);
     const maxWidth = Math.max(1, Math.floor(right - left));
     const minWidth = Math.min(300,maxWidth);
-    const width = Math.min(maxWidth,Math.max(minWidth,state.preferredWidth));
+    const desiredWidth = state.snappedRight ? state.snapWidth ?? Math.round(maxWidth / 2) : state.preferredWidth;
+    const width = Math.min(maxWidth,Math.max(minWidth,desiredWidth));
     const center = (left + right - width) / 2;
-    const x = Math.max(left,center);
+    const x = state.snappedRight ? right - width : Math.max(left,Math.min(state.manualLeft ?? center,right - width));
     const y = Math.max(0,Math.min(top,innerHeight - Math.min(180,innerHeight)));
     const availableHeight = innerHeight - y;
     const backdrop = {
@@ -656,7 +657,8 @@
     handle.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="m5 13 8-8m-4 8 4-4m0 4h.01"/></svg>';
     let drag;
     function resize(width,height) {
-      state.preferredWidth = width;
+      if (state.snappedRight) state.snapWidth = width;
+      else state.preferredWidth = width;
       state.preferredHeight = Math.max(Math.min(180,innerHeight),height);
       position(state,state.manualTop ? panel.getBoundingClientRect().top : undefined);
     }
@@ -846,6 +848,9 @@
     if (resume) {
       state.preferredHeight = resume.preferredHeight;
       state.manualTop = resume.manualTop;
+      state.manualLeft = resume.manualLeft;
+      state.snappedRight = resume.snappedRight;
+      state.snapWidth = resume.snapWidth;
     }
     state.role = panel.getAttribute('role');
     state.modal = panel.getAttribute('aria-modal');
@@ -977,10 +982,11 @@
     requestAnimationFrame(sync);
   }
 
-  function pointerTop(state,event) {
-    if (!state.material) return event.clientY;
-    const frame = state.material.frame.getBoundingClientRect();
-    return frame.top+event.clientY;
+  function dragPoint(state,event) {
+    if (!state.material) return {x:event.clientX,y:event.clientY};
+    const {frame} = state.material;
+    const rect = frame.getBoundingClientRect();
+    return {x:rect.left + event.clientX,y:rect.top + event.clientY};
   }
 
   function startDrag(event) {
@@ -988,25 +994,51 @@
         event.target.closest('button,a,input,select,textarea,summary,[contenteditable]')) return;
     const {panel,bar} = active;
     const bounds = panel.getBoundingClientRect();
-    active.drag = {id:event.pointerId,dy:pointerTop(active,event)-bounds.top};
+    const {x,y} = dragPoint(active,event);
+    active.drag = {id:event.pointerId,x,y,dx:x-bounds.left,dy:y-bounds.top};
     bar.setPointerCapture(event.pointerId);
-    panel.setAttribute('data-focus-dragging','');
     event.preventDefault();
     event.stopImmediatePropagation();
   }
 
   function moveDrag(event) {
-    if (active?.drag?.id !== event.pointerId) return;
-    active.manualTop = true;
-    position(active,pointerTop(active,event)-active.drag.dy);
+    const state = active;
+    const drag = state?.drag;
+    if (drag?.id !== event.pointerId) return;
+    const {x,y} = dragPoint(state,event);
+    if (!drag.moved) {
+      if (Math.hypot(x-drag.x,y-drag.y) < 4) return;
+      drag.moved = true;
+      if (state.snappedRight) {
+        const bounds = state.panel.getBoundingClientRect();
+        const limits = lessonBounds(state.panel);
+        const restoredWidth = Math.min(state.preferredWidth,limits.right-limits.left);
+        drag.dx *= restoredWidth / bounds.width;
+      }
+      state.snappedRight = false;
+      state.panel.setAttribute('data-focus-dragging','');
+    }
+    state.manualLeft = x-drag.dx;
+    state.manualTop = true;
+    position(state,y-drag.dy);
     event.preventDefault();
     event.stopImmediatePropagation();
   }
 
   function endDrag(event) {
-    if (active?.drag?.id !== event.pointerId) return;
-    active.drag = null;
-    active.panel.removeAttribute('data-focus-dragging');
+    const state = active;
+    if (state?.drag?.id !== event.pointerId) return;
+    if (event.type === 'pointerup' && state.drag.moved &&
+        dragPoint(state,event).x >= lessonBounds(state.panel).right - 28) {
+      state.snappedRight = true;
+      state.snapWidth = undefined;
+      state.manualLeft = undefined;
+      state.manualTop = false;
+      state.preferredHeight = undefined;
+      position(state);
+    }
+    state.drag = null;
+    state.panel.removeAttribute('data-focus-dragging');
   }
 
   const dragEvents = {pointerdown:startDrag,pointermove:moveDrag,pointerup:endDrag,
