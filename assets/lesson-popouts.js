@@ -642,26 +642,31 @@
 
   function floatingFocusGeometry(state,bounds) {
     const halfWidth = Math.max(1,(bounds.right-bounds.left)/2);
-    const gutter = Math.min(state.calculatorLauncher ? 48 : 8,halfWidth/2);
+    const reserveLauncherSpace = state.calculatorLauncher && (!state.centeredRegents || innerWidth >= 440);
+    const gutter = Math.min(reserveLauncherSpace ? 48 : 8,halfWidth/2);
     const left = bounds.left + gutter;
     const right = bounds.right - gutter;
     const maxWidth = Math.max(1,right-left);
-    const minWidth = Math.min(300,halfWidth);
+    const minWidth = state.centeredRegents ? Math.min(340,maxWidth) : Math.min(300,halfWidth);
     const width = Math.min(maxWidth,Math.max(minWidth,state.preferredWidth ?? halfWidth));
     return {left,right,maxWidth,minWidth,width};
   }
 
   function position(state, top) {
     const slot = state.pane3Slot?.getBoundingClientRect();
-    const bounds = slot || lessonBounds(state.panel);
+    const bounds = slot || (state.centeredRegents ? {left:0,right:innerWidth} : lessonBounds(state.panel));
     const {left,right,maxWidth,minWidth,width} = slot
       ? {left:slot.left,right:slot.right,maxWidth:slot.width,minWidth:0,width:slot.width}
       : floatingFocusGeometry(state,bounds);
     const center = (left + right - width) / 2;
     const x = slot ? left : Math.max(left,Math.min(state.manualLeft ?? center,right - width));
-    const y = slot ? 0 : Math.max(0,Math.min(top ?? objectiveBottom(),innerHeight - Math.min(180,innerHeight)));
+    const centeredHeight = state.regentsStretched ? innerHeight :
+      Math.min(innerHeight,Math.max(Math.min(180,innerHeight),state.preferredHeight ?? innerHeight * 0.8));
+    const y = slot ? 0 : state.centeredRegents ? (innerHeight - centeredHeight) / 2 :
+      Math.max(0,Math.min(top ?? objectiveBottom(),innerHeight - Math.min(180,innerHeight)));
     const availableHeight = innerHeight - y;
-    const height = slot ? availableHeight : Math.min(state.preferredHeight ?? availableHeight,availableHeight);
+    const height = slot ? availableHeight : state.centeredRegents ? centeredHeight :
+      Math.min(state.preferredHeight ?? availableHeight,availableHeight);
     const backdrop = {
       '--focus-backdrop-top':Math.max(0,objectiveBottom())+'px',
       '--focus-backdrop-left':bounds.left+'px',
@@ -676,7 +681,8 @@
     state.resizeHandle.style.top = (y + height) + 'px';
     const stretched = y === 0;
     state.stretch.setAttribute('aria-pressed',String(stretched));
-    state.stretch.title = stretched ? 'Align below objective' : 'Stretch to top of screen';
+    state.stretch.title = stretched ? (state.centeredRegents ? 'Center Focus window' : 'Align below objective') : 'Stretch to top of screen';
+    state.stretch.setAttribute('aria-label',state.stretch.title);
   }
 
   function installResizeHandle(state) {
@@ -689,6 +695,7 @@
     handle.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="m5 13 8-8m-4 8 4-4m0 4h.01"/></svg>';
     let drag;
     function resize(width,height) {
+      state.regentsStretched = false;
       state.preferredWidth = width;
       state.preferredHeight = Math.max(Math.min(180,innerHeight),height);
       position(state,state.manualTop ? panel.getBoundingClientRect().top : undefined);
@@ -779,6 +786,11 @@
     state.stretch = button;
     button.addEventListener('click',() => {
       const bounds = panel.getBoundingClientRect();
+      if (state.centeredRegents) {
+        state.regentsStretched = !state.regentsStretched;
+        position(state);
+        return;
+      }
       state.manualTop = bounds.top > 0;
       state.preferredHeight = undefined;
       position(state,state.manualTop ? 0 : undefined);
@@ -889,7 +901,8 @@
     const material = request?.material;
     const resume = request?.resume;
     if (resume) delete request.resume;
-    const state = {panel,native:nativeModal(panel),button:controls.get(panel),geometry:new Map(),drag:null,material};
+    const state = {panel,native:nativeModal(panel),button:controls.get(panel),geometry:new Map(),drag:null,material,
+      centeredRegents:panel.id === 'nysed-regents-resources'};
     active = state;
     const {display,overflow} = getComputedStyle(panel);
     if (resume) {
@@ -932,7 +945,7 @@
     }
     installWindowControls(state);
     state.controlRestores = [];
-    const uniformControls = panel.matches('#calculator-dialog:is(.ti84-only,.desmos-only)') ? [] :
+    const uniformControls = state.centeredRegents || panel.matches('#calculator-dialog:is(.ti84-only,.desmos-only)') ? [] :
       state.bar.querySelectorAll('.nexus-focus-exit,.nexus-focus-stretch,.heading-controls-menu > summary');
     for (const control of uniformControls) {
       for (const [property,value] of Object.entries({width:'44px',height:'44px','min-width':'44px','min-height':'44px','max-width':'44px','max-height':'44px','box-sizing':'border-box',padding:'6px'})) {
@@ -1032,7 +1045,7 @@
   }
 
   function startDrag(event) {
-    if (!active || active.drag || !event.isPrimary || event.button !== 0 || !active.bar.contains(event.target) ||
+    if (!active || active.centeredRegents || active.drag || !event.isPrimary || event.button !== 0 || !active.bar.contains(event.target) ||
         event.target.closest('button,a,input,select,textarea,summary,[contenteditable]')) return;
     const {panel,bar} = active;
     const bounds = panel.getBoundingClientRect();
