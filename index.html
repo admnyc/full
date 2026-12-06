@@ -4027,6 +4027,17 @@ if(phaseLabel&&!heading.querySelector('[data-material-phase-label]')){
   anchor.after(task);
  }
 }
+if(phaseLabel==='Activity'){
+ const owner=card.closest('.im-c-card--lesson,.im-c-card--problem');
+ const original=owner?.querySelector('.im-c-card-heading__title');
+ const copy=original?.cloneNode(true);copy?.querySelectorAll('button,details').forEach(node=>node.remove());
+ if(/^(?:\d+(?:\.\d+)*[.)]?\s+)?Warm[ -]?up$/i.test(copy?.textContent.trim()||'')){
+  const task=card.querySelector(':scope>.lesson-task-title');
+  let label=card.querySelector(':scope>.lesson-phase-sublabel');
+  if(task&&!label){label=doc.createElement('h4');label.className='lesson-phase-sublabel';label.textContent='Warm-up';task.before(label);}
+  original.style.setProperty('display','none','important');original.setAttribute('data-reader-skip','');
+ }
+}
 window.mountIllustratedMaterialActions?.(panel);const minimize=card.querySelector('.practice-problem-minimize');
 const minimizeRoot=minimize?.closest('.im-c-card--problem,.im-c-card--lesson');
 if(minimize&&minimizeRoot){
@@ -5803,18 +5814,30 @@ html body .classroom-image-zoom[data-image-note-space] .image-note-space {flex:0
   display:block!important;width:100%!important;max-width:100%!important;flex:0 0 100%!important;grid-column:1/-1;clear:both;margin:8px 0 10px!important;padding:0!important;border:0!important;background:transparent!important;color:inherit!important;
   font-family:inherit!important;font-size:1em!important;font-weight:700;line-height:1.25!important;
  }
- html body .lesson #student-lesson-summary .compact-material-title {
+ html body .lesson :is(#student-lesson-summary,.im-c-card--lesson,.im-c-card--problem,.native-cooldown) .compact-material-title {
   padding:6px 0!important;justify-content:flex-start!important;text-align:left!important;
  }
- html body .lesson #student-lesson-summary .compact-material-title>strong {
+ html body .lesson :is(#student-lesson-summary,.im-c-card--lesson,.im-c-card--problem,.native-cooldown) .compact-material-title>strong {
   margin-inline-start:0!important;margin-inline-end:auto!important;text-align:left!important;
  }
- html body .lesson #student-lesson-summary .compact-material-title>:is(.box-read-aloud,[data-material-focus-toggle],.heading-controls-menu) {
+ html body .lesson :is(#student-lesson-summary,.im-c-card--lesson,.im-c-card--problem,.native-cooldown) .compact-material-title>:is(.box-read-aloud,[data-material-focus-toggle],.heading-controls-menu,.practice-problem-minimize,.nexus-focus-stretch,.nexus-focus-exit) {
   margin-inline:0!important;
  }
  html body .lesson .collapsed-task-label {display:none!important}
  html body .lesson [data-problem-minimized] .collapsed-task-label {
   display:block!important;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.8em;font-weight:400;
+ }
+ html body .lesson .lesson-phase-sublabel {margin:8px 0 6px!important;padding:0!important;font-weight:700;clear:both}
+ html body .lesson [data-nexus-focus-branch]:not([data-nexus-focus-card]),
+ html body .lesson :is(#student-lesson-summary,.im-c-card--lesson,.im-c-card--problem,.native-cooldown)[data-nexus-focus-branch],
+ html body .lesson [data-nexus-focus-card][data-nexus-focus-card] {
+  padding:0!important;margin:0!important;border:0!important;
+ }
+ html body .lesson :is(#student-lesson-summary,.im-c-card--lesson,.im-c-card--problem,.native-cooldown) .compact-material-title.nexus-focus-titlebar {
+  margin:0!important;padding:6px!important;width:100%!important;border-radius:0!important;
+ }
+ html body .lesson [data-nexus-focus-card] :is(.lesson-worked-controls-row,.closure-title-controls-row):has(>.nexus-focus-titlebar) {
+  gap:0!important;margin:0!important;padding:0!important;width:100%!important;
  }
  html body .lesson .im-c-card--lesson:has(.compact-material-title)>.im-c-card-heading {
   display:none!important;padding:0!important;margin:0!important;border:0!important;
