@@ -15,6 +15,8 @@
   let order = 0;
   let pendingReveal;
   let columnNavigation;
+  let columnEndpoints;
+  let columnEnd = 0;
   let scrollRunway;
 
   function move(panel, host) {
@@ -175,6 +177,22 @@
       : 0;
     scrollRunway.hidden = height === 0;
     scrollRunway.style.height = height + 'px';
+    if (columnEndpoints) {
+      // The runway helps align the last card but is not part of the lesson content.
+      columnEnd = last ? Math.max(0,Math.min(column.scrollHeight - column.clientHeight,
+        column.scrollTop + last.getBoundingClientRect().bottom - column.getBoundingClientRect().top -
+        column.clientTop - column.clientHeight)) : 0;
+      const scrollable = columnEnd > 1 && column.clientHeight > 0;
+      columnEndpoints.hidden = !scrollable;
+      column.toggleAttribute('data-column-endpoints',scrollable);
+      updateEndpointButtons(column);
+    }
+  }
+
+  function updateEndpointButtons(column) {
+    const [up,down] = columnEndpoints.children;
+    up.disabled = column.scrollTop <= 1;
+    down.disabled = column.scrollTop >= columnEnd - 1;
   }
 
   function installColumnNavigation(column) {
@@ -198,6 +216,21 @@
       columnNavigation.append(button);
     }
     rail.prepend(columnNavigation);
+    columnEndpoints = document.createElement('div');
+    columnEndpoints.className = 'lesson-column-endpoints';
+    columnEndpoints.setAttribute('role','group');
+    columnEndpoints.setAttribute('aria-label','Column 2 scroll shortcuts');
+    columnEndpoints.hidden = true;
+    for (const [symbol,label,end] of [['↑','Go to top of Column 2',false],['↓','Go to bottom of Column 2',true]]) {
+      const button = control(symbol,label,'lesson-column-endpoint',() => {
+        const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+        column.scrollTo({top:end ? columnEnd : 0,behavior});
+      });
+      button.setAttribute('aria-controls',column.id);
+      columnEndpoints.append(button);
+    }
+    column.after(columnEndpoints);
+    column.addEventListener('scroll',() => updateEndpointButtons(column),{passive:true});
     if (!column.hasAttribute('tabindex')) column.tabIndex = 0;
     new ResizeObserver(queueColumnRunway).observe(column);
     queueColumnRunway();
