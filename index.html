@@ -4738,6 +4738,17 @@ html body.lesson-flow-collapsed #compact-navigation-rail button[data-nexus-phase
 #passage-control-rail[data-unified][data-originals] > :not(#nexus-unified-icons):not([hidden]){display:flex!important}
 #nexus-unified-icons{display:flex;flex-direction:column;gap:4px;min-width:0;width:100%;align-items:center;flex:none}
 #nexus-unified-icons button{width:42px;height:42px;min-height:42px;flex:none;padding:7px;border:1px solid #91bdb5;border-radius:7px;background:#dcf5ee;color:#173451;cursor:pointer;display:grid;place-items:center}
+#nexus-unified-icons > button:is(
+  [aria-label="Lesson Flow"],
+  [aria-label="Schedule and timer"],
+  [aria-label="Change lesson / Assessment"],
+  [aria-label="Lesson navigation"],
+  [aria-label="Calculator and Desmos"],
+  [aria-label="Annotation tools"],
+  [aria-label="Text Zoom"],
+  [aria-label="Printing Center"],
+  [aria-label="Settings and additional tools"]
+){display:none!important}
 #nexus-unified-icons button svg{width:25px;height:25px;pointer-events:none}#nexus-unified-icons button[aria-expanded=true]{background:#b5e4db;outline:2px solid #17636a}
 #nexus-unified-menu{position:fixed;z-index:2147483646;max-height:70vh;overflow:auto;min-width:190px;background:#f0faf7;color:#173451;border:1px solid #91bdb5;border-radius:8px;padding:6px;box-shadow:0 4px 18px #0003}#nexus-unified-menu[hidden]{display:none!important}#nexus-unified-menu:popover-open{inset:auto;margin:0}#nexus-unified-menu>button{display:block;width:100%;text-align:left;padding:10px;border:0;border-radius:5px;background:transparent;color:inherit;font:600 15px Arial;cursor:pointer}#nexus-unified-menu>button:hover{background:#dcf5ee}
 html body #nexus-unified-menu[data-student-tools]{width:min(330px,calc(100vw - 16px));min-width:0;box-sizing:border-box}
