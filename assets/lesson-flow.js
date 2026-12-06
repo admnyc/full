@@ -1439,6 +1439,7 @@ function syncFloatingWorkbookPage(phaseIndex=null){
 }
 function positionFloatingWorkbookPage(){
  const box=$('floating-workbook-pages');if(!box)return;
+ if(box.parentElement.id==='lesson-progress-left')return;
  const parent=box.offsetParent||$('materials-dialog');
  const width=parent.clientWidth,height=parent.clientHeight;
  if(!width||!height)return;
@@ -1471,7 +1472,7 @@ floatingPageBox.tabIndex=0;
 floatingPageBox.title='Drag to move page box; use arrow keys to adjust its position';
 floatingPageBox.addEventListener('pointerdown',event=>{
  if(event.button!==0&&event.pointerType!=='touch'&&event.pointerType!=='pen')return;
- if(floatingPageDrag||event.target.closest('button')||floatingPageBox.classList.contains('page-box-minimized'))return;
+ if(floatingPageBox.parentElement.id==='lesson-progress-left'||floatingPageDrag||event.target.closest('button')||floatingPageBox.classList.contains('page-box-minimized'))return;
  const rect=floatingPageBox.getBoundingClientRect();
  floatingPageDrag={id:event.pointerId,x:event.clientX,y:event.clientY,cx:rect.left+rect.width/2,cy:rect.top+rect.height/2};
  captureInkPointer(floatingPageBox,event.pointerId);event.preventDefault();event.stopPropagation();

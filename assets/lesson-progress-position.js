@@ -19,6 +19,22 @@
     }
     #lesson-progress-left > button[aria-pressed=true] {background:color-mix(in srgb,var(--phase-background) 76%,black)}
     #lesson-progress-left > button.active:not([aria-pressed=true]) {background:linear-gradient(to bottom,#ffffff30 var(--phase-progress),transparent var(--phase-progress)),var(--phase-background)}
+    html body #lesson-progress-left > #floating-workbook-pages#floating-workbook-pages {
+      position:relative!important;inset:auto!important;transform:none!important;
+      box-sizing:border-box!important;flex:0 0 36px;align-self:stretch;width:auto!important;
+      min-width:0!important;max-width:none!important;height:36px!important;
+      padding:0!important;cursor:default!important;touch-action:auto!important;
+      pointer-events:auto!important;border-radius:0!important;
+    }
+    html body #lesson-progress-left #floating-workbook-pages > #floating-page-minimize#floating-page-minimize {
+      position:static!important;width:100%!important;height:100%!important;min-width:0!important;
+      box-sizing:border-box!important;transform:none!important;cursor:pointer!important;
+      touch-action:manipulation!important;border-radius:0!important;
+    }
+    html body #lesson-progress-left #floating-workbook-pages > .objective-phase-page:not([hidden]) {
+      position:absolute;inset:auto auto 0 calc(100% + 4px);
+      width:max-content!important;max-width:calc(100vw - 112px);margin:0;
+    }
     #lesson-progress-left .vertical-phase-icon {display:block;inline-size:100%;contain:inline-size}
     #lesson-progress-left .vertical-phase-icon svg {
       display:block;width:100%;height:auto;aspect-ratio:1;fill:none;stroke:currentColor;
@@ -246,10 +262,20 @@
   const weather = announcements?.querySelector('.fixed-headline-weather')?.cloneNode(true);
   if (announcements && date) lastWeather = [announcements,date,weather];
   setInterval(updateTime,1000);
+  const pageBox = document.getElementById('floating-workbook-pages');
+  const pageBoxHome = pageBox?.parentElement;
+  const pageBoxHint = pageBox?.getAttribute('title');
   function setPosition(position) {
     document.body.dataset.progressPosition = position;
     rail.hidden = position !== 'left';
     rail.style.display = position === 'left' ? '' : 'none';
+    if (pageBox && pageBoxHome) {
+      const docked = position === 'left';
+      (docked ? rail : pageBoxHome).append(pageBox);
+      pageBox.tabIndex = docked ? -1 : 0;
+      if (docked) pageBox.removeAttribute('title');
+      else if (pageBoxHint) pageBox.title = pageBoxHint;
+    }
     try {localStorage.setItem('nexus-progress-position',position);} catch {}
     placeWeather();
     fitLabels();
