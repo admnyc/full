@@ -2423,6 +2423,7 @@ window.calculateClassroomExpression=async(expression,kind='desmos')=>{
  if(!copy){
   copy=document.createElement('button');
   copy.id='copy-ti84-expression';
+  copy.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g data-copy-icon="copy"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 4H6a2 2 0 0 0-2 2v10"/></g><path data-copy-icon="copied" d="m4 12 5 5L20 6"/><path data-copy-icon="unavailable" d="M12 4v10m0 5h.01"/></svg>';
   copy.type='button';
   copy.title='Copy TI-84 expression';
   copy.setAttribute('aria-label',copy.title);
