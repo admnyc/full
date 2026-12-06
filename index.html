@@ -4827,6 +4827,7 @@ html body.lesson-flow-collapsed #compact-navigation-rail button[data-nexus-phase
   [aria-label="Lesson navigation"],
   [aria-label="Calculator and Desmos"],
   [aria-label="Annotation tools"],
+  [aria-label="Full-screen classroom mode"],
   [aria-label="Text Zoom"],
   [aria-label="Printing Center"],
   [aria-label="Settings and additional tools"]
@@ -5400,7 +5401,6 @@ html body[data-column-two-focus] #lesson-panes#lesson-panes > #materials-dialog#
 html body[data-column-two-focus] #lesson-panes > :is(#lesson-flow-pane,#pane3-tool-layer,#notes-panel,#web-tools-pane,#pane3-width-grip):not(:has(:popover-open)) {
   display:none!important;
 }
-#presentation-toolbar #focus-column-two svg {width:24px;height:24px;pointer-events:none}
-#presentation-toolbar #focus-column-two[aria-pressed="true"] {background:var(--site-accent,#17636a);color:white}
+html body #presentation-toolbar > #focus-column-two {display:none!important}
 </style>
 </body></html>
