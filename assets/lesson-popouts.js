@@ -105,7 +105,7 @@
   }
 
   function isLessonPopout(panel) {
-    return lessonPopouts.has(panel.id) || panel.matches('.lesson-graph-review,.nexus-solution-popout,.nexus-illustrated-visual,.classroom-image-zoom');
+    return lessonPopouts.has(panel.id) || panel.hasAttribute('data-calculator-column2') || panel.matches('.lesson-graph-review,.nexus-solution-popout,.nexus-illustrated-visual,.classroom-image-zoom');
   }
 
   function dock(panel) {
@@ -126,7 +126,7 @@
     if (panel.hidden || (panel.tagName === 'DIALOG' && !panel.open)) return true;
     const opening = !panel.style.order;
     orderCard(panel);
-    prepareTitlebar(panel);
+    if (!panel.hasAttribute('data-calculator-tool')) prepareTitlebar(panel);
     if (panel.parentElement !== column || !panel.hasAttribute('data-lesson-dock')) {
       for (const name of geometry) panel.style.removeProperty(name);
       delete panel.dataset.userPosition;
@@ -1080,13 +1080,35 @@
   const dragEvents = {pointerdown:startDrag,pointermove:moveDrag,pointerup:endDrag,
     pointercancel:endDrag,lostpointercapture:endDrag};
   for (const [type,listener] of Object.entries(dragEvents)) document.addEventListener(type,listener,true);
+  const columnFocus = document.createElement('button');
+  columnFocus.type = 'button';
+  columnFocus.id = 'focus-column-two';
+  columnFocus.innerHTML = focusIcon;
+  columnFocus.setAttribute('aria-controls','materials-dialog');
+  function setColumnFocus(enabled) {
+    document.body.toggleAttribute('data-column-two-focus',enabled);
+    const label = enabled ? 'Exit Column 2 Focus mode' : 'Focus all of Column 2';
+    columnFocus.title = label;
+    columnFocus.setAttribute('aria-label',label);
+    columnFocus.setAttribute('aria-pressed',String(enabled));
+  }
+  setColumnFocus(false);
+  columnFocus.addEventListener('click',() => setColumnFocus(!document.body.hasAttribute('data-column-two-focus')));
+  document.getElementById('presentation-toolbar')?.prepend(columnFocus);
+
   function onEscape(event) {
-    if (!active || active.native || event.key !== 'Escape' || event.defaultPrevented ||
-        active.panel.querySelector(':popover-open') || document.querySelector('#nexus-unified-menu:popover-open') ||
+    if (event.key !== 'Escape' || event.defaultPrevented || active?.native ||
+        (!active && document.querySelector('dialog:modal')) ||
+        active?.panel.querySelector(':popover-open') || document.querySelector('#nexus-unified-menu:popover-open') ||
         event.target.ownerDocument?.querySelector('.heading-controls-panel:popover-open')) return;
+    if (!active && !document.body.hasAttribute('data-column-two-focus')) return;
     event.preventDefault();
     event.stopPropagation();
-    leaveFocus();
+    if (active) leaveFocus();
+    else {
+      setColumnFocus(false);
+      columnFocus.focus({preventScroll:true});
+    }
   }
   document.addEventListener('keydown',onEscape);
   function recenter() {

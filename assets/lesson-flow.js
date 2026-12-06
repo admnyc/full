@@ -2624,7 +2624,7 @@ function setGraphEquationReview(review){
 }
 function equationGraphPlacement(){
  const review=graphEquationReview,calculator=$('desmos-dialog');
- if(!review?.open||!review.hasAttribute('data-equation-maximized')||!calculator.open||calculator.hidden||calculatorIsOpen('ti84')){
+ if(!review?.open||!review.hasAttribute('data-equation-maximized')||!calculator.open||calculator.hidden||calculatorIsOpen('ti84')||calculatorInColumn2.desmos){
   review?.removeAttribute('data-equation-graph-paired');
   return null;
  }
@@ -5368,23 +5368,21 @@ function calculatorRestoreButton(){
  }
  return button;
 }
-let ti84InColumn2=false;
-function positionTI84InColumn2(){
- if(!ti84InColumn2||!calculatorIsOpen('ti84'))return;
- const bounds=rightColumnBounds();
- const width=Math.min(bounds.width,bounds.height*256/602);
- const panel=calculatorPanels.ti84;
- for(const [key,value] of Object.entries({
-  '--ti84-column2-left':bounds.left+bounds.width-width,
-  '--ti84-column2-top':bounds.top,
-  '--ti84-column2-width':width,
-  '--ti84-column2-height':bounds.height
- })){
-  if(panel.style.getPropertyValue(key)!==value+'px')panel.style.setProperty(key,value+'px');
- }
+const calculatorInColumn2={ti84:false,desmos:false};
+function calculatorsShareRightPanes(){
+ return !calculatorInColumn2.ti84&&!calculatorInColumn2.desmos&&calculatorIsOpen('ti84')&&calculatorIsOpen('desmos');
 }
 function dockCalculatorPanel(panel){
- const pair=panel===calculatorPanels.desmos&&equationGraphPlacement();
+ const kind=panel.dataset.calculatorTool;
+ const inColumn2=calculatorInColumn2[kind];
+ panel.toggleAttribute('data-calculator-column2',inColumn2);
+ if(inColumn2){
+  panel.removeAttribute('data-equation-side');
+  window.dockNexusLessonPopout?.(panel);
+  return;
+ }
+ panel.removeAttribute('data-lesson-dock');
+ const pair=kind==='desmos'&&equationGraphPlacement();
  const layer=pair?document.body:pane3ToolLayer();
  if(panel.parentElement!==layer){
   if(typeof layer.moveBefore==='function'&&panel.isConnected)layer.moveBefore(panel,null);
@@ -5397,18 +5395,13 @@ function dockCalculatorPanel(panel){
   panel.style.setProperty('--paired-graph-top',pair.top+'px');
   panel.style.setProperty('--paired-graph-width',pair.width+'px');
   panel.style.setProperty('--paired-graph-height',pair.height+'px');
- }else if(panel===calculatorPanels.ti84&&ti84InColumn2){
-  panel.dataset.popoutPlacement='column2';
-  positionTI84InColumn2();
  }else{
-  const both=!ti84InColumn2&&calculatorIsOpen('ti84')&&calculatorIsOpen('desmos');
-  const right=both&&((panel===calculatorPanels.ti84)!==calculatorsSwapped);
+  const right=calculatorsShareRightPanes()&&((kind==='ti84')!==calculatorsSwapped);
   panel.dataset.popoutPlacement=right?'pane4':'pane3';
  }
 }
 function positionThirdPaneCalculator(){
- const both=!ti84InColumn2&&calculatorIsOpen('ti84')&&calculatorIsOpen('desmos');
- document.body.toggleAttribute('data-ti84-in-column2',ti84InColumn2&&calculatorIsOpen('ti84'));
+ const both=calculatorsShareRightPanes();
  if(!calculatorIsOpen('ti84')&&!calculatorIsOpen('desmos'))calculatorsSwapped=false;
  document.body.toggleAttribute('data-dual-calculators',both);
  for(const [kind,panel] of Object.entries(calculatorPanels)){
@@ -5416,21 +5409,27 @@ function positionThirdPaneCalculator(){
   panel.querySelector('[data-swap-calculators]').hidden=!both;
  }
  syncToolPane3();
- positionTI84InColumn2();
  requestAnimationFrame(fitCalculatorViewport);
 }
-const ti84ColumnDock=$('dock-ti84-column2');
-ti84ColumnDock.addEventListener('click',()=>{
- ti84InColumn2=!ti84InColumn2;
- const label=ti84InColumn2?'Return TI-84 to calculator panes':'Dock TI-84 in Column 2';
- ti84ColumnDock.title=label;
- ti84ColumnDock.setAttribute('aria-label',label);
- ti84ColumnDock.setAttribute('aria-pressed',String(ti84InColumn2));
- positionThirdPaneCalculator();
-});
-new ResizeObserver(positionTI84InColumn2).observe($('materials-dialog'));
+function setCalculatorColumn(kind,inColumn2){
+ calculatorInColumn2[kind]=inColumn2;
+ const name=kind==='ti84'?'TI-84':'Desmos';
+ const button=calculatorPanels[kind].querySelector('[data-dock-calculator]');
+ const label=inColumn2?'Return '+name+' to calculator panes':'Dock '+name+' in Column 2';
+ button.title=label;
+ button.setAttribute('aria-label',label);
+ button.setAttribute('aria-pressed',String(inColumn2));
+}
+for(const [kind,panel] of Object.entries(calculatorPanels)){
+ panel.querySelector('[data-dock-calculator]').addEventListener('click',()=>{
+  setCalculatorColumn(kind,!calculatorInColumn2[kind]);
+  if(calculatorInColumn2[kind])window.orderNexusLessonPopout?.(panel,true);
+  positionThirdPaneCalculator();
+  if(calculatorInColumn2[kind])window.revealNexusLessonPopout?.(panel);
+ });
+}
 function swapCalculators(){
- if(ti84InColumn2||!calculatorIsOpen('ti84')||!calculatorIsOpen('desmos'))return;
+ if(!calculatorsShareRightPanes())return;
  calculatorsSwapped=!calculatorsSwapped;
  positionThirdPaneCalculator();
 }
@@ -5457,7 +5456,7 @@ for(const panel of Object.values(calculatorPanels)){
   const moved=drag.moved;
   drag=null;
   panel.style.removeProperty('translate');
-  if(event.type!=='pointerup'||!moved||ti84InColumn2||!calculatorIsOpen('ti84')||!calculatorIsOpen('desmos'))return;
+  if(event.type!=='pointerup'||!moved||!calculatorsShareRightPanes())return;
   const rail=pane3ToolLayer().getBoundingClientRect();
   if(event.clientX<rail.left-24)return;
   const right=event.clientX>=rail.left+rail.width/2;
@@ -5518,8 +5517,14 @@ function closeCalculator(kind='ti84'){
 }
 for(const [id,kind]of [['open-ti84','ti84'],['open-desmos','desmos'],['open-ti84-material','ti84'],['open-desmos-material','desmos']]){
  $(id).addEventListener('click',()=>{
-  if(calculatorIsOpen(kind))closeCalculator(kind);
-  else openCalculator(kind,$(id));
+  if(calculatorIsOpen(kind)){
+   closeCalculator(kind);
+   return;
+  }
+  setCalculatorColumn(kind,true);
+  window.orderNexusLessonPopout?.(calculatorPanels[kind],true);
+  openCalculator(kind,$(id));
+  window.revealNexusLessonPopout?.(calculatorPanels[kind]);
  });
 }
 $('choose-ti84').addEventListener('click',()=>openCalculator('ti84'));
