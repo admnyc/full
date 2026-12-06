@@ -3057,12 +3057,7 @@ function add(root){if(!root||root.closest('button,summary,nav,#presentation-tool
  const prepare=()=>window.prepareClassroomText?.(window.classroomReadableText?.(root)||root.textContent,root);
  button.addEventListener('pointerenter',prepare);
  button.addEventListener('focus',prepare);
- // Warm only visible passages; preparing audio never starts playback.
- const visibility=new root.ownerDocument.defaultView.IntersectionObserver(entries=>{
-  if(entries.some(entry=>entry.isIntersecting)){
-   visibility.disconnect();setTimeout(()=>{if(root.isConnected)prepare();},500);
-  }
- });visibility.observe(root);
+ // Prepare Ryan only when the teacher approaches or focuses this speaker.
  button.addEventListener('click',event=>{
   event.preventDefault();
   event.stopPropagation();
@@ -5855,5 +5850,5 @@ html body .classroom-image-zoom[data-image-note-space] .image-note-space {flex:0
 })();
 </script>
 
-<script defer src="./assets/daily-guide.js?v=20261207-guide"></script>
+<script defer src="./assets/daily-guide.js?v=20261206-startup"></script>
 </body></html>

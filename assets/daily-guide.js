@@ -81,9 +81,9 @@ function mount(){
   try{
    const source=document.getElementById('source-select');if(source&&source.value!=='public'){source.value='public';source.dispatchEvent(new Event('change',{bubbles:true}));}
    if(![...unit.options].some(o=>o.value===target.unit))return;
-   unit.value=target.unit;unit.dispatchEvent(new Event('change',{bubbles:true}));
+   if(unit.value!==target.unit){unit.value=target.unit;unit.dispatchEvent(new Event('change',{bubbles:true}));}
    if(![...lesson.options].some(o=>o.value===target.lesson))return;
-   lesson.value=target.lesson;lesson.dispatchEvent(new Event('change',{bubbles:true}));
+   if(lesson.value!==target.lesson){lesson.value=target.lesson;lesson.dispatchEvent(new Event('change',{bubbles:true}));}
    choices.value=String(item.lessons.indexOf(target));trackURL(true);
    try{localStorage.setItem(key,signature);}catch{}
   }finally{applying=false;requested=false;}
@@ -106,11 +106,13 @@ function mount(){
  choices.addEventListener('change',()=>{manual=false;apply(true,Number(choices.value));});
  retry.addEventListener('click',()=>{manual=false;refresh(true);});
  const wanted=query.get('course');if(['Algebra 1','Algebra 2'].includes(wanted)&&course.value!==wanted){applying=true;course.value=wanted;course.dispatchEvent(new Event('change',{bubbles:true}));applying=false;}
- apply(query.get('guide')==='1');refresh(false);
+ apply(query.get('guide')==='1');
+ if(window.requestIdleCallback)requestIdleCallback(()=>refresh(false),{timeout:3000});else setTimeout(()=>refresh(false),750);
  setInterval(()=>{if(!userDate&&!query.has('date')&&date.value!==newYorkDate()){date.value=newYorkDate();manual=false;apply(true);refresh(false);}},60000);
  return true;
 }
 if(!mount()){
- const observer=new MutationObserver(()=>{if(mount())observer.disconnect();});observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['data-accessim-ready']});
+ // Wait cheaply for the app; do not scan every startup DOM mutation.
+ const startup=setInterval(()=>{if(mount()||mounted)clearInterval(startup);},150);
 }
 })();
