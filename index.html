@@ -2860,7 +2860,7 @@ const ryanPending=new Map(),ryanQueue=[];
 let ryanGenerating=false;
 function ryanSections(text){
  const result=[];let at=0;
- const phase=text.match(/^(?:Lesson Overview|Activity(?:\s*(?:\/|&|and)\s*Synthesis)?|Activities(?:\s*(?:\/|&|and)\s*Synthesis)?|Apply\s*&\s*Extend|Application|Learning Check|Lesson Closure|Cool[ -]?Down|Practice(?:\s*(?:&|and)\s*Apply)?)\s*[.:](?=\s|$)/i);
+ const phase=text.match(/^(?:Lesson Overview|Warm[ -]?up|Activity(?:\s*(?:\/|&|and)\s*Synthesis)?|Activities(?:\s*(?:\/|&|and)\s*Synthesis)?|Apply\s*&\s*Extend|Application|Learning Check|Lesson Closure|Cool[ -]?Down|Practice(?:\s*(?:&|and)\s*Apply)?)\s*[.:](?=\s|$)/i);
  if(phase){result.push({text:phase[0],at:0,pauseAfter:650});at=phase[0].length;while(at<text.length&&/\s/.test(text[at]))at++;}
  while(at<text.length){
   const limit=result.length?360:180;
@@ -4027,9 +4027,9 @@ if(phaseLabel==='Activity'){
  const original=owner?.querySelector('.im-c-card-heading__title');
  const copy=original?.cloneNode(true);copy?.querySelectorAll('button,details').forEach(node=>node.remove());
  if(/^(?:\d+(?:\.\d+)*[.)]?\s+)?Warm[ -]?up$/i.test(copy?.textContent.trim()||'')){
-  const task=card.querySelector(':scope>.lesson-task-title');
-  let label=card.querySelector(':scope>.lesson-phase-sublabel');
-  if(task&&!label){label=doc.createElement('h4');label.className='lesson-phase-sublabel';label.textContent='Warm-up';task.before(label);}
+  const label=heading.querySelector('[data-material-phase-label]');
+  if(label&&label.textContent!=='Warm-up')label.textContent='Warm-up';
+  card.querySelectorAll(':scope>.lesson-phase-sublabel').forEach(node=>node.remove());
   original.style.setProperty('display','none','important');original.setAttribute('data-reader-skip','');
  }
 }
