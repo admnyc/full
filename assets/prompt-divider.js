@@ -5,7 +5,7 @@
 
   const divider = document.createElement('div');
   const clamp = value => Math.max(.25, Math.min(.75, value));
-  const defaultShare = 1.2 / 2.2;
+  const defaultShare = () => parseFloat(getComputedStyle(viewport).getPropertyValue('--classroom-passage-default')) || 1.2 / 2.2;
   let share = null;
   let drag = null;
   let lastTap = 0;
@@ -39,7 +39,7 @@
       if (value === null) viewport.style.removeProperty(property);
       else viewport.style.setProperty(property, value);
     }
-    divider.setAttribute('aria-valuenow', String(Math.round((share ?? defaultShare) * 100)));
+    divider.setAttribute('aria-valuenow', String(Math.round((share ?? defaultShare()) * 100)));
   }
 
   function save() {
@@ -68,6 +68,7 @@
     const sideBySide = !!occupied && !!column && column.left > area.left + 10 &&
       column.left < area.right - 10 && getComputedStyle(viewport).display === 'grid';
     if (divider.hidden === sideBySide) divider.hidden = !sideBySide;
+    if (sideBySide) divider.setAttribute('aria-valuenow', String(Math.round((share ?? defaultShare()) * 100)));
     if (sideBySide) {
       const left = column.left - area.left + viewport.scrollLeft + 'px';
       if (divider.style.left !== left) divider.style.left = left;
@@ -115,7 +116,7 @@
     if (!['ArrowLeft', 'ArrowRight', 'Home'].includes(event.key)) return;
     event.preventDefault();
     if (event.key === 'Home') { reset(); return; }
-    share = clamp((share ?? defaultShare) + (event.key === 'ArrowLeft' ? -.025 : .025));
+    share = clamp((share ?? defaultShare()) + (event.key === 'ArrowLeft' ? -.025 : .025));
     apply();
     save();
     schedule();

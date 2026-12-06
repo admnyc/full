@@ -5417,7 +5417,7 @@ function calculatorRestoreButton(){
  }
  return button;
 }
-let ti84InColumn2=true,desmosInColumn2=false;
+let ti84InColumn2=false,desmosInColumn2=false;
 function calculatorsShareRightPanes(){
  return !ti84InColumn2&&!desmosInColumn2&&calculatorIsOpen('ti84')&&calculatorIsOpen('desmos');
 }
@@ -5601,8 +5601,14 @@ function openDefaultClassroomCalculator(){
     !matchMedia('(min-width:701px)').matches||calculatorIsOpen('ti84'))return;
  const previousFocus=document.activeElement;
  openCalculator('ti84');
+ if(document.body.dataset.lessonDisplay!=='lesson'&&!calculatorIsOpen('desmos')&&$('nexus-overview-framing')){
+  setDesmosColumn(true);
+  // Leave the lesson cards in view when Desmos opens beneath them at startup.
+  window.orderNexusLessonPopout?.(calculatorPanels.desmos,true);
+  openCalculator('desmos');
+ }
  if(previousFocus===document.body){
-  if(calculatorPanels.ti84.contains(document.activeElement))document.activeElement.blur();
+  if(Object.values(calculatorPanels).some(panel=>panel.contains(document.activeElement)))document.activeElement.blur();
  }else previousFocus?.focus({preventScroll:true});
 }
 if(document.readyState==='loading'){
