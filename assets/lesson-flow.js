@@ -2636,7 +2636,7 @@ function setGraphEquationReview(review){
 }
 function equationGraphPlacement(){
  const review=graphEquationReview,calculator=$('desmos-dialog');
- if(!review?.open||!review.hasAttribute('data-equation-maximized')||!calculator.open||calculator.hidden||calculatorIsOpen('ti84')||calculatorInColumn2.desmos){
+ if(!review?.open||!review.hasAttribute('data-equation-maximized')||!calculator.open||calculator.hidden||calculatorIsOpen('ti84')||desmosInColumn2){
   review?.removeAttribute('data-equation-graph-paired');
   return null;
  }
@@ -2661,7 +2661,7 @@ async function graphLessonEquations(text,review=null){
  const graphPanel=$('desmos-dialog');
  const graphUnderQuestion=review?.hasAttribute('data-equation-card');
  if(graphUnderQuestion){
-  setCalculatorColumn('desmos',true);
+  setDesmosColumn(true);
   if(review.parentElement.id==='nexus-overview-framing')window.orderNexusLessonPopout?.(review,true);
   window.orderNexusLessonPopout?.(graphPanel,true);
  }
@@ -5245,13 +5245,6 @@ function positionTI84Controls(dialog,frame){
 function fitCalculatorViewport(){
  if(!calculatorIsOpen('ti84'))return;
  const frame=$('calculator-ti84-frame'),dialog=$('calculator-dialog'),wrap=frame.parentElement;
- if(dialog.hasAttribute('data-ti84-column2-popout')){
-  const {left,top,width,height}=pane2FloatingBounds();
-  const popoutWidth=Math.min(width,height*256/602);
-  dialog.style.setProperty('--ti84-popout-left',(left+(width-popoutWidth)/2)+'px');
-  dialog.style.setProperty('--ti84-popout-top',top+'px');
-  dialog.style.setProperty('--ti84-popout-width',popoutWidth+'px');
- }
  const rotation=dialog.classList.contains('ti84-layout-normal')?-90:dialog.classList.contains('ti84-layout-flipped')?90:0;
  const horizontal=rotation!==0;
  if(dialog.hasAttribute('data-calculator-tool')&&!horizontal){
@@ -5312,9 +5305,6 @@ if(typeof ResizeObserver!=='undefined'){
  const observer=new ResizeObserver(fitCalculatorViewport);
  for(const element of [$('calculator-ti84-frame').parentElement,$('materials-dialog'),$('learning-header')])observer.observe(element);
 }
-window.addEventListener('scroll',()=>{
- if($('calculator-dialog').hasAttribute('data-ti84-column2-popout'))requestAnimationFrame(fitCalculatorViewport);
-},{passive:true});
 window.addEventListener('resize',()=>requestAnimationFrame(fitCalculatorViewport));
 function openCalculator(kind,trigger,review=null){
  const config=CALCULATORS[kind],panel=calculatorPanels[kind];
@@ -5326,7 +5316,6 @@ function openCalculator(kind,trigger,review=null){
  }else{
   if(!wasOpen){
    calculatorReturnFocus=trigger||$('open-ti84');
-   setCalculatorColumn('ti84',false);
   }
   $('calculator-title').textContent=config.title;
   $('calculator-source-note').textContent=config.note;
@@ -5421,24 +5410,14 @@ function calculatorRestoreButton(){
  }
  return button;
 }
-const calculatorInColumn2={ti84:false,desmos:false};
+let desmosInColumn2=false;
 function calculatorsShareRightPanes(){
- return !calculatorInColumn2.ti84&&!calculatorInColumn2.desmos&&calculatorIsOpen('ti84')&&calculatorIsOpen('desmos');
+ return !desmosInColumn2&&calculatorIsOpen('ti84')&&calculatorIsOpen('desmos');
 }
 function dockCalculatorPanel(panel){
  const kind=panel.dataset.calculatorTool;
- const inColumn2=calculatorInColumn2[kind];
- const centeredTI84=kind==='ti84'&&inColumn2;
- panel.toggleAttribute('data-ti84-column2-popout',centeredTI84);
- panel.toggleAttribute('data-calculator-column2',kind==='desmos'&&inColumn2);
- if(centeredTI84){
-  panel.removeAttribute('data-popout-placement');
-  if(panel.parentElement!==document.body){
-   if(typeof document.body.moveBefore==='function')document.body.moveBefore(panel,null);
-   else document.body.append(panel);
-  }
-  return;
- }
+ const inColumn2=kind==='desmos'&&desmosInColumn2;
+ panel.toggleAttribute('data-calculator-column2',inColumn2);
  if(inColumn2){
   panel.removeAttribute('data-equation-side');
   window.dockNexusLessonPopout?.(panel);
@@ -5474,23 +5453,21 @@ function positionThirdPaneCalculator(){
  syncToolPane3();
  requestAnimationFrame(fitCalculatorViewport);
 }
-function setCalculatorColumn(kind,inColumn2){
- calculatorInColumn2[kind]=inColumn2;
- const name=kind==='ti84'?'TI-84':'Desmos';
- const button=calculatorPanels[kind].querySelector('[data-dock-calculator]');
- const label=inColumn2?'Return '+name+' to calculator panes':'Dock '+name+' in Column 2';
- button.title=label;
- button.setAttribute('aria-label',label);
- button.setAttribute('aria-pressed',String(inColumn2));
+const desmosDockButton=calculatorPanels.desmos.querySelector('[data-dock-calculator]');
+function setDesmosColumn(inColumn2){
+ desmosInColumn2=inColumn2;
+ const label=inColumn2?'Return Desmos to calculator panes':'Dock Desmos in Column 2';
+ desmosDockButton.title=label;
+ desmosDockButton.setAttribute('aria-label',label);
+ desmosDockButton.setAttribute('aria-pressed',String(inColumn2));
 }
-for(const [kind,panel] of Object.entries(calculatorPanels)){
- panel.querySelector('[data-dock-calculator]').addEventListener('click',()=>{
-  setCalculatorColumn(kind,!calculatorInColumn2[kind]);
-  if(kind==='desmos'&&calculatorInColumn2[kind])window.orderNexusLessonPopout?.(panel,true);
-  positionThirdPaneCalculator();
-  if(kind==='desmos'&&calculatorInColumn2[kind])window.revealNexusLessonPopout?.(panel);
- });
-}
+desmosDockButton.addEventListener('click',()=>{
+ const panel=calculatorPanels.desmos;
+ setDesmosColumn(!desmosInColumn2);
+ if(desmosInColumn2)window.orderNexusLessonPopout?.(panel,true);
+ positionThirdPaneCalculator();
+ if(desmosInColumn2)window.revealNexusLessonPopout?.(panel);
+});
 function swapCalculators(){
  if(!calculatorsShareRightPanes())return;
  calculatorsSwapped=!calculatorsSwapped;
@@ -5585,7 +5562,7 @@ for(const [id,kind]of [['open-ti84','ti84'],['open-desmos','desmos'],['open-ti84
    return;
   }
   if(kind==='desmos'){
-   setCalculatorColumn(kind,true);
+   setDesmosColumn(true);
    window.orderNexusLessonPopout?.(calculatorPanels[kind],true);
   }
   openCalculator(kind,$(id));

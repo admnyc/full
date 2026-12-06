@@ -366,7 +366,7 @@
   function contentZoomStyles(root) {
     return `
       html body :is(${root},${root} :has(.nexus-focus-titlebar):not(.nexus-focus-titlebar))
-        > :not(.nexus-focus-titlebar,:has(.nexus-focus-titlebar),.nexus-focus-close,.nexus-focus-stretch,.nexus-focus-resize,canvas,.pane-ink-tools,.spectrum-video-viewport) {
+        > :not(.nexus-focus-titlebar,:has(.nexus-focus-titlebar),.nexus-focus-exit,.nexus-focus-stretch,.nexus-focus-resize,canvas,.pane-ink-tools,.spectrum-video-viewport) {
         zoom:var(--nexus-focus-content-zoom,1);
       }
     `;
@@ -449,18 +449,18 @@
       border:1px solid var(--site-border,#91b7c0);border-radius:6px;
       background:var(--site-tint,#e1f5ef);color:var(--site-ink,#173451);cursor:pointer;
     }
-    html body [data-nexus-focus-window] .nexus-focus-stretch svg {
+    html body [data-nexus-focus-window] :is(.nexus-focus-stretch,.nexus-focus-exit) svg {
       display:block;width:20px;height:20px;pointer-events:none;
     }
     html body #nexus-print-center>.nexus-focus-titlebar {
       display:flex;align-items:center;gap:6px;padding:4px 0;
       background:var(--site-surface,#fff);
     }
-    html body #nexus-print-center>.nexus-focus-titlebar>.nexus-focus-close {margin-inline-start:auto}
-    html body [data-nexus-focus-window] .nexus-focus-titlebar>button.nexus-focus-close {
+    html body #nexus-print-center>.nexus-focus-titlebar>.nexus-focus-exit {margin-inline-start:auto}
+    html body [data-nexus-focus-window] .nexus-focus-titlebar>button.nexus-focus-exit {
       order:0!important;flex:none;align-self:flex-start;
     }
-    html body [data-nexus-focus-window] .nexus-focus-titlebar > button:is(.nexus-focus-close,.nexus-focus-stretch),
+    html body [data-nexus-focus-window] .nexus-focus-titlebar > button:is(.nexus-focus-exit,.nexus-focus-stretch),
     html body [data-nexus-focus-window] .nexus-focus-titlebar > .heading-controls-menu > summary {
       display:inline-grid!important;place-items:center!important;box-sizing:border-box!important;
       width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;
@@ -745,27 +745,37 @@
   function installWindowControls(state) {
     const {bar,panel} = state;
     const doc = bar.ownerDocument;
-    const closeButton = !state.material && !state.native && bar.querySelector('[data-close],.lesson-popout-close,button[aria-label^="Close "]');
-    const dismiss = closeButton || doc.createElement('button');
     const firstControl = bar.querySelector(':scope>button,:scope>details.heading-controls-menu');
-    if (closeButton) {
-      state.closePosition = {control:closeButton,parent:closeButton.parentNode,next:closeButton.nextSibling};
-    } else {
-      dismiss.type = 'button';
-      dismiss.textContent = '×';
-      dismiss.setAttribute('aria-label',state.material ? 'Exit Focus mode' : 'Close popout');
-      dismiss.addEventListener('click',() => state.material ? leaveFocus() : close(state));
-      state.temporaryClose = dismiss;
+    const closeControls = [...bar.querySelectorAll('button')].filter(button =>
+      !button.closest('.heading-controls-menu') &&
+      (button.matches('[data-close],.lesson-popout-close,button[aria-label^="Close "]') ||
+       /^(?:×|✕)$/.test(button.textContent.trim())));
+    if (state.native && state.closer && !closeControls.includes(state.closer)) closeControls.push(state.closer);
+    state.restoreCloseControls = closeControls.map(button => {
+      const display = button.style.getPropertyValue('display');
+      const priority = button.style.getPropertyPriority('display');
+      button.style.setProperty('display','none','important');
+      return () => button.style.setProperty('display',display,priority);
+    });
+    if (state.material || !state.button) {
+      const exit = doc.createElement('button');
+      exit.type = 'button';
+      exit.className = 'nexus-focus-exit';
+      const label = state.native ? 'Close dialog' : 'Exit Focus mode';
+      exit.title = label;
+      exit.setAttribute('aria-label',label);
+      exit.innerHTML = focusIcon;
+      exit.addEventListener('click',() => state.native ? close(state) : leaveFocus());
+      bar.insertBefore(exit,firstControl);
+      state.temporaryExit = exit;
     }
-    dismiss.classList.add('nexus-focus-close');
-    bar.insertBefore(dismiss,firstControl);
 
     const button = doc.createElement('button');
     button.type = 'button';
     button.className = 'nexus-focus-stretch';
     button.setAttribute('aria-label','Stretch to top of screen');
     button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16M12 20V8m-5 5 5-5 5 5"/></svg>';
-    dismiss.after(button);
+    bar.insertBefore(button,firstControl);
     state.stretch = button;
     button.addEventListener('click',() => {
       const bounds = panel.getBoundingClientRect();
@@ -923,7 +933,7 @@
     installWindowControls(state);
     state.controlRestores = [];
     const uniformControls = panel.matches('#calculator-dialog:is(.ti84-only,.desmos-only)') ? [] :
-      state.bar.querySelectorAll('.nexus-focus-close,.nexus-focus-stretch,.heading-controls-menu > summary');
+      state.bar.querySelectorAll('.nexus-focus-exit,.nexus-focus-stretch,.heading-controls-menu > summary');
     for (const control of uniformControls) {
       for (const [property,value] of Object.entries({width:'44px',height:'44px','min-width':'44px','min-height':'44px','max-width':'44px','max-height':'44px','box-sizing':'border-box',padding:'6px'})) {
         const before = control.style.getPropertyValue(property);
@@ -966,12 +976,8 @@
     state.placeholderTitle?.classList.remove('nexus-focus-image-label');
     state.stretch?.remove();
     state.resizeHandle.remove();
-    state.temporaryClose?.remove();
-    if (state.closePosition) {
-      const {control,parent,next} = state.closePosition;
-      control.classList.remove('nexus-focus-close');
-      parent.insertBefore(control,next?.parentNode === parent ? next : null);
-    }
+    state.temporaryExit?.remove();
+    state.restoreCloseControls.forEach(restore=>restore());
     state.temporaryTitle?.remove();
     state.restoreMaterial?.();
     state.button?.setAttribute('aria-pressed','false');
@@ -1179,7 +1185,7 @@
         border-radius:6px;background:var(--site-surface,#fff);color:var(--site-ink,#173451);
         font:20px Arial,sans-serif;cursor:pointer;
       }
-      html body [data-nexus-focus-card] .nexus-focus-titlebar>.nexus-focus-close {margin-inline-start:auto!important}
+      html body [data-nexus-focus-card] .nexus-focus-titlebar>.nexus-focus-exit {margin-inline-start:auto!important}
       html body [data-nexus-focus-card] .nexus-focus-titlebar>.heading-controls-menu {margin-inline:0!important}
       html body [data-nexus-focus-card] .nexus-focus-titlebar>.heading-controls-menu>summary {
         box-sizing:border-box!important;width:44px!important;height:44px!important;
