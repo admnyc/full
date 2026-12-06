@@ -2526,13 +2526,15 @@ async function ensureLessonDesmos(){
   original.href=graphPage;
   original.target='_blank';
   original.rel='noopener';
-  original.textContent='Open graph in new tab';
+  original.setAttribute('aria-label','Open graph in new tab');
+  original.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h6v6m0-6-9 9m-1-7H5v12h12v-4"/></svg>';
   original.title='Open this Desmos graph and its current expressions in a new tab';
   original.addEventListener('click',event=>{
    const snapshot=JSON.stringify(lessonDesmos.getState());
    original.href=graphPage+'#state='+encodeURIComponent(snapshot);
   });
-  wrap.append(lessonDesmosHost,original);
+  wrap.append(lessonDesmosHost);
+  $('calculator-dialog').querySelector('.calculator-header').append(original);
   lessonDesmos=Desmos.GraphingCalculator(lessonDesmosHost,{expressions:true,keypad:true,autosize:true});
   const state=lessonDesmos.getState();
   if(state.expressions.list.length<2){
