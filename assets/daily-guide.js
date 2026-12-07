@@ -13,6 +13,7 @@ const confirmed={
  }
 };
 let entries=confirmed,applying=false,manual=false,userDate=false,mounted=false,requested=true;
+let mode='guide';try{mode=localStorage.getItem('nexus-lesson-selection-mode')||'guide';}catch{}
 const query=new URL(location.href).searchParams;
 const newYorkDate=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 function parseCSV(text){
@@ -74,7 +75,7 @@ function mount(){
   status.textContent=item?.label?`Daily Guide: ${item.label}`:'No scheduled lesson in the guide for this date and course. Choose a lesson manually.';
  }
  function apply(force=false,index=0){
-  render();const item=selected();if(!item?.lessons.length)return;
+  render();if(mode==='manual')return;const item=selected();if(!item?.lessons.length)return;
   const signature=item.lessons.map(l=>`${l.unit}|${l.lesson}`).join(','),key=`nexus-guide-applied-v1|${date.value}|${course.value}`;
   if(!force){try{if(localStorage.getItem(key)===signature)return;}catch{}}
   if(manual&&!force)return;
@@ -100,14 +101,34 @@ function mount(){
    const latest=parseGuide(parseCSV(text));if(!Object.keys(latest).length)throw Error('Guide empty');
    entries={...confirmed,...latest};apply(force);
   }catch{
-   render();status.textContent+=' · Live refresh unavailable; confirmed December 7 lessons remain available.';
+   render();status.textContent+=' · Live refresh unavailable; only confirmed dates are available. Choose a lesson manually if needed.';
   }finally{retry.disabled=false;}
  }
- date.addEventListener('change',()=>{userDate=true;manual=false;requested=false;choices.value='0';apply(true);if(!selected()?.lessons.length)trackURL(false);});
+ date.addEventListener('change',()=>{setMode('guide');userDate=true;manual=false;requested=false;choices.value='0';apply(true);if(!selected()?.lessons.length)trackURL(false);});
  course.addEventListener('change',()=>{if(applying)return;manual=false;requested=false;choices.value='0';apply(true);if(!selected()?.lessons.length)trackURL(false);});
- for(const select of [unit,lesson])select.addEventListener('change',()=>{if(!applying){manual=true;trackURL(false);}});
+ for(const select of [unit,lesson])select.addEventListener('change',()=>{if(!applying){manual=true;setMode('manual');trackURL(false);}});
  choices.addEventListener('change',()=>{manual=false;apply(true,Number(choices.value));});
- retry.addEventListener('click',()=>{manual=false;refresh(true);});
+ retry.addEventListener('click',()=>{setMode('guide');manual=false;refresh(true);});
+
+ function setMode(value){mode=value;try{localStorage.setItem('nexus-lesson-selection-mode',mode);}catch{}syncSettings();}
+ function syncSettings(){const root=document.getElementById('teacher-guide-calendar-settings');if(!root)return;root.querySelector('[data-guide-mode]').value=mode;root.querySelector('[data-guide-date]').value=date.value;root.querySelector('[data-guide-course]').value=course.value;root.querySelector('[data-guide-status]').textContent=mode==='manual'?'Manual selection is active. Use Course, Unit, and Lesson to choose any lesson.':status.textContent;root.querySelector('[data-guide-date]').disabled=mode==='manual';}
+ function installSettings(){
+  const dialog=document.getElementById('classroom-settings-panel');if(!dialog||!dialog.open||dialog.querySelector('#teacher-guide-calendar-settings'))return;
+  const field=document.createElement('fieldset');field.id='teacher-guide-calendar-settings';
+  field.innerHTML='<legend>Teacher Guide calendar</legend><label>Lesson selection<select data-guide-mode><option value="guide">Teacher Guide date</option><option value="manual">Manual lesson</option></select></label><label>Course<select data-guide-course></select></label><label>Lesson date<input data-guide-date type="date"></label><small role="status" data-guide-status></small><button type="button" data-guide-refresh>Refresh Teacher Guide</button><p><a target="_blank" rel="noopener" href="'+sourceURL+'">Open Teacher Guide ↗</a></p><small>You can also choose any lesson using the Course, Unit, and Lesson selectors.</small>';
+  for(const o of course.options)field.querySelector('[data-guide-course]').add(new Option(o.text,o.value));
+  dialog.querySelector('header')?.after(field);if(!field.isConnected)dialog.append(field);
+  field.querySelector('[data-guide-mode]').onchange=e=>{setMode(e.target.value);manual=mode==='manual';if(!manual){requested=false;apply(true);}syncSettings();};
+  field.querySelector('[data-guide-course]').onchange=e=>{course.value=e.target.value;course.dispatchEvent(new Event('change',{bubbles:true}));syncSettings();};
+  field.querySelector('[data-guide-date]').onchange=e=>{date.value=e.target.value;date.dispatchEvent(new Event('change',{bubbles:true}));syncSettings();};
+  field.querySelector('[data-guide-refresh]').onclick=()=>{setMode('guide');manual=false;refresh(true).then(syncSettings);};
+  syncSettings();
+ }
+ const calendarCSS=document.createElement('style');calendarCSS.textContent='#teacher-guide-calendar-settings{min-width:0;margin:12px 0;padding:10px;border:1px solid #91b7ad;border-radius:7px;font:14px/1.4 Arial}#teacher-guide-calendar-settings legend{font-weight:bold}#teacher-guide-calendar-settings label{display:block;margin:8px 0}#teacher-guide-calendar-settings :is(select,input){display:block;box-sizing:border-box;width:100%;min-width:0;padding:8px;font:inherit}#teacher-guide-calendar-settings small{display:block;white-space:normal}#teacher-guide-calendar-settings button{margin-top:8px;padding:8px;font:inherit}';document.head.append(calendarCSS);
+ const settingsDialog=document.getElementById('classroom-settings-panel');if(settingsDialog)new MutationObserver(()=>{installSettings();}).observe(settingsDialog,{attributes:true,attributeFilter:['open'],childList:true});
+ new MutationObserver(syncSettings).observe(status,{childList:true});
+ for(const el of [date,course])el.addEventListener('change',syncSettings);
+ installSettings();
  const wanted=query.get('course');if(['Algebra 1','Algebra 2','Geometry'].includes(wanted)&&course.value!==wanted){applying=true;course.value=wanted;course.dispatchEvent(new Event('change',{bubbles:true}));applying=false;}
  apply(query.get('guide')==='1');
  if(window.requestIdleCallback)requestIdleCallback(()=>refresh(false),{timeout:3000});else setTimeout(()=>refresh(false),750);
