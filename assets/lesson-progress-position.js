@@ -1,6 +1,6 @@
 (() => {
   const original = document.getElementById('objective-phase-progress');
-  const positionKey = 'nexus-full-progress-position-v1';
+  const positionKey = 'nexus-full-progress-position-v2';
   let initialPosition = 'top';
   try {if (localStorage.getItem(positionKey) === 'left') initialPosition = 'left';} catch {}
   // Set the layout before weather or typography initialization can run.
@@ -282,7 +282,7 @@
     field.className = 'classroom-setting-field';
     field.textContent = 'Lesson progress position';
     const select = document.createElement('select');
-    select.add(new Option('Across the top','top'));
+    select.add(new Option('Horizontal','top'));
     select.add(new Option('Down the left side','left'));
     select.value = document.body.dataset.progressPosition;
     select.onchange = () => {
