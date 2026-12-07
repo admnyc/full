@@ -1233,6 +1233,17 @@
     `;
     style.textContent += `
       ${contentZoomStyles('[data-nexus-focus-card]')}
+      html body [data-nexus-focus-card][data-nexus-focus-card] :is(p,li) {
+        line-height:1.23!important;
+      }
+      html body [data-nexus-focus-card][data-nexus-focus-card] p {
+        margin-block:.4em!important;
+      }
+      html body [data-nexus-focus-card][data-nexus-focus-card] p[data-focus-highlighted] {
+        background-color:#fff1a8!important;
+        box-shadow:0 0 0 3px #fff1a8;
+        border-radius:3px;
+      }
       html body[data-nexus-focus-branch],
       html body [data-nexus-focus-branch][data-nexus-focus-branch] {
         background:#fff!important;border-radius:0!important;
@@ -1263,6 +1274,24 @@
       html body [data-nexus-focus-card] .nexus-focus-stretch svg {width:20px;height:20px;pointer-events:none}
     `;
     doc.head.append(style);
+    const controls = 'a,button,input,select,textarea,summary,[role="button"],[contenteditable="true"]';
+    const highlightTargets = [...card.querySelectorAll('p')].filter(paragraph =>
+      paragraph.textContent.trim() && !paragraph.closest('.nexus-focus-titlebar,' + controls)
+    );
+    const keyboardTargets = highlightTargets.filter(paragraph => !paragraph.hasAttribute('tabindex'));
+    for (const paragraph of keyboardTargets) paragraph.tabIndex = 0;
+    const toggleHighlight = event => {
+      if (event.defaultPrevented || event.target.closest(controls)) return;
+      const paragraph = event.target.closest('p');
+      if (!highlightTargets.includes(paragraph)) return;
+      if (event.type === 'keydown') {
+        if (event.target !== paragraph || event.repeat || !['Enter',' '].includes(event.key)) return;
+        event.preventDefault();
+      } else if ((event.button !== 0) || doc.getSelection()?.isCollapsed === false) return;
+      paragraph.toggleAttribute('data-focus-highlighted');
+    };
+    card.addEventListener('click',toggleHighlight);
+    card.addEventListener('keydown',toggleHighlight);
     doc.addEventListener('keydown',onEscape);
     for (const [type,listener] of Object.entries(dragEvents)) doc.addEventListener(type,listener,true);
     panel.setAttribute('data-nexus-material-focus','');
@@ -1272,6 +1301,10 @@
       border:'1px solid var(--site-border,#8bbdb5)'});
     requestAnimationFrame(() => {if (active === state) view.scrollTo(...(resumeScroll ?? [0,0]));});
     state.restoreMaterial = () => {
+      card.removeEventListener('click',toggleHighlight);
+      card.removeEventListener('keydown',toggleHighlight);
+      for (const paragraph of highlightTargets) paragraph.removeAttribute('data-focus-highlighted');
+      for (const paragraph of keyboardTargets) paragraph.removeAttribute('tabindex');
       doc.removeEventListener('keydown',onEscape);
       for (const [type,listener] of Object.entries(dragEvents)) doc.removeEventListener(type,listener,true);
       style.remove();
