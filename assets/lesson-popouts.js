@@ -1233,6 +1233,15 @@
     `;
     style.textContent += `
       ${contentZoomStyles('[data-nexus-focus-card]')}
+      html body [data-nexus-focus-card] .imgrid > .g--row:has(> .g--half + .g--half) {
+        display:flex!important;flex-wrap:wrap!important;align-items:flex-start!important;
+        gap:clamp(12px,1em,28px)!important;
+      }
+      html body [data-nexus-focus-card] .imgrid > .g--row:has(> .g--half + .g--half) > .g--half {
+        flex:1 1 max-content!important;width:auto!important;
+        min-width:0!important;max-width:100%!important;box-sizing:border-box!important;
+        overflow-x:auto;
+      }
       html body [data-nexus-focus-card][data-nexus-focus-card] :is(p,li) {
         line-height:1.23!important;
       }
