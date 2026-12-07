@@ -2656,7 +2656,21 @@ function readAnnouncementTexts(){try{return JSON.parse(localStorage.getItem(anno
 function announcementText(label){const key=label==='Synthesis'?'Synthesis.':label;const value=readAnnouncementTexts()[key];return typeof value==='string'&&value.trim()?value.trim():label;}
 window.installNexusAnnouncementEditor=dialog=>{const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Edit spoken announcements';details.append(summary);const saved=readAnnouncementTexts(),fields=[];for(const original of announcementDefaults){const label=document.createElement('label');label.className='classroom-setting-field';label.textContent=original;const input=document.createElement('textarea');input.rows=2;input.maxLength=500;input.style.cssText='width:100%;box-sizing:border-box;font:15px Arial;color:#043353;background:white;';input.value=saved[original]||original;label.append(input);details.append(label);fields.push([original,input]);}const status=document.createElement('small');status.setAttribute('role','status');const save=document.createElement('button');save.type='button';save.textContent='Save announcement wording';save.onclick=()=>{const data={};for(const [key,input] of fields)if(input.value.trim()&&input.value.trim()!==key)data[key]=input.value.trim();try{localStorage.setItem(announcementKey,JSON.stringify(data));status.textContent='Saved on this device.';}catch(e){status.textContent='Unable to save on this device.';}};const reset=document.createElement('button');reset.type='button';reset.textContent='Restore default wording';reset.onclick=()=>{for(const [key,input] of fields)input.value=key;save.click();};details.append(save,reset,status);dialog.append(details);};
 const clockStorage='nexus-time-announcements-v1';
-let clockPrefs={enabled:true,hour:true,half:true,voice:'ryan'};
+// Apply the requested phase-only default once, including devices with older saved settings.
+try{
+ const revision='nexus-announcement-defaults-phase-only-v1';
+ if(localStorage.getItem(revision)!=='applied'){
+  let saved={};try{saved=JSON.parse(localStorage.getItem(clockStorage)||'{}')||{};}catch{}
+  saved.enabled=false;
+  localStorage.setItem(clockStorage,JSON.stringify(saved));
+  automatic=true;
+  localStorage.setItem('nexus-auto-announcements-v1','true');
+  spoken.checked=true;
+  localStorage.setItem(revision,'applied');
+ }
+}catch{}
+
+let clockPrefs={enabled:false,hour:true,half:true,voice:'ryan'};
 function readClockPrefs(){try{const p=JSON.parse(localStorage.getItem(clockStorage)||'null');if(p){for(const k of ['enabled','hour','half'])clockPrefs[k]=p[k]!==false;if(['ryan','lessac','joe','amy','classic'].includes(p.voice))clockPrefs.voice=p.voice;}}catch(e){}}
 readClockPrefs();
 window.addEventListener('storage',e=>{if(e.key===clockStorage)readClockPrefs();});
