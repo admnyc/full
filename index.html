@@ -6080,4 +6080,10 @@ html body #lesson-progress-left .vertical-phase-time {grid-row:2!important}
 html body #lesson-progress-left .vertical-phase-label {grid-row:3!important}
 @media(max-height:600px){html body #lesson-progress-left > button {grid-template-rows:auto 18px minmax(0,1fr)!important}}
 </style>
+<style id="horizontal-lesson-progress-corners">
+html body[data-progress-position="top"] #objective-phase-progress#objective-phase-progress
+  :is(.objective-phase-segment,.lesson-starts-in,#objective-passing-time) {
+ border-radius:4px!important;
+}
+</style>
 </body></html>
