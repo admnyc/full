@@ -65,10 +65,10 @@
       right:0!important;left:auto!important;
     }
     #objective-weather-box {
-      --weather-font:var(--objective-label-size,26px);
+      --weather-font:calc(var(--objective-label-size,26px) * .82);
       --weather-family:var(--objective-label-family,Georgia,serif);
       --weather-line-height:var(--objective-label-line-height,1.15em);
-      --weather-gear-size:min(var(--weather-line-height),calc(var(--weather-font) * .8));
+      --weather-gear-size:min(var(--weather-line-height),calc(var(--objective-label-size,26px) * .8));
       grid-column:3!important;grid-row:2!important;align-self:start;justify-self:start;
       display:grid;grid-template-columns:max-content;grid-template-rows:auto auto;
       border:1px solid #8db7db;border-radius:8px;padding:0 4px;box-sizing:border-box;
