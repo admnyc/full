@@ -2474,16 +2474,68 @@ function sync(){button.textContent=enabled?'🔔':'🔕';try{localStorage.setIte
 const picker=panel.querySelector('[data-voice-picker]');
 function loadVoices(){const voices=(window.speechSynthesis?.getVoices()||[]).filter(v=>/^en(?:[-_]|$)/i.test(v.lang));picker.replaceChildren(new Option('Device default',''));for(const v of voices)picker.add(new Option(v.name+' · '+v.lang,v.voiceURI));picker.value=voices.some(v=>v.voiceURI===voiceURI)?voiceURI:'';}
 picker.onchange=()=>{voiceURI=picker.value;sync();};if('speechSynthesis'in window){loadVoices();speechSynthesis.addEventListener('voiceschanged',loadVoices);}else{picker.add(new Option('Voice unavailable',''));picker.disabled=true;}
-function unlock(){activated=true;try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;ctx=ctx||new Audio();if(ctx.state==='suspended')ctx.resume();}catch(e){}}
+function unlock(){try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio){activated=!!navigator.userActivation?.hasBeenActive;return;}ctx=ctx||new Audio();activated=ctx.state==='running';if(ctx.state==='suspended')ctx.resume().then(()=>{activated=ctx.state==='running';if(activated){playPendingPhaseChime();drain();}}).catch(()=>{});}catch(e){activated=!!navigator.userActivation?.hasBeenActive;}}
 const queue=[],seen=new Set(),attempts=new Map();let playing=false;window.getNexusAutomaticAnnouncements=()=>automatic;window.setNexusAutomaticAnnouncements=value=>{automatic=!!value;try{localStorage.setItem('nexus-auto-announcements-v1',String(automatic));}catch(e){}if(!automatic){for(const item of queue){seen.delete(item.key);window.k478PhaseEmitted?.delete(item.key);}queue.length=0;spoken.checked=false;try{window.speechSynthesis?.cancel();}catch(e){}}else{voice=true;spoken.checked=true;sync();activateAudio();}};window.addEventListener('storage',e=>{if(e.key==='nexus-auto-announcements-v1')automatic=e.newValue!=='false';});
 function already(key){try{return localStorage.getItem(key)==='1';}catch(e){return false;}}
 function mark(key){if(!key)return;try{localStorage.setItem(key,'1');}catch(e){}}
-function activateAudio(){if(((automatic||enabled)&&!embedded)||clockPrefs.enabled){unlock();playPendingPhaseChime();drain();}}document.addEventListener('pointerdown',activateAudio,{passive:true});document.addEventListener('keydown',activateAudio);
+function activateAudio(event){if(((automatic||enabled)&&!embedded)||clockPrefs.enabled){unlock();playPendingPhaseChime();drain();loadPhaseRecordings().catch(()=>{});}}
+for(const name of ['pointerdown','touchend','click','keydown'])document.addEventListener(name,activateAudio,{passive:true});
+const boundAudioDocuments=new WeakSet();
+function bindLessonAudio(){
+ const frame=document.getElementById('material-frame');let doc;
+ try{doc=frame?.contentDocument;}catch{return;}
+ if(!doc||boundAudioDocuments.has(doc))return;
+ boundAudioDocuments.add(doc);
+ for(const name of ['pointerdown','touchend','click','keydown'])doc.addEventListener(name,activateAudio,{passive:true});
+}
+document.getElementById('material-frame')?.addEventListener('load',bindLessonAudio);
+bindLessonAudio();
+
+const phaseRecordingVersion='20261207-smartboard';
+let phaseRecordings;
+function loadPhaseRecordings(){
+ if(!ctx)return Promise.reject(Error('Classroom audio is not enabled.'));
+ if(!phaseRecordings){
+  const base=new URL('assets/phase-audio/',document.baseURI);
+  phaseRecordings=Promise.all([
+   fetch(new URL('ryan-phases.mp3?v='+phaseRecordingVersion,base),{signal:AbortSignal.timeout(10000)}).then(r=>{if(!r.ok)throw Error('Phase audio unavailable');return r.arrayBuffer();}).then(data=>ctx.decodeAudioData(data)),
+   fetch(new URL('ryan-phases.json?v='+phaseRecordingVersion,base),{signal:AbortSignal.timeout(10000)}).then(r=>{if(!r.ok)throw Error('Phase index unavailable');return r.json();})
+  ]).catch(error=>{phaseRecordings=null;throw error;});
+ }
+ return phaseRecordings;
+}
+function phaseClip(index,text){
+ const normalize=s=>String(s).trim().replace(/[.!]+$/,'').toLowerCase();
+ const wanted=normalize(text);
+ const key=Object.keys(index).find(key=>normalize(key)===wanted);
+ return key?index[key]:null;
+}
+async function playRecordedPhase(text){
+ try{
+  const [buffer,index]=await loadPhaseRecordings(),clip=phaseClip(index,text);
+  if(!clip||!ctx)return false;
+  if(ctx.state==='suspended')await ctx.resume();
+  if(ctx.state!=='running')return false;
+  return await new Promise(resolve=>{
+   const source=ctx.createBufferSource();source.buffer=buffer;source.connect(ctx.destination);
+   let settled=false;const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);resolve(ok);};
+   const timer=setTimeout(()=>{try{source.stop();}catch{}finish(false);},(clip[1]+2)*1000);
+   source.onended=()=>finish(true);
+   try{source.start(0,clip[0],clip[1]);}catch{finish(false);}
+  });
+ }catch{return false;}
+}
+async function phaseSpeech(text){
+ // Recorded Ryan speech works on boards without an installed speech voice.
+ if(await playRecordedPhase(text))return true;
+ return device(text);
+}
+
 function device(label){return new Promise(resolve=>{if(!window.speechSynthesis)return resolve(false);const u=new SpeechSynthesisUtterance(label);const v=speechSynthesis.getVoices().find(v=>v.voiceURI===voiceURI);if(v)u.voice=v;u.rate=.95;let timer=setTimeout(()=>{speechSynthesis.cancel();resolve(false);},20000);u.onend=()=>{clearTimeout(timer);resolve(true);};u.onerror=()=>{clearTimeout(timer);resolve(false);};speechSynthesis.resume();speechSynthesis.speak(u);});}
 const chimeSounds=[['Classic single tone',830.61,.7,[[1,1]]],['Soft bell',660,.8,[[1,1]]],['Crystal chime',1318.51,.65,[[1,1]]],['Warm marimba',523.25,.45,[[1,1],[4,.16]]],['Digital ding',1046.5,.3,[[1,1]]],['Deep meditation bell',392,1.2,[[1,1],[2.01,.22],[3.76,.1]]],['Two-note chime',659.25,.82,[[1,1]]],['School bell',784,.8,[[1,1],[2.01,.22],[3.76,.1]]],['Original Nexus Three-Note Chime',659.25,1.01,[[1,1]]]];let soundIndex=1,soundVolume=45;try{const v=JSON.parse(localStorage.getItem('nexus-chime-sound-v1')||'null');if(v){if(Number.isInteger(v.index)&&chimeSounds[v.index])soundIndex=v.index;if(Number.isFinite(v.volume))soundVolume=Math.max(0,Math.min(100,v.volume));}}catch(e){}
 function saveSound(){try{localStorage.setItem('nexus-chime-sound-v1',JSON.stringify({index:soundIndex,volume:soundVolume}));}catch(e){}}
 function tone(preview=false){if(!ctx||ctx.state!=='running'||(!enabled&&!preview)||!soundVolume)return 0;const [,f,len,partials]=chimeSounds[soundIndex],now=ctx.currentTime;const notes=soundIndex===8?[[659.25,0,.65],[830.61,.18,.65],[987.77,.36,.65]]:soundIndex===6?[[f,0,.35],[880,.22,.6]]:[[f,0,len]];for(const [freq,delay,duration] of notes)for(const [ratio,amp] of partials){const o=ctx.createOscillator(),g=ctx.createGain(),t=now+delay;o.type='sine';o.frequency.value=freq*ratio;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0001,soundVolume/100*.3*amp),t+(soundIndex===8?.018:.012));g.gain.exponentialRampToValueAtTime(.0001,t+duration);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+duration+.02);}return (len+.05)*1000;}
-window.installNexusChimeSettings=dialog=>{const field=document.createElement('label');field.className='classroom-setting-field';const check=document.createElement('input');check.type='checkbox';check.checked=enabled;check.onchange=()=>{enabled=check.checked;on.checked=enabled;sync();};field.append(check,document.createTextNode(' Transition chime'));const label=document.createElement('label');label.className='classroom-setting-field';label.textContent='Chime sound';const select=document.createElement('select');chimeSounds.forEach((s,i)=>select.add(new Option(s[0],String(i))));select.value=String(soundIndex);select.onchange=()=>{soundIndex=Number(select.value);saveSound();};label.append(select);const volume=document.createElement('label');volume.className='classroom-setting-field';const caption=document.createElement('span');caption.textContent='Chime volume: '+soundVolume+'%';const slider=document.createElement('input');slider.type='range';slider.min='0';slider.max='100';slider.value=String(soundVolume);slider.style.width='100%';slider.setAttribute('aria-label','Chime volume');slider.oninput=()=>{soundVolume=Number(slider.value);caption.textContent='Chime volume: '+soundVolume+'%';saveSound();};volume.append(caption,slider);const preview=document.createElement('button');preview.type='button';preview.textContent='Preview chime';preview.onclick=async()=>{unlock();try{if(ctx)await ctx.resume();tone(true);}catch(e){}};dialog.append(field,label,volume,preview);};
+window.installNexusChimeSettings=dialog=>{const audioTest=document.createElement('button');audioTest.type='button';audioTest.textContent='Enable classroom audio / Test phase voice';const audioStatus=document.createElement('small');audioStatus.setAttribute('role','status');audioStatus.textContent=ctx?.state==='running'?'Classroom audio is enabled.':'Tap once on this Smartboard to enable classroom audio.';audioTest.onclick=()=>{audioTest.disabled=true;audioStatus.textContent='Enabling classroom audio…';chime('Classroom audio is ready.',true,{status:audioStatus,testButton:audioTest});};dialog.append(audioTest,audioStatus);const field=document.createElement('label');field.className='classroom-setting-field';const check=document.createElement('input');check.type='checkbox';check.checked=enabled;check.onchange=()=>{enabled=check.checked;on.checked=enabled;sync();};field.append(check,document.createTextNode(' Transition chime'));const label=document.createElement('label');label.className='classroom-setting-field';label.textContent='Chime sound';const select=document.createElement('select');chimeSounds.forEach((s,i)=>select.add(new Option(s[0],String(i))));select.value=String(soundIndex);select.onchange=()=>{soundIndex=Number(select.value);saveSound();};label.append(select);const volume=document.createElement('label');volume.className='classroom-setting-field';const caption=document.createElement('span');caption.textContent='Chime volume: '+soundVolume+'%';const slider=document.createElement('input');slider.type='range';slider.min='0';slider.max='100';slider.value=String(soundVolume);slider.style.width='100%';slider.setAttribute('aria-label','Chime volume');slider.oninput=()=>{soundVolume=Number(slider.value);caption.textContent='Chime volume: '+soundVolume+'%';saveSound();};volume.append(caption,slider);const preview=document.createElement('button');preview.type='button';preview.textContent='Preview chime';preview.onclick=async()=>{unlock();try{if(ctx)await ctx.resume();tone(true);}catch(e){}};dialog.append(field,label,volume,preview);};
 const clockParts = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', hourCycle: 'h23'
 });
@@ -2563,8 +2615,8 @@ async function clockAudio(now, voice) {
 }
 async function drain(){if(playing||!activated)return;if((!queue[0]?.clock||queue[0]?.test)&&(window.classroomReaderBusy||window.speechSynthesis?.speaking))return;const item=queue.shift();if(!item)return;if(embedded&&!item.clock)return drain();if(item.key&&(already(item.key)||(item.clock?(!clockPrefs.enabled||!clockPrefs[item.slot]||Date.now()>item.expires):item.morning?(!morning||Date.now()>item.expires):window.k478CurrentAnnouncementPhase!==item.phaseSession+'|'+item.index))){return drain();}playing=true;window.k478AnnouncementBusy=true;try{if(!item.test&&!item.clock&&!automatic){seen.delete(item.key);window.k478PhaseEmitted?.delete(item.key);return;}const chimeDelay=item.clock?0:(item.test||item.morning?tone():Math.max(0,phaseToneEndsAt-Date.now()));if(chimeDelay)await new Promise(r=>setTimeout(r,chimeDelay));if(automatic||item.test||item.clock){const now = item.clock && (item.test ? new Date() : item.now);
       if (now) item.label = clockLabel(now);
-      if (item.status) item.status.textContent = 'Playing ' + clockFormat.format(now) + '…';
-      let ok = now ? await clockAudio(now, item.voice || clockPrefs.voice) : await device(announcementText(item.label));if(!ok&&item.clock&&!window.classroomReaderBusy&&!window.speechSynthesis?.speaking)ok=await device(announcementText(item.label));if(!ok){try{ok=await window.k478SpeakPhaseCloud?.(announcementText(item.label));}catch(e){}}if(item.status)item.status.textContent=ok?'Played '+clockFormat.format(now)+'.':'Could not play the time announcement.';if(ok)mark(item.key);else if(item.key){console.warn('Phase announcement could not be played',item.label);const n=(attempts.get(item.key)||0)+1;attempts.set(item.key,n);if(n<3||!navigator.userActivation?.hasBeenActive)setTimeout(()=>{seen.delete(item.key);window.k478PhaseEmitted?.delete(item.key);},10000);}}}finally{if(item.testButton)item.testButton.disabled=false;playing=false;window.k478AnnouncementBusy=false;drain();}}
+      if (item.status) item.status.textContent = item.clock?'Playing ' + clockFormat.format(now) + '…':'Playing classroom audio…';
+      let ok = now ? await clockAudio(now, item.voice || clockPrefs.voice) : await phaseSpeech(announcementText(item.label));if(!ok&&item.clock&&!window.classroomReaderBusy&&!window.speechSynthesis?.speaking)ok=await device(announcementText(item.label));if(!ok){try{ok=await window.k478SpeakPhaseCloud?.(announcementText(item.label));}catch(e){}}if(item.status)item.status.textContent=ok?(item.clock?'Played '+clockFormat.format(now)+'.':'Classroom audio played. Phase announcements are ready.'):'Audio could not play. Tap Enable classroom audio again, and check the Smartboard volume.';if(ok)mark(item.key);else if(item.key){console.warn('Phase announcement could not be played',item.label);const n=(attempts.get(item.key)||0)+1;attempts.set(item.key,n);if(n<3||!navigator.userActivation?.hasBeenActive)setTimeout(()=>{seen.delete(item.key);window.k478PhaseEmitted?.delete(item.key);},10000);}}}finally{if(item.testButton)item.testButton.disabled=false;playing=false;window.k478AnnouncementBusy=false;drain();}}
 function chime(label,test=false,detail={}){if((embedded&&!detail.clock)||(!automatic&&!test&&!detail.clock))return;if(detail.key&&(seen.has(detail.key)||already(detail.key)))return;if(detail.key)seen.add(detail.key);if(detail.clock&&test)queue.unshift({...detail,label,test});else queue.push({...detail,label,test});if(test)unlock();drain();}
 function playPendingPhaseChime(){
  const item=pendingPhaseChime;
