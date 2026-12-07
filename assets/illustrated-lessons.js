@@ -872,8 +872,9 @@
   let doc;try{doc=frame.contentDocument;}catch{return;}
   if(!doc)return;
   if(!active()){doc.getElementById('nexus-overview-factor-tabs')?.remove();if(dialog?.open)dialog.close();if(groupingDialog?.open)groupingDialog.close();return;}
-  if(doc.getElementById('nexus-overview-factor-tabs'))return;
-  const title=doc.querySelector('.compact-material-title');if(!title)return;
+  const title=Array.from(doc.querySelectorAll('.compact-material-title')).find(el=>el.getBoundingClientRect().height>0);if(!title)return;
+  const existing=doc.getElementById('nexus-overview-factor-tabs');
+  if(existing){if(existing.parentElement!==title)title.append(existing);return;}
   const tabs=doc.createElement('span');tabs.id='nexus-overview-factor-tabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Lesson Overview supplemental views');tabs.style.cssText='display:inline-flex;align-items:center;gap:6px;margin-inline-start:auto;flex:none';
   for(const [label,action] of [['Grouping',showGrouping],['Factoring',show]]){
    const button=doc.createElement('button');button.type='button';button.textContent=label;button.title=label==='Grouping'?'Factor Grouping and Unit Fraction Exponents':'Unit Fraction Exponents — Factoring';button.style.cssText='font:700 16px/1.2 Arial;padding:6px 10px;min-height:36px;border:1px solid #3978cf;border-radius:5px;background:#eef5ff;color:#17304d;cursor:pointer';button.onclick=e=>{e.stopPropagation();action();};tabs.append(button);
