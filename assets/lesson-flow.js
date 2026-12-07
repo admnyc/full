@@ -1487,8 +1487,8 @@ function positionFloatingWorkbookPage(){
  const passageLeft=Math.max(left,passage.left);
  const passageRight=Math.min(left+width,passage.right);
  const bottomCenter=passageRight>passageLeft?(passageLeft+passageRight)/2:left+width/2;
- const heading=activeSection==='summary'&&!floatingPagePosition&&passage.width
-  ?overviewPageBadgeAnchor(frame,passage,box.offsetWidth):null;
+ // Keep the page badge below the lesson, clear of the title bar and its tabs.
+ const heading=null;
  const x=floatingPagePosition?floatingPagePosition.x*width:(heading?.x??bottomCenter)-left;
  const y=floatingPagePosition?floatingPagePosition.y*height:heading?heading.y-top:height-halfH-8;
  box.style.left=(left+Math.max(halfW+8,Math.min(width-halfW-8,x)))+'px';
