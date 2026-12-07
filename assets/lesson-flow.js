@@ -5,7 +5,7 @@
 const presentationUrl=new URL(location.href);
 const externalDesmos=presentationUrl.searchParams.get('desmos')!=='embedded';
 const presentationToken=presentationUrl.searchParams.get('nexusPresentation');
-const presentationWindow=Boolean(presentationToken||history.state?.accessimPresentation);
+let presentationWindow=Boolean(presentationToken||history.state?.accessimPresentation);
 let receivedPresentation=false;
 if(presentationWindow){
  try{
@@ -3791,53 +3791,80 @@ async function togglePresentationFullscreen(){
  }catch(error){message.textContent='Fullscreen could not start. Use your browser’s fullscreen shortcut to hide the address bar.';}
 }
 
+const schoolPresentationUrl='https://www.k478.org/full';
 const presentationSnapshots=new Map();
-window.nexusTakePresentation=token=>{
- const snapshot=presentationSnapshots.get(token);
- presentationSnapshots.delete(token);
- return snapshot;
-};
+window.addEventListener('message',event=>{
+ if(event.origin!==location.origin||event.data?.type!=='k478-full-request-presentation'||
+    typeof event.data.requestId!=='string'||!event.source)return;
+ const popup=event.source.top;
+ const snapshot=presentationSnapshots.get(popup);
+ if(!snapshot)return;
+ presentationSnapshots.delete(popup);
+ event.source.postMessage({type:'k478-full-restore-presentation',requestId:event.data.requestId,snapshot},location.origin);
+});
+function requestSchoolPresentation(){
+ if(window.top===window||presentationWindow)return;
+ const opener=window.top.opener;
+ if(!opener)return;
+ const requestId=crypto.randomUUID();
+ const timeout=window.setTimeout(()=>window.removeEventListener('message',receive),60000);
+ function receive(event){
+  if(event.origin!==location.origin||event.source!==opener||event.data?.type!=='k478-full-restore-presentation'||
+     event.data.requestId!==requestId)return;
+  window.removeEventListener('message',receive);
+  window.clearTimeout(timeout);
+  const snapshot=event.data.snapshot;
+  if(!snapshot||typeof snapshot!=='object')return;
+  presentationWindow=true;
+  lessonSelectionReady=false;
+  window.K478_POPUP_BOOT=snapshot;
+  workbookPageSettings=snapshot.workbookPages;
+  announcementPaused=Boolean(snapshot.announcementPaused);
+  updateAnnouncementPause();
+  restoreWorkspaceSelection();
+  installPresentationFullscreenShortcut();
+  lessonSelectionReady=true;
+  saveLastLessonSelection();
+ }
+ window.addEventListener('message',receive);
+ opener.postMessage({type:'k478-full-request-presentation',requestId},location.origin);
+}
 function openLessonWorkspace(){
  const message=$('workspace-message');
- const url=new URL(location.href);
- url.searchParams.delete('nexusWorkspace');
- const token=crypto.randomUUID();
- url.searchParams.set('nexusPresentation',token);
- url.hash='';
- presentationSnapshots.set(token,{
+ const popup=window.open(schoolPresentationUrl,'_blank','popup=yes,width=1280,height=900,resizable=yes,scrollbars=yes');
+ if(!popup){
+  message.textContent='The browser blocked the window. Allow pop-ups for this site, then click Lesson Presentation again.';
+  return;
+ }
+ presentationSnapshots.set(popup,{
   source,course:$('course-select').value,unit:$('unit-select').value,lesson:$('lesson-select').value,
   section:activeSection,view:supplementalView,settings:personalSettings,
   announcementPaused,workbookPages:workbookPageSettings
  });
- const popup=window.open(url.href,'_blank','popup=yes,width=1280,height=900,resizable=yes,scrollbars=yes');
- if(!popup){
-  presentationSnapshots.delete(token);
-  message.textContent='The browser blocked the window. Allow pop-ups for this site, then click Lesson Presentation again.';
-  return;
- }
- window.setTimeout(()=>presentationSnapshots.delete(token),30000);
+ window.setTimeout(()=>presentationSnapshots.delete(popup),60000);
  popup.focus();
  message.textContent='';
 }
 $('open-workspace').addEventListener('click',openLessonWorkspace);
-const fullscreenShortcut=presentationWindow&&document.fullscreenEnabled?document.createElement('button'):null;
-if(fullscreenShortcut){
+let fullscreenShortcut;
+function installPresentationFullscreenShortcut(){
+ if(!presentationWindow||!document.fullscreenEnabled||fullscreenShortcut)return;
+ fullscreenShortcut=document.createElement('button');
  fullscreenShortcut.type='button';
  fullscreenShortcut.id='presentation-fullscreen-shortcut';
  fullscreenShortcut.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg>';
  fullscreenShortcut.addEventListener('click',togglePresentationFullscreen);
  $('presentation-toolbar').prepend(fullscreenShortcut);
+ updatePresentationFullscreenControls();
 }
 function updatePresentationFullscreenControls(){
- const active=document.fullscreenElement===document.documentElement;
- if(fullscreenShortcut){
-  const label=active?'Exit fullscreen':'Present fullscreen';
-  fullscreenShortcut.title=label;
-  fullscreenShortcut.setAttribute('aria-label',label);
- }
+ if(!fullscreenShortcut)return;
+ const label=document.fullscreenElement===document.documentElement?'Exit fullscreen':'Present fullscreen';
+ fullscreenShortcut.title=label;
+ fullscreenShortcut.setAttribute('aria-label',label);
 }
 document.addEventListener('fullscreenchange',updatePresentationFullscreenControls);
-updatePresentationFullscreenControls();
+installPresentationFullscreenShortcut();
 
 function positionPresentationMenu(){
  const menu=$('presentation-lesson-menu'),panel=$('presentation-lesson-panel');
@@ -6452,6 +6479,7 @@ restoreWorkspaceSelection();
 restoreLastLessonSelection();
 lessonSelectionReady=true;
 saveLastLessonSelection();
+requestSchoolPresentation();
 
 update();setInterval(()=>{update();updateStaffWorkDialog();},1000);
 installTeachHubTab();
