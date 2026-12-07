@@ -434,6 +434,18 @@
       background:var(--site-tint,#e1f5ef)!important;touch-action:none;
       inset:var(--focus-backdrop-top,0px) var(--focus-backdrop-right,0px) 0 var(--focus-backdrop-left,0px);
     }
+    html body [data-nexus-focus-window]:not(:modal)::backdrop,
+    html body #student-tools-pane[data-focus-companion]::backdrop {
+      pointer-events:none;
+    }
+    html body #student-tools-pane#student-tools-pane[data-focus-companion]:popover-open {
+      position:fixed!important;inset:auto!important;
+      top:min(var(--focus-backdrop-top,0px),25dvh)!important;
+      right:calc(var(--focus-backdrop-right,0px) + 8px)!important;
+      width:min(440px,calc(100vw - var(--focus-backdrop-right,0px) - 16px))!important;
+      max-height:70dvh!important;margin:0!important;overflow:auto!important;
+      box-shadow:0 4px 18px #0004;
+    }
     html body [data-nexus-focus-window] .nexus-focus-titlebar {
       cursor:grab!important;touch-action:none;user-select:none;flex-wrap:wrap!important;
     }
@@ -525,6 +537,7 @@
   const madeInert = new Set();
   let focused;
   let active;
+  let studentCompanion;
   let queued = false;
 
   function nativeModal(panel) {
@@ -661,10 +674,6 @@
     }
     document.body.toggleAttribute('data-focus-pane3-docked',docked);
     state.panel.toggleAttribute('data-focus-pane3',docked);
-    if (!state.native) {
-      if (docked) state.panel.removeAttribute('aria-modal');
-      else state.panel.setAttribute('aria-modal','true');
-    }
     lockBackground(state);
   }
 
@@ -852,6 +861,23 @@
     return state.material?.bar || panel.querySelector(':scope>h2') || panel;
   }
 
+  function syncStudentCompanion(state) {
+    const pane = document.getElementById('student-tools-pane');
+    const show = state && !state.native && pane && pane !== state.panel && !pane.hidden;
+    if (studentCompanion && (!show || studentCompanion !== pane)) {
+      studentCompanion.hidePopover();
+      studentCompanion.removeAttribute('popover');
+      studentCompanion.removeAttribute('data-focus-companion');
+      studentCompanion = undefined;
+    }
+    if (show && !studentCompanion && typeof pane.showPopover === 'function' && !pane.hasAttribute('popover')) {
+      pane.setAttribute('popover','manual');
+      pane.setAttribute('data-focus-companion','');
+      pane.showPopover();
+      studentCompanion = pane;
+    }
+  }
+
   function lockBackground(state) {
     if (state.pane3Slot && !state.native) {
       unlockBackground();
@@ -859,7 +885,9 @@
     }
     document.documentElement.classList.add('nexus-popout-page-locked');
     if (state.native) return;
-    const panels = [state.panel];
+    const panels = [state.panel,...document.querySelectorAll('#presentation-toolbar,#nexus-unified-menu')];
+    const studentPane = document.getElementById('student-tools-pane');
+    if (studentPane && !studentPane.hidden && !panels.includes(studentPane)) panels.push(studentPane);
     if (state.regentsFocus) {
       const rail = visiblePhaseRail();
       const phaseProgress = document.getElementById('objective-phase-progress');
@@ -873,6 +901,7 @@
     }
     const branches = new Map();
     for (const panel of panels) {
+      if (panels.some(other => other !== panel && other.contains(panel))) continue;
       for (let node = panel; node && node !== document.body; node = node.parentElement) {
         const parent = node.parentElement;
         if (!branches.has(parent)) branches.set(parent,new Set());
@@ -946,7 +975,7 @@
       }
       liftFramingCard(state);
       if (panel.tagName !== 'DIALOG') panel.setAttribute('role','dialog');
-      if (!state.regentsFocus) panel.setAttribute('aria-modal','true');
+      panel.removeAttribute('aria-modal');
       apply(state,{
         display:display === 'inline' ? 'block' : display,
         overflow:['flex','grid'].includes(display) && panel.querySelector('iframe') ? overflow : 'auto',
@@ -1043,10 +1072,13 @@
       : !native || (requested && native.contains(requested)) ? requested : null;
     if (active?.panel === target) {
       if (active) lockBackground(active);
+      syncStudentCompanion(active);
       return;
     }
+    syncStudentCompanion();
     deactivate();
     if (target) activate(target);
+    syncStudentCompanion(active);
   }
 
   function schedule() {
@@ -1141,7 +1173,10 @@
     if (!active && !document.body.hasAttribute('data-column-two-focus')) return;
     event.preventDefault();
     event.stopPropagation();
-    if (active) leaveFocus();
+    if (studentCompanion) {
+      studentCompanion.querySelector('.student-tools-close')?.click();
+      document.getElementById('presentation-student-tools')?.focus({preventScroll:true});
+    } else if (active) leaveFocus();
     else {
       setColumnFocus(false);
       columnFocus.focus({preventScroll:true});
