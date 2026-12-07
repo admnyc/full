@@ -6080,10 +6080,23 @@ html body #lesson-progress-left .vertical-phase-time {grid-row:2!important}
 html body #lesson-progress-left .vertical-phase-label {grid-row:3!important}
 @media(max-height:600px){html body #lesson-progress-left > button {grid-template-rows:auto 18px minmax(0,1fr)!important}}
 </style>
-<style id="horizontal-lesson-progress-corners">
+<style id="horizontal-lesson-progress-tiles">
+html body[data-progress-position="top"] #objective-phase-progress#objective-phase-progress {
+ column-gap:1px!important;
+}
 html body[data-progress-position="top"] #objective-phase-progress#objective-phase-progress
   :is(.objective-phase-segment,.lesson-starts-in,#objective-passing-time) {
  border-radius:4px!important;
+}
+html body[data-progress-position="top"] #objective-phase-progress#objective-phase-progress
+  .objective-phase-segment:is(.active,[aria-current="step"]) {
+ background:color-mix(in srgb,var(--site-tint,#e1f3fa) 83%,var(--site-accent,#377fa9))!important;
+ border-color:var(--site-border,#93badc)!important;
+ box-shadow:none!important;
+}
+html body[data-progress-position="top"] #objective-phase-progress#objective-phase-progress
+  .objective-phase-segment[aria-current="step"] {
+ background:color-mix(in srgb,var(--site-tint,#e1f3fa) 73%,var(--site-accent,#377fa9))!important;
 }
 </style>
 </body></html>
