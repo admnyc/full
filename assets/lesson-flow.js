@@ -3854,6 +3854,7 @@ function openYouTubePopout(){
 }
 $('open-youtube').addEventListener('click',openYouTubePopout);
 let studentToolsMode='selector',studentNames=[],studentPicked=[],studentFlashTimer=null,studentToolsPageNoteWasVisible=null;
+let studentSelectedThisOpening=false;
 const studentResultMemoryKey='k478-student-results-v1';
 let studentResultMemory={periods:{},selectedPeriod:''},studentRunVersion=0,studentRosterRequest=0;
 let studentReelAnimation=null;
@@ -3896,13 +3897,18 @@ function bindStudentRosterControls(){
    stopStudentToolAnimation();studentRosterRequest++;
    studentResultMemory.selectedPeriod=select.value;
    restoreStudentInputs();saveStudentResultMemory();
+   studentSelectedThisOpening=false;
    renderSavedStudentResult();
    setStudentRosterStatus('');
   });
  }
  if(refresh&&!refresh.dataset.bound){
   refresh.dataset.bound='true';
-  refresh.addEventListener('click',()=>{stopStudentToolAnimation();loadStudentNamesFromDrive({showResults:false});});
+  refresh.addEventListener('click',()=>{
+   stopStudentToolAnimation();
+   if(studentToolsMode==='selector')renderSavedStudentResult('selector');
+   loadStudentNamesFromDrive({showResults:false});
+  });
  }
  if(action&&!action.dataset.bound){
   action.dataset.bound='true';
@@ -3918,11 +3924,17 @@ function bindStudentRosterControls(){
 }
 function renderSavedStudentResult(mode=studentToolsMode){
  const pane=$('student-tools-pane');if(!pane)return;const value=studentSavedContext(),result=$('student-tools-result'),box=$('student-tools-groups');result.classList.remove('flash','is-shuffling','is-roulette');box.replaceChildren();
+ const selected=mode==='selector'&&studentSelectedThisOpening&&typeof value.selector==='string'&&Boolean(value.selector);
+ pane.toggleAttribute('data-student-intro',mode==='selector'&&!selected);
+ pane.querySelector('.student-selection-action').textContent=selected?'Select another student':'Select a student';
  if(mode==='selector'){
-  const name=document.createElement('span');
-  name.className='selected-student-name';
-  name.textContent=typeof value.selector==='string'&&value.selector?value.selector:'Ready';
-  result.replaceChildren(name);
+  result.replaceChildren();
+  if(selected){
+   const name=document.createElement('span');
+   name.className='selected-student-name';
+   name.textContent=value.selector;
+   result.append(name);
+  }
  }
  else {const original=Array.isArray(value.groups)?value.groups.filter(group=>Array.isArray(group)&&group.every(name=>typeof name==='string')):[];
  const maximum=[2,3,4,5].includes(value.groupSize)?value.groupSize:3;
@@ -3936,7 +3948,6 @@ function renderSavedStudentResult(mode=studentToolsMode){
  if(mode==='groups')document.documentElement.style.setProperty('--group-pane-preferred',box.children.length>4?'760px':'520px');
  $('student-action').textContent='Again';$('student-action').hidden=false;
 }
-function hasSavedStudentResult(mode){const value=studentSavedContext();return mode==='selector'?typeof value.selector==='string'&&!!value.selector:Array.isArray(value.groups)&&value.groups.length>0;}
 
 function setStudentToolsPageNoteHidden(hidden){const note=$('workbook-page-note'),footer=$('materials-dialog')?.querySelector('.material-footer');if(!note)return;if(hidden){if(studentToolsPageNoteWasVisible===null)studentToolsPageNoteWasVisible=!note.hidden;note.hidden=true;footer?.classList.add('student-tools-page-hidden');}else if(studentToolsPageNoteWasVisible!==null){note.hidden=!studentToolsPageNoteWasVisible;footer?.classList.remove('student-tools-page-hidden');studentToolsPageNoteWasVisible=null;}}
 function loadStudentNames(){try{studentNames=JSON.parse(localStorage.getItem('k478-student-names')||'[]');}catch(e){studentNames=[];}}
@@ -3996,16 +4007,18 @@ function enableStudentToolsDragging(pane){
 function ensureStudentToolsPane(mode){
  const viewport=$('material-content-viewport');if(!viewport)return null;const modeChanged=studentToolsMode!==mode;studentToolsMode=mode;
  let pane=$('student-tools-pane');
- if(!pane){pane=document.createElement('section');pane.id='student-tools-pane';pane.hidden=true;pane.setAttribute('aria-label','Student participation tools');pane.innerHTML='<div class="student-tools-bar"><span id="student-tools-title"></span><button type="button" class="student-tools-dock" title="Dock to Pane 3 or float">Dock to Pane 3</button><button type="button" class="student-tools-close" aria-label="Close student tools">×</button></div><div class="student-tools-body"><p id="student-drive-status" class="student-drive-status">Roster updates automatically when the tool opens.</p><div id="student-tools-result" class="student-tools-result">Ready</div><div id="student-tools-groups" class="student-tools-groups"></div></div>';viewport.appendChild(pane);
+ if(!pane){pane=document.createElement('section');pane.id='student-tools-pane';pane.hidden=true;pane.setAttribute('aria-label','Student participation tools');pane.innerHTML='<div class="student-tools-bar"><span id="student-tools-title"></span><button type="button" class="student-tools-dock" title="Dock to Pane 3 or float">Dock to Pane 3</button><button type="button" class="student-tools-close" aria-label="Close student tools">×</button></div><div class="student-tools-body"><p id="student-drive-status" class="student-drive-status">Roster updates automatically when the tool opens.</p><svg class="student-selection-icon" viewBox="0 0 120 92" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="116" height="88" rx="18" fill="var(--site-tint,#eaf5ff)" stroke="none"/><circle cx="27" cy="53" r="8"/><path d="M12 79v-3a14 14 0 0 1 14-14h2a14 14 0 0 1 14 14v3"/><circle cx="60" cy="43" r="10"/><path d="M45 79V68a15 15 0 0 1 15-15h5l13-15V19m0 0 5 5m-5-5-5 5M70 79V67"/><circle cx="94" cy="53" r="8"/><path d="M80 79v-3a14 14 0 0 1 14-14 14 14 0 0 1 14 14v3"/></svg><div id="student-tools-result" class="student-tools-result"></div><button type="button" class="student-selection-action">Select a student</button><div id="student-tools-groups" class="student-tools-groups"></div></div>';viewport.appendChild(pane);
   loadStudentNames();$('student-names-input').value=studentNames.join('\n');moveStudentRosterControlsToFlow();
   enableStudentToolsDragging(pane);pane.querySelector('.student-tools-dock').addEventListener('click',toggleStudentToolsDock);pane.querySelector('.student-tools-close').addEventListener('click',closeStudentToolsPane);
+  pane.querySelector('.student-selection-action').addEventListener('click',pickStudent);
   bindStudentRosterControls();
  }
+ if((pane.hidden||modeChanged)&&mode==='selector')studentSelectedThisOpening=false;
  const periodSelect=$('student-roster-period');if(periodSelect&&!STUDENT_ROSTER_SOURCES[periodSelect.value])periodSelect.value='3';
  if(modeChanged){stopStudentToolAnimation();studentRosterRequest++;}
  pane.dataset.mode=mode;
  if((pane.hidden||modeChanged)&&!pane.hasAttribute('data-nexus-focus-window'))resetStudentToolsPosition(pane);
- pane.hidden=false;syncWebToolsDock();fitStudentToolsPane(pane);pane.querySelector('#student-tools-title').textContent=mode==='selector'?'Student Participation':'Group Maker';$('student-group-size-label').hidden=false;restoreStudentInputs();renderSavedStudentResult(mode);pane.tabIndex=-1;pane.focus({preventScroll:true});return pane;
+ pane.hidden=false;syncWebToolsDock();fitStudentToolsPane(pane);pane.querySelector('#student-tools-title').textContent=mode==='selector'?'Student Participation':'Group Maker';$('student-group-size-label').hidden=false;restoreStudentInputs();renderSavedStudentResult(mode);pane.tabIndex=-1;if(!pane.contains(document.activeElement))pane.focus({preventScroll:true});return pane;
 }
 const STUDENT_ROSTER_FOLDER_URL='https://drive.google.com/drive/folders/1L8_f3TNxjSXr1pyFZdsK-P_nRvJwtTfu?usp=drive_link';
 const STUDENT_ROSTER_SOURCES={
@@ -4098,6 +4111,8 @@ function pickStudent(){
  if(!pool.length){studentPicked=[];pool=names;}
  rememberStudentInputs();
  const period=studentResultPeriod(),run=studentRunVersion,result=$('student-tools-result');
+ const pane=$('student-tools-pane');
+ pane.removeAttribute('data-student-intro');
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  const chosen=pool[Math.floor(Math.random()*pool.length)];
  const duration=5000;
@@ -4115,6 +4130,7 @@ function pickStudent(){
   if(noRepeat)studentPicked.push(chosen);
   const saved=studentSavedContext(period);
   saved.selector=chosen;saved.picked=studentPicked.slice();
+  studentSelectedThisOpening=true;
   saveStudentResultMemory();renderSavedStudentResult('selector');
   emphasizeStudentNames('selector');glitterSelectedStudent();
   $('student-drive-status').textContent='';
@@ -4233,10 +4249,10 @@ async function openSavedStudentTool(mode){
   closeStudentToolsPane();return;
  }
  stopStudentToolAnimation();studentRosterRequest++;setStudentToolsPageNoteHidden(true);const active=ensureStudentToolsPane(mode);if(!active)return;if(studentToolsDocked(active))toggleStudentToolsDock();stretchPopoutToPage(active);
- if(mode==='selector'&&hasSavedStudentResult(mode)){$('student-drive-status').textContent='';return;}
+ if(mode==='selector'){$('student-drive-status').textContent='';return;}
  const run=studentRunVersion;if(!currentStudentNames().length)await loadStudentNamesFromDrive();
  if(run!==studentRunVersion||active.hidden||studentToolsMode!==mode)return;
- if(mode==='selector')pickStudent();else makeStudentGroups();
+ makeStudentGroups();
 }
 async function openRandomSelectorPopout(){return openSavedStudentTool('selector');}
 async function openGroupMakerPopout(){return openSavedStudentTool('groups');}
