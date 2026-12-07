@@ -1239,11 +1239,13 @@
       html body [data-nexus-focus-card][data-nexus-focus-card] p {
         margin-block:.4em!important;
       }
-      html body [data-nexus-focus-card][data-nexus-focus-card] p[data-focus-highlighted] {
-        background-color:#fff1a8!important;
-        box-shadow:0 0 0 3px #fff1a8;
+      html body [data-nexus-focus-card][data-nexus-focus-card] [data-focus-highlighted] {
+        background-color:var(--focus-reading-mark)!important;
+        box-shadow:0 0 0 3px var(--focus-reading-mark);
         border-radius:3px;
       }
+      [data-focus-highlighted="current"] {--focus-reading-mark:#fff1a8}
+      [data-focus-highlighted="read"] {--focus-reading-mark:#d6efd9}
       html body[data-nexus-focus-branch],
       html body [data-nexus-focus-branch][data-nexus-focus-branch] {
         background:#fff!important;border-radius:0!important;
@@ -1275,23 +1277,40 @@
     `;
     doc.head.append(style);
     const controls = 'a,button,input,select,textarea,summary,[role="button"],[contenteditable="true"]';
-    const highlightTargets = [...card.querySelectorAll('p')].filter(paragraph =>
-      paragraph.textContent.trim() && !paragraph.closest('.nexus-focus-titlebar,' + controls)
-    );
-    const keyboardTargets = highlightTargets.filter(paragraph => !paragraph.hasAttribute('tabindex'));
-    for (const paragraph of keyboardTargets) paragraph.tabIndex = 0;
+    const equations = 'mjx-container,math,[data-equation-preview]';
+    const highlightTargets = new Set([...card.querySelectorAll('p,li,' + equations)].filter(item => {
+      if (item.closest('.nexus-focus-titlebar,button,a,summary,[contenteditable="true"]')) return false;
+      if (item.matches(equations)) return !item.parentElement.closest(equations);
+      return item.textContent.trim() && !(item.matches('p') && item.closest('li'));
+    }));
+    const keyboardTargets = [...highlightTargets].filter(item => !item.hasAttribute('tabindex'));
+    for (const item of keyboardTargets) item.tabIndex = 0;
+    let currentItem;
     const toggleHighlight = event => {
-      if (event.defaultPrevented || event.target.closest(controls)) return;
-      const paragraph = event.target.closest('p');
-      if (!highlightTargets.includes(paragraph)) return;
-      if (event.type === 'keydown') {
-        if (event.target !== paragraph || event.repeat || !['Enter',' '].includes(event.key)) return;
-        event.preventDefault();
-      } else if ((event.button !== 0) || doc.getSelection()?.isCollapsed === false) return;
-      paragraph.toggleAttribute('data-focus-highlighted');
+      if (event.defaultPrevented || !card.contains(event.target)) return;
+      const equation = event.target.closest(equations);
+      if (!equation && event.target.closest(controls)) return;
+      const item = equation || event.target.closest('li') || event.target.closest('p');
+      if (!highlightTargets.has(item)) return;
+      const keyboard = event.type === 'keydown';
+      if (keyboard) {
+        if (event.target !== item || event.repeat || !['Enter',' '].includes(event.key)) return;
+      } else if (event.button !== 0 || doc.getSelection()?.isCollapsed === false) return;
+      const preview = item.hasAttribute('data-equation-preview');
+      if (preview && currentItem === item) return;
+      if (keyboard || preview) event.preventDefault();
+      if (preview) event.stopPropagation();
+      if (currentItem === item) {
+        currentItem.removeAttribute('data-focus-highlighted');
+        currentItem = undefined;
+        return;
+      }
+      currentItem?.setAttribute('data-focus-highlighted','read');
+      item.setAttribute('data-focus-highlighted','current');
+      currentItem = item;
     };
-    card.addEventListener('click',toggleHighlight);
-    card.addEventListener('keydown',toggleHighlight);
+    view.addEventListener('click',toggleHighlight,true);
+    view.addEventListener('keydown',toggleHighlight,true);
     doc.addEventListener('keydown',onEscape);
     for (const [type,listener] of Object.entries(dragEvents)) doc.addEventListener(type,listener,true);
     panel.setAttribute('data-nexus-material-focus','');
@@ -1301,10 +1320,12 @@
       border:'1px solid var(--site-border,#8bbdb5)'});
     requestAnimationFrame(() => {if (active === state) view.scrollTo(...(resumeScroll ?? [0,0]));});
     state.restoreMaterial = () => {
-      card.removeEventListener('click',toggleHighlight);
-      card.removeEventListener('keydown',toggleHighlight);
-      for (const paragraph of highlightTargets) paragraph.removeAttribute('data-focus-highlighted');
-      for (const paragraph of keyboardTargets) paragraph.removeAttribute('tabindex');
+      view.removeEventListener('click',toggleHighlight,true);
+      view.removeEventListener('keydown',toggleHighlight,true);
+      for (const item of highlightTargets) item.removeAttribute('data-focus-highlighted');
+      for (const item of keyboardTargets) {
+        if (!item.hasAttribute('data-equation-preview')) item.removeAttribute('tabindex');
+      }
       doc.removeEventListener('keydown',onEscape);
       for (const [type,listener] of Object.entries(dragEvents)) doc.removeEventListener(type,listener,true);
       style.remove();
