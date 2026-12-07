@@ -801,6 +801,39 @@
  const frame=document.getElementById('material-frame');
  if(!frame)return;
  const id='nexus-unit-fraction-tab';
+ function openFactorFocus(panel,title){
+  if(!panel.dataset.factorFocusReady){
+   panel.dataset.factorFocusReady='true';
+   panel.classList.add('nexus-solution-popout');
+   panel.setAttribute('aria-label',title);
+   const header=document.createElement('header');
+   header.className='lesson-popout-titlebar';
+   const heading=panel.querySelector(':scope>h2');
+   const close=panel.querySelector(':scope>button');
+   if(heading)header.append(heading);
+   if(close){close.removeAttribute('style');close.setAttribute('data-close','');header.append(close);}
+   const body=document.createElement('div');body.className='factor-focus-content';
+   while(panel.firstChild)body.append(panel.firstChild);
+   panel.replaceChildren(header,body);
+   panel.style.cssText='background:white;color:#17304d;border:1px solid #91b7ad;border-radius:8px;padding:0;overflow:auto;max-width:100%;font:clamp(18px,2.1vw,30px)/1.4 Georgia,serif';
+   body.style.cssText='padding:12px;min-width:0;overflow:auto';
+   const style=document.createElement('style');
+   style.textContent='#'+panel.id+' .factor-focus-content img{max-width:100%;height:auto}#'+panel.id+' > header{position:sticky;top:0;z-index:60;background:white;padding:6px;box-sizing:border-box}#'+panel.id+' > header > h2{font:700 24px/1.2 Georgia,serif;margin:0;min-width:0;flex:1}';
+   panel.append(style);
+  }
+  if(!panel.open)panel.show();
+  window.orderNexusLessonPopout?.(panel,true);
+  window.dockNexusLessonPopout?.(panel);
+  window.revealNexusLessonPopout?.(panel);
+  let attempts=0;
+  function focus(){
+   if(!panel.open||panel.hasAttribute('data-nexus-focus-window'))return;
+   const button=panel.querySelector('button.nexus-focus-toggle');
+   if(button)button.click();else if(++attempts<12)requestAnimationFrame(focus);
+  }
+  requestAnimationFrame(focus);
+ }
+
  let dialog;
  function active(){
   const c=window.nexusIllustratedContext?.();
@@ -818,7 +851,7 @@
    dialog.querySelector('button').onclick=()=>dialog.close();
    document.body.append(dialog);
   }
-  if(!dialog.open)dialog.showModal();
+  openFactorFocus(dialog,'Unit Fraction Exponents — Factoring');
  }
  let groupingDialog;
  function showGrouping(){
@@ -831,7 +864,7 @@
    const img=document.createElement('img');img.src=new URL('assets/factor-grouping-unit-fractions.webp',location.href).href;img.alt='Factor grouping: 64 to the one-half power is 8; 64 to the one-third power is 4; 64 to the one-sixth power is 2.';img.style.cssText='display:block;width:100%;height:auto';
    groupingDialog.append(close,heading,img);document.body.append(groupingDialog);
   }
-  if(!groupingDialog.open)groupingDialog.showModal();
+  openFactorFocus(groupingDialog,'Factor Grouping and Unit Fraction Exponents');
  }
  function sync(){
   // Remove the old passage-rail tab; both supplemental views belong to the title bar.
