@@ -219,12 +219,7 @@
   function placeWeather() {
     if (!lastWeather) return;
     const [label,date,weather] = lastWeather;
-    mountForecast(label,date,weather);
-    if (document.body.dataset.progressPosition !== 'left') {
-      weatherBox.hidden = true;
-      if (objectiveTools?.parentElement === weatherBox) objectiveCopy.append(objectiveTools);
-      return;
-    }
+    mountForecast?.(label,date,weather);
     const trigger = label.querySelector('#classroom-forecast-trigger');
     const dateNode = trigger?.querySelector('.fixed-headline-date') || date;
     const dateParts = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',month:'short',day:'numeric'}).formatToParts(new Date());
