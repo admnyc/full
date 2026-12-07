@@ -794,3 +794,30 @@
   mountRevealControls(document.getElementById('passage-control-rail'), document.getElementById('overview-heading-controls'));
 })();
 
+
+/* Unit fraction factor grouping: lesson-local overview tabs. */
+(() => {
+  const frame=document.getElementById('material-frame');
+  if(!frame)return;
+  function sync(){
+    const c=window.nexusIllustratedContext?.();
+    let doc;try{doc=frame.contentDocument;}catch{return;}
+    const main=doc?.querySelector('main.lesson');
+    if(!main)return;
+    const active=c?.section==='summary' && [c.key,c.lessonKey].some(k=>/^(?:ILC\|)?Algebra 2\|4\|3$/.test(k||''));
+    const old=main.querySelector(':scope > .nexus-unit-fraction-tabs');
+    if(!active){old?.remove();main.querySelector(':scope > .nexus-unit-fraction-panel')?.remove();main.classList.remove('nexus-unit-fraction-active');return;}
+    if(old)return;
+    const style=doc.createElement('style');
+    style.textContent='.nexus-unit-fraction-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 16px;grid-column:1/-1}.nexus-unit-fraction-tabs button{font:inherit;padding:8px 14px;border:1px solid #3978cf;border-radius:8px;background:white;color:#173d75;cursor:pointer}.nexus-unit-fraction-tabs button[aria-selected=true]{background:#245a9b;color:white}.nexus-unit-fraction-active>*:not(.nexus-unit-fraction-tabs):not(.nexus-unit-fraction-panel){display:none!important}.nexus-unit-fraction-panel[hidden]{display:none!important}.nexus-unit-fraction-panel{grid-column:1/-1;color:#17304d;background:#fff;padding:16px;border-radius:12px;font-size:clamp(18px,2.2vw,28px)}.nuf-row{border:1px solid #b6cce8;border-radius:10px;padding:12px;margin:12px 0}.nuf-groups{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.nuf-group{display:inline-block;border:2px solid #3978cf;border-radius:8px;padding:8px;background:#eef5ff;white-space:nowrap}.nuf-group:first-child{border-color:#16865b;background:#e5f6ec}';
+    doc.head.append(style);
+    const tabs=doc.createElement('div');tabs.className='nexus-unit-fraction-tabs';tabs.setAttribute('role','tablist');
+    const panel=doc.createElement('section');panel.className='nexus-unit-fraction-panel';panel.id='nexus-unit-fraction-panel';panel.hidden=true;
+    panel.innerHTML='<h2>Developing Intuition Through Factor Grouping</h2><p>64 = 2 × 2 × 2 × 2 × 2 × 2</p><p>The denominator tells us how many identical factor groups to form. The numerator 1 tells us to take the product of one group.</p>'+[2,3,6].map(n=>'<div class="nuf-row"><strong>64<sup>1/'+n+'</sup> = '+2**(6/n)+'</strong><p>Form '+n+' identical groups:</p><div class="nuf-groups">'+Array.from({length:n},()=>'<span class="nuf-group">'+Array(6/n).fill('2').join(' × ')+'</span>').join('<span>×</span>')+'</div><p>Product of one group = '+2**(6/n)+'</p></div>').join('')+'<p><strong>Guiding question:</strong> How can grouping factors help us make sense of unit fraction exponents?</p>';
+    const buttons=['Lesson Overview','Unit Fraction Exponents'].map((label,i)=>{const b=doc.createElement('button');b.type='button';b.textContent=label;b.setAttribute('role','tab');b.setAttribute('aria-selected',String(i===0));b.onclick=()=>{main.classList.toggle('nexus-unit-fraction-active',i===1);panel.hidden=i===0;buttons.forEach((x,j)=>x.setAttribute('aria-selected',String(i===j)));};tabs.append(b);return b;});
+    main.prepend(tabs,panel);
+  }
+  frame.addEventListener('load',sync);
+  window.addEventListener('nexus-illustrated-context',sync);
+  sync();
+})();
