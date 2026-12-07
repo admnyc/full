@@ -1,9 +1,10 @@
 (() => {
   const original = document.getElementById('objective-phase-progress');
-  let saved = 'left';
-  try {if (localStorage.getItem('nexus-full-progress-position-v1') === 'top') saved = 'top';} catch {}
+  const positionKey = 'nexus-full-progress-position-v1';
+  let initialPosition = 'top';
+  try {if (localStorage.getItem(positionKey) === 'left') initialPosition = 'left';} catch {}
   // Set the layout before weather or typography initialization can run.
-  document.body.dataset.progressPosition = saved;
+  document.body.dataset.progressPosition = initialPosition;
   const rail = document.createElement('nav');
   rail.id = 'lesson-progress-left';
   rail.setAttribute('aria-label','Lesson phases');
@@ -270,7 +271,6 @@
     document.body.dataset.progressPosition = position;
     rail.hidden = position !== 'left';
     rail.style.display = position === 'left' ? '' : 'none';
-    try {localStorage.setItem('nexus-full-progress-position-v1',position);} catch {}
     placeWeather();
     fitLabels();
     window.dispatchEvent(new Event('resize'));
@@ -285,9 +285,12 @@
     select.add(new Option('Across the top','top'));
     select.add(new Option('Down the left side','left'));
     select.value = document.body.dataset.progressPosition;
-    select.onchange = () => setPosition(select.value);
+    select.onchange = () => {
+      try {localStorage.setItem(positionKey,select.value);} catch {}
+      setPosition(select.value);
+    };
     field.append(select);
     dialog.append(field);
   };
-  setPosition(saved);
+  setPosition(initialPosition);
 })();
