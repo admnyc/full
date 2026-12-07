@@ -5846,22 +5846,6 @@ for(const [kind,panel] of Object.entries(calculatorPanels)){
  panel.addEventListener('cancel',event=>{event.preventDefault();closeCalculator(kind);});
 }
 
-function openDefaultClassroomCalculator(){
- if(presentationUrl.searchParams.get('calculators')==='off')return;
- if(assessmentWorkspace||classMode.mode==='assessment'||classMode.mode==='map-growth'||
-    !matchMedia('(min-width:701px)').matches||calculatorIsOpen('ti84'))return;
- const previousFocus=document.activeElement;
- openCalculator('ti84');
- if(previousFocus===document.body){
-  if(Object.values(calculatorPanels).some(panel=>panel.contains(document.activeElement)))document.activeElement.blur();
- }else previousFocus?.focus({preventScroll:true});
-}
-if(document.readyState==='loading'){
- document.addEventListener('DOMContentLoaded',openDefaultClassroomCalculator,{once:true});
-}else{
- queueMicrotask(openDefaultClassroomCalculator);
-}
-
 $('presentation-materials').addEventListener('click',expandMaterial);
 // Keep the floating panel outside clipped headers and scrollable icon rails.
 document.body.appendChild($('presentation-lesson-panel'));
