@@ -333,11 +333,11 @@ const websiteThemeAliases={"gildanWhite":"gildanIceGrey","gildanAsh":"gildanIceG
 for(const duplicate of Object.keys(websiteThemeAliases))delete websiteThemes[duplicate];
 const websiteThemeKey='accessim-website-theme';
 const websiteThemeVariables=['objective','accent','tint','surface','border','ink'];
-const defaultWebsiteTheme='nexusLogo';
+const defaultWebsiteTheme='adventSnow';
 function validWebsiteTheme(value){const resolved=websiteThemeAliases[value]||value;return Object.hasOwn(websiteThemes,resolved)?resolved:defaultWebsiteTheme;}
 let websiteTheme=defaultWebsiteTheme;
 try{
- const defaultRevision='accessim-nexus-logo-default-v2';
+ const defaultRevision='accessim-snow-default-v1';
  if(localStorage.getItem(defaultRevision)!=='applied'){
   localStorage.setItem(websiteThemeKey,defaultWebsiteTheme);
   localStorage.setItem(defaultRevision,'applied');
