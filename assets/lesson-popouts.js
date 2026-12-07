@@ -598,9 +598,9 @@
 
   window.focusNexusLessonAnimation = (panel,doc) => {
     if (active?.material?.doc !== doc || !panel.matches(animationPanels) || panel.hidden) return;
-    const {preferredWidth,preferredHeight,manualTop,manualLeft,pane3Slot} = active;
+    const {preferredWidth,preferredHeight,manualTop,manualLeft,alignBelowObjective,pane3Slot} = active;
     const view = doc.defaultView;
-    focused.resume = {preferredWidth,preferredHeight,manualTop,manualLeft,docked:Boolean(pane3Slot),
+    focused.resume = {preferredWidth,preferredHeight,manualTop,manualLeft,alignBelowObjective,docked:Boolean(pane3Slot),
       top:active.panel.getBoundingClientRect().top,scroll:[view.scrollX,view.scrollY]};
     focused = {panel,returnTo:focused};
     sync();
@@ -700,7 +700,7 @@
     const x = slot ? left : Math.max(left,Math.min(state.manualLeft ?? center,right - width));
     const anchorTop = state.regentsFocus ? regentsFocusTop() : objectiveBottom();
     const y = slot ? 0 : state.regentsFocus ? anchorTop :
-      Math.max(0,Math.min(top ?? anchorTop,innerHeight - Math.min(180,innerHeight)));
+      Math.max(0,Math.min(top ?? (state.alignBelowObjective ? anchorTop : 0),innerHeight - Math.min(180,innerHeight)));
     const availableHeight = innerHeight - y;
     const height = slot ? availableHeight : Math.min(state.preferredHeight ?? availableHeight,availableHeight);
     const backdrop = {
@@ -716,7 +716,7 @@
       ...backdrop});
     state.resizeHandle.style.left = (x + width) + 'px';
     state.resizeHandle.style.top = (y + height) + 'px';
-    const stretched = state.regentsFocus ? height === availableHeight : y === 0;
+    const stretched = height === availableHeight && (state.regentsFocus || y === 0);
     state.stretch.setAttribute('aria-pressed',String(stretched));
     state.stretch.title = state.regentsFocus ? 'Fit Focus window below objective' :
       stretched ? 'Align below objective' : 'Stretch to top of screen';
@@ -823,14 +823,10 @@
     bar.insertBefore(button,state.material?.button || firstControl);
     state.stretch = button;
     button.addEventListener('click',() => {
+      state.alignBelowObjective = !state.regentsFocus && button.getAttribute('aria-pressed') === 'true';
       state.preferredHeight = undefined;
-      if (state.regentsFocus) {
-        position(state);
-        return;
-      }
-      const bounds = panel.getBoundingClientRect();
-      state.manualTop = bounds.top > 0;
-      position(state,state.manualTop ? 0 : undefined);
+      state.manualTop = false;
+      position(state);
     });
   }
 
@@ -952,6 +948,7 @@
     if (resume) delete request.resume;
     const state = {panel,native:nativeModal(panel),button:controls.get(panel),geometry:new Map(),drag:null,material,
       regentsFocus:panel.id === 'nysed-regents-resources'};
+    state.alignBelowObjective = resume?.alignBelowObjective ?? state.native;
     active = state;
     const {display,overflow} = getComputedStyle(panel);
     if (resume) {
