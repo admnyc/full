@@ -1,7 +1,7 @@
 (() => {
   const original = document.getElementById('objective-phase-progress');
   let saved = 'left';
-  try {if (localStorage.getItem('nexus-progress-position') === 'top') saved = 'top';} catch {}
+  try {if (localStorage.getItem('nexus-full-progress-position-v1') === 'top') saved = 'top';} catch {}
   // Set the layout before weather or typography initialization can run.
   document.body.dataset.progressPosition = saved;
   const rail = document.createElement('nav');
@@ -270,7 +270,7 @@
     document.body.dataset.progressPosition = position;
     rail.hidden = position !== 'left';
     rail.style.display = position === 'left' ? '' : 'none';
-    try {localStorage.setItem('nexus-progress-position',position);} catch {}
+    try {localStorage.setItem('nexus-full-progress-position-v1',position);} catch {}
     placeWeather();
     fitLabels();
     window.dispatchEvent(new Event('resize'));
