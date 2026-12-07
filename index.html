@@ -1290,6 +1290,12 @@ html body #local-attendance-pane>.attendance-google-actions>button{
 }
 </style>
 <style id="student-participation-start">
+html body #material-content-viewport[data-nexus-material-focus] > #nexus-overview-framing:has(> #student-tools-pane[data-focus-companion]) {
+ display:contents!important
+}
+html body #material-content-viewport[data-nexus-material-focus] > #nexus-overview-framing:has(> #student-tools-pane[data-focus-companion]) > :not(#student-tools-pane) {
+ display:none!important
+}
 #student-tools-pane .student-selection-icon,#student-tools-pane .student-selection-action {display:none}
 html body #student-tools-pane[data-mode="selector"][data-student-intro] #student-tools-result {display:none!important}
 html body #student-tools-pane[data-mode="selector"][data-student-intro] .student-selection-icon {
