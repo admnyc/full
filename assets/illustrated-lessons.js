@@ -820,13 +820,32 @@
   }
   if(!dialog.open)dialog.showModal();
  }
+ let groupingDialog;
+ function showGrouping(){
+  if(!active())return;
+  if(!groupingDialog){
+   groupingDialog=document.createElement('dialog');groupingDialog.id='nexus-grouping-image-dialog';
+   groupingDialog.style.cssText='width:min(1400px,95vw);max-height:92vh;overflow:auto;padding:12px;background:white;color:#17304d;border:2px solid #3978cf;border-radius:10px;z-index:2147483647';
+   const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Close Grouping');close.style.cssText='float:right;font-size:26px;min-width:44px;min-height:44px';close.onclick=()=>groupingDialog.close();
+   const heading=document.createElement('h2');heading.textContent='Factor Grouping and Unit Fraction Exponents';
+   const img=document.createElement('img');img.src=new URL('assets/factor-grouping-unit-fractions.webp',location.href).href;img.alt='Factor grouping: 64 to the one-half power is 8; 64 to the one-third power is 4; 64 to the one-sixth power is 2.';img.style.cssText='display:block;width:100%;height:auto';
+   groupingDialog.append(close,heading,img);document.body.append(groupingDialog);
+  }
+  if(!groupingDialog.open)groupingDialog.showModal();
+ }
  function sync(){
-  const rail=document.getElementById('passage-control-rail');
-  if(!rail)return;
-  let b=document.getElementById(id);
-  if(!b){b=document.createElement('button');b.id=id;b.type='button';b.textContent='Unit Fraction Exponents';b.title=b.textContent;b.style.cssText='width:auto!important;max-width:none!important;white-space:nowrap;font-size:16px;padding:6px 12px';b.onclick=show;rail.append(b);}
-  b.hidden=!active();b.style.setProperty('display',active()?'inline-flex':'none','important');
-  if(!active()&&dialog?.open)dialog.close();
+  // Remove the old passage-rail tab; both supplemental views belong to the title bar.
+  document.getElementById(id)?.remove();
+  let doc;try{doc=frame.contentDocument;}catch{return;}
+  if(!doc)return;
+  if(!active()){doc.getElementById('nexus-overview-factor-tabs')?.remove();if(dialog?.open)dialog.close();if(groupingDialog?.open)groupingDialog.close();return;}
+  if(doc.getElementById('nexus-overview-factor-tabs'))return;
+  const title=doc.querySelector('.compact-material-title');if(!title)return;
+  const tabs=doc.createElement('span');tabs.id='nexus-overview-factor-tabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Lesson Overview supplemental views');tabs.style.cssText='display:inline-flex;align-items:center;gap:6px;margin-inline-start:auto;flex:none';
+  for(const [label,action] of [['Grouping',showGrouping],['Factoring',show]]){
+   const button=doc.createElement('button');button.type='button';button.textContent=label;button.title=label==='Grouping'?'Factor Grouping and Unit Fraction Exponents':'Unit Fraction Exponents — Factoring';button.style.cssText='font:700 16px/1.2 Arial;padding:6px 10px;min-height:36px;border:1px solid #3978cf;border-radius:5px;background:#eef5ff;color:#17304d;cursor:pointer';button.onclick=e=>{e.stopPropagation();action();};tabs.append(button);
+  }
+  title.append(tabs);
  }
  frame.addEventListener('load',sync);
  window.addEventListener('nexus-illustrated-context',()=>setTimeout(sync,0));

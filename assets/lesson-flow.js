@@ -3533,14 +3533,7 @@ const antibioticActivityDocument="<!doctype html><html lang=\"en\"><head><meta c
 const housesActivityDocument = NEXUS_LESSON_CONTENT.housesActivityDocument;
 const overviewAlternativeDocument="<!doctype html><html><meta charset=\"utf-8\"><style>body{font:clamp(18px,2.4vw,32px)/1.45 Arial;color:#173451;padding:1em}li{margin:1em 0}.frac{display:inline-flex;flex-direction:column;text-align:center;vertical-align:middle;line-height:1.1}.frac span:first-child{border-bottom:1px solid}</style><main><h1>Lesson Overview</h1><p>Recall that for any geometric sequence starting at <i>a</i> with a common ratio <i>r</i>, the sum <i>s</i> of the first <i>n</i> terms is given by <i>s = a</i> <span class=\"frac\"><span>1 \u2212 r<sup>n</sup></span><span>1 \u2212 r</span></span>. Find the approximate sum of the first 50 terms of each sequence:</p><ol><li>\u00bd, \u00bc, \u215b, 1/16, \u2026</li><li>1, \u00bd, \u00bc, \u215b, 1/16, \u2026</li></ol></main></html>";
 const housesAlternativeAnswers="<ol><li>About 83.8 thousand in 2013 and about 98.9 thousand in 2014.</li><li>The total number of homes in thousands sold between 2012 and 2022.</li><li>About 670.4 thousand homes. The yearly sales form a geometric sequence. Use the geometric series sum with a = 71, r = 1.18 and n = 6: 71(1\u22121.18<sup>6</sup>)/(1\u22121.18) \u2248 670.4.</li><li>Sample response: That level of growth seems difficult to sustain for a long period of time.</li></ol>";
-const factorGroupingTab=document.createElement('button');
-factorGroupingTab.id='factor-grouping-tab';factorGroupingTab.type='button';factorGroupingTab.hidden=true;
-factorGroupingTab.textContent='Factor Grouping and Unit Fraction Exponents';
-factorGroupingTab.title=factorGroupingTab.textContent;
-$('overview-views').append(factorGroupingTab);
-const factorGroupingDocument=supplementalDocument('Factor Grouping and Unit Fraction Exponents',
- '<figure><img style="display:block;width:100%;height:auto" src="'+new URL('assets/factor-grouping-unit-fractions.webp',location.href).href+'" alt="64 equals six factors of 2. Split into two equal groups of three factors: the square root is 8. Split into three equal groups of two factors: the cube root is 4. Split into six equal groups of one factor: the sixth root is 2."></figure><p>The denominator of a unit fraction exponent tells how many equal groups of factors to make. The numerator is 1, so use one group. For 64 = 2⁶: 64^(1/2) = 8, 64^(1/3) = 4, and 64^(1/6) = 2.</p>',false);
-const supplementalButtons={factorGrouping:'factor-grouping-tab',overviewAlt:"overview-alternative-tab",houses:"houses-activity-tab",original:'overview-original',solution:'overview-rice',visual:'overview-visual',story:'overview-wheat-story',alternative:'alternative-cooldown-tab',formula:'geometric-formula-tab',decayFormula:'geometric-decay-formula-tab',summingPractice:'summing-practice-tab',antibiotics:'antibiotics-activity-tab'};
+const supplementalButtons={overviewAlt:"overview-alternative-tab",houses:"houses-activity-tab",original:'overview-original',solution:'overview-rice',visual:'overview-visual',story:'overview-wheat-story',alternative:'alternative-cooldown-tab',formula:'geometric-formula-tab',decayFormula:'geometric-decay-formula-tab',summingPractice:'summing-practice-tab',antibiotics:'antibiotics-activity-tab'};
 function supplementalMaterial(lessonKey,section){
  const cacheKey=lessonKey+'|'+section;
  const archived=CONTENT_ONLY[lessonKey]?.[section];
@@ -3618,9 +3611,6 @@ function openSection(section,openExternal=false){
  const context=source+'|'+key()+'|'+section;
  if(supplementalContext!==context){supplementalContext=context;supplementalView='original';}
  const lessonKey=source==='ilc'?ILC_PUBLIC_MAP[key()]:key();
- const hasFactorGrouping=section==='summary'&&lessonKey==='Algebra 2|4|3';
- $('factor-grouping-tab').hidden=!hasFactorGrouping;
- if(supplementalView==='factorGrouping'&&!hasFactorGrouping)supplementalView='original';
  const hasRiceSolution=section==='summary'&&lessonKey==='Algebra 2|3|10';
  const material=sectionLabel?supplementalMaterial(lessonKey,section):null;
  $('overview-views').hidden=!sectionLabel;
@@ -3652,13 +3642,13 @@ function openSection(section,openExternal=false){
 
  if(supplementalView!=='original'){
   const visual=supplementalView==='visual';
-  const title=supplementalView==='factorGrouping'?'Factor Grouping and Unit Fraction Exponents':supplementalView==='overviewAlt'?'Some Interesting Sums':supplementalView==='houses'?'That’s a Lot of Houses · Alternative':supplementalView==='antibiotics'?'The Sum of Antibiotics':supplementalView==='summingPractice'?'Summing Up · Practice':supplementalView==='decayFormula'?'Geometric Series · Ratio Less Than 1':supplementalView==='formula'?'Geometric Series Formula':supplementalView==='alternative'?'Alternative Cool Down':supplementalView==='story'?'Wheat & Chessboard':visual?'Visual':'Solution';
+  const title=supplementalView==='overviewAlt'?'Some Interesting Sums':supplementalView==='houses'?'That’s a Lot of Houses · Alternative':supplementalView==='antibiotics'?'The Sum of Antibiotics':supplementalView==='summingPractice'?'Summing Up · Practice':supplementalView==='decayFormula'?'Geometric Series · Ratio Less Than 1':supplementalView==='formula'?'Geometric Series Formula':supplementalView==='alternative'?'Alternative Cool Down':supplementalView==='story'?'Wheat & Chessboard':visual?'Visual':'Solution';
   const answerBody=material.answers.length?material.answers.map(html=>'<section class="answer-card">'+html+'</section>').join(''):
    '<p>A worked solution is unavailable for this section.</p>';
   document.body.classList.remove('material-inline-controls','material-expand-in-heading');
   const frame=$('material-frame');
   frame.removeAttribute('scrolling');
-  navigateMaterial(frame,'srcdoc',supplementalView==='factorGrouping'?factorGroupingDocument:supplementalView==='overviewAlt'?overviewAlternativeDocument:supplementalView==='houses'?housesActivityDocument:supplementalView==='antibiotics'?antibioticActivityDocument:supplementalView==='summingPractice'?summingPracticeDocument:supplementalView==='decayFormula'?geometricDecayFormulaDocument:supplementalView==='formula'?geometricFormulaDocument:supplementalView==='alternative'?alternativeCooldownDocument:supplementalView==='story'?wheatStoryDocument:visual?supplementalDocument(title,material.visuals.join(''),!supplementalVisuals[lessonKey+'|'+section]):
+  navigateMaterial(frame,'srcdoc',supplementalView==='overviewAlt'?overviewAlternativeDocument:supplementalView==='houses'?housesActivityDocument:supplementalView==='antibiotics'?antibioticActivityDocument:supplementalView==='summingPractice'?summingPracticeDocument:supplementalView==='decayFormula'?geometricDecayFormulaDocument:supplementalView==='formula'?geometricFormulaDocument:supplementalView==='alternative'?alternativeCooldownDocument:supplementalView==='story'?wheatStoryDocument:visual?supplementalDocument(title,material.visuals.join(''),!supplementalVisuals[lessonKey+'|'+section]):
    hasRiceSolution?riceSolutionDocument:supplementalDocument(title,answerBody,material.answers.length>0));
   frame.title=title;
   frame.style.height='100%';
