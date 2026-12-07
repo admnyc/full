@@ -10,9 +10,11 @@ const status = $('status');
 const original = $('original');
 const content = $('plan-content');
 const options = $('section-options');
+const answersRight = $('answers-right');
 const catalog = NEXUS_LESSON_CATALOG.PUBLIC_CATALOG;
 const courseFiles = { 'Algebra 1': 'a1', 'Algebra 2': 'a2', Geometry: 'geo' };
 const teacherNameKey = 'nexus-print-teacher-name';
+const answerLayoutKey = 'nexus-lessonplan-answers-right';
 const originalPdf = {
   'Algebra 1|1|1': 'https://cms-assets.illustrativemathematics.org/9609tts60uh71b10mcr97tc50xw5',
   'Algebra 1|1|2': 'https://cms-assets.illustrativemathematics.org/0w41ze8qxmxpbjb9m11r6b6p92cq'
@@ -25,6 +27,7 @@ const unitCache = new Map();
 const headingSelector = 'h2,h3,h4,h5,h6,summary';
 let choices = [];
 let groups = [];
+let answerLayouts = [];
 let requestId = 0;
 
 function el(tag, text, className) {
@@ -64,6 +67,10 @@ function syncSelection() {
     entry.target.hidden = !entry.input.checked || entry.input.disabled;
   }
   for (const group of groups) group.node.hidden = group.roots.every(root => root.hidden);
+  for (const { layout, answers, items } of answerLayouts) {
+    answers.hidden = items.every(({ target }) => target.hidden);
+    layout.classList.toggle('has-answers', !answers.hidden);
+  }
   const empty = groups.every(group => group.node.hidden);
   $('print').disabled = empty;
   $('word').disabled = empty;
@@ -76,7 +83,7 @@ function checkbox(label, target, parent, parents = []) {
   input.checked = true;
   row.append(input, document.createTextNode(label));
   parent.append(row);
-  choices.push({ input, target, parents });
+  choices.push({ label, input, target, parents });
   return input;
 }
 
@@ -123,9 +130,41 @@ function addSubsections(body, menu, sectionParents) {
   for (const list of menu.querySelectorAll('.sub-options')) if (!list.children.length) list.remove();
 }
 
+function trackAnswers(block, entries) {
+  const candidates = entries.filter(({ label }) => /^(teacher answers|student response|solutions?|practice problem solutions)$/i.test(label));
+  const items = candidates.filter(({ target }) => !candidates.some(other =>
+    other.target !== target && other.target.contains(target)
+  )).map(({ target }) => {
+    const marker = document.createComment('Original answer position');
+    target.before(marker);
+    return { target, marker };
+  });
+  if (!items.length) return;
+  const layout = el('div', '', 'answer-layout');
+  const prompt = el('div', '', 'answer-prompt');
+  const answers = el('div', '', 'answer-column');
+  layout.append(prompt, answers);
+  answerLayouts.push({ block, layout, prompt, answers, items });
+}
+
+function applyAnswerLayout() {
+  for (const { block, layout, prompt, answers, items } of answerLayouts) {
+    if (answersRight.checked && !layout.parentNode) {
+      prompt.append(...block.childNodes);
+      block.append(layout);
+      for (const { target } of items) answers.append(target);
+    } else if (!answersRight.checked && layout.parentNode) {
+      for (const { target, marker } of items) marker.after(target);
+      layout.replaceWith(...prompt.childNodes);
+    }
+  }
+  syncSelection();
+}
+
 function renderPlan(plan) {
   choices = [];
   groups = [];
+  answerLayouts = [];
   content.replaceChildren();
   options.replaceChildren();
   for (const [label, sections] of plan.groups) {
@@ -143,7 +182,9 @@ function renderPlan(plan) {
       block.append(template.content);
       const input = checkbox(title, block, field, [groupInput]);
       const nested = el('div', '', 'sub-options');
+      const subsectionStart = choices.length;
       addSubsections(block, nested, [groupInput, input]);
+      trackAnswers(block, choices.slice(subsectionStart));
       if (nested.children.length) field.append(nested);
       roots.push(block);
       node.append(block);
@@ -154,7 +195,7 @@ function renderPlan(plan) {
   }
   $('sections').hidden = !groups.length;
   $('preview').hidden = !groups.length;
-  syncSelection();
+  applyAnswerLayout();
 }
 
 async function loadUnit(file) {
@@ -211,6 +252,24 @@ async function loadLesson() {
 function downloadWord() {
   const plan = $('preview').cloneNode(true);
   plan.querySelectorAll('[hidden]').forEach(node => node.remove());
+  for (const layout of plan.querySelectorAll('.answer-layout')) {
+    const prompt = layout.querySelector('.answer-prompt');
+    const answers = layout.querySelector('.answer-column');
+    if (!answers) {
+      layout.replaceWith(...prompt.childNodes);
+      continue;
+    }
+    const table = el('table');
+    table.style.width = '100%';
+    const row = table.insertRow();
+    for (const [column, width] of [[prompt, '60%'], [answers, '40%']]) {
+      const cell = row.insertCell();
+      cell.style.width = width;
+      cell.style.verticalAlign = 'top';
+      cell.append(...column.childNodes);
+    }
+    layout.replaceWith(table);
+  }
   plan.querySelectorAll('details').forEach(details => {
     const summary = details.querySelector(':scope > summary');
     if (summary) summary.replaceWith(el('h4', summary.textContent));
@@ -243,12 +302,17 @@ populateLessons();
 if ([...lesson.options].some(option => option.value === selection.get('lesson'))) lesson.value = selection.get('lesson');
 date.value = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York', dateStyle: 'short' }).format(new Date());
 try { teacher.value = localStorage.getItem(teacherNameKey) || ''; } catch {}
+try { answersRight.checked = localStorage.getItem(answerLayoutKey) === 'true'; } catch {}
 updateMetadata();
 teacher.addEventListener('input', () => {
   try { localStorage.setItem(teacherNameKey, teacher.value); } catch {}
   updateMetadata();
 });
 date.addEventListener('input', updateMetadata);
+answersRight.addEventListener('change', () => {
+  try { localStorage.setItem(answerLayoutKey, String(answersRight.checked)); } catch {}
+  applyAnswerLayout();
+});
 course.addEventListener('change', () => { populateUnits(); populateLessons(); loadLesson(); });
 unit.addEventListener('change', () => { populateLessons(); loadLesson(); });
 lesson.addEventListener('change', loadLesson);

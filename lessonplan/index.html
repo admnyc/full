@@ -6,10 +6,10 @@
   <meta name="robots" content="noindex">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
   <title>Lesson Plans | Brooklyn Nexus</title>
-  <link rel="stylesheet" href="lessonplan.css">
+  <link rel="stylesheet" href="lessonplan.css?v=2">
   <script defer src="../assets/lesson-catalog.js"></script>
   <script defer src="word-export.js"></script>
-  <script defer src="lessonplan.js"></script>
+  <script defer src="lessonplan.js?v=2"></script>
 </head>
 <body>
   <header class="site-header">
@@ -33,6 +33,7 @@
       <div class="pickers metadata">
         <label>Teacher name <input id="teacher" type="text" autocomplete="name" placeholder="Enter your name"></label>
         <label>Date <input id="date" type="date"></label>
+        <label class="option"><input id="answers-right" type="checkbox"> Put answers in the right column</label>
       </div>
       <p id="status" role="status"></p>
     </div>
