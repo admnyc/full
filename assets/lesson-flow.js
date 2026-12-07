@@ -3791,8 +3791,35 @@ async function togglePresentationFullscreen(){
  }catch(error){message.textContent='Fullscreen could not start. Use your browser’s fullscreen shortcut to hide the address bar.';}
 }
 
-const presentationButton=$('open-workspace');
-presentationButton.addEventListener('click',togglePresentationFullscreen);
+const presentationSnapshots=new Map();
+window.nexusTakePresentation=token=>{
+ const snapshot=presentationSnapshots.get(token);
+ presentationSnapshots.delete(token);
+ return snapshot;
+};
+function openLessonWorkspace(){
+ const message=$('workspace-message');
+ const url=new URL(location.href);
+ url.searchParams.delete('nexusWorkspace');
+ const token=crypto.randomUUID();
+ url.searchParams.set('nexusPresentation',token);
+ url.hash='';
+ presentationSnapshots.set(token,{
+  source,course:$('course-select').value,unit:$('unit-select').value,lesson:$('lesson-select').value,
+  section:activeSection,view:supplementalView,settings:personalSettings,
+  announcementPaused,workbookPages:workbookPageSettings
+ });
+ const popup=window.open(url.href,'_blank','popup=yes,width=1280,height=900,resizable=yes,scrollbars=yes');
+ if(!popup){
+  presentationSnapshots.delete(token);
+  message.textContent='The browser blocked the window. Allow pop-ups for this site, then click Lesson Presentation again.';
+  return;
+ }
+ window.setTimeout(()=>presentationSnapshots.delete(token),30000);
+ popup.focus();
+ message.textContent='';
+}
+$('open-workspace').addEventListener('click',openLessonWorkspace);
 const fullscreenShortcut=presentationWindow&&document.fullscreenEnabled?document.createElement('button'):null;
 if(fullscreenShortcut){
  fullscreenShortcut.type='button';
@@ -3803,8 +3830,6 @@ if(fullscreenShortcut){
 }
 function updatePresentationFullscreenControls(){
  const active=document.fullscreenElement===document.documentElement;
- presentationButton.setAttribute('aria-pressed',String(active));
- presentationButton.title=active?'Exit fullscreen presentation':'Start fullscreen lesson presentation';
  if(fullscreenShortcut){
   const label=active?'Exit fullscreen':'Present fullscreen';
   fullscreenShortcut.title=label;
