@@ -99,6 +99,10 @@
       font:700 13px/1.2 Arial!important;white-space:nowrap!important;padding:6px 10px!important;
     }
     html body[data-progress-position=left] main.shell.shell {margin-left:var(--lesson-progress-width,48px)!important;width:calc(100% - var(--lesson-progress-width,48px))!important}
+    /* Across-the-top mode shows every phase, including between class periods. */
+    html body[data-progress-position=top] #objective-phase-progress#objective-phase-progress > .objective-phase-segment {
+      display:flex!important;visibility:visible!important;grid-row:1!important;
+    }
     html body[data-progress-position=left] #objective-phase-progress#objective-phase-progress {display:none!important}
   `;
   document.head.append(style);
