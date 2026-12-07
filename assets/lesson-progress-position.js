@@ -99,9 +99,26 @@
       font:700 13px/1.2 Arial!important;white-space:nowrap!important;padding:6px 10px!important;
     }
     html body[data-progress-position=left] main.shell.shell {margin-left:var(--lesson-progress-width,48px)!important;width:calc(100% - var(--lesson-progress-width,48px))!important}
-    /* Across-the-top mode shows every phase, including between class periods. */
-    html body[data-progress-position=top] #objective-phase-progress#objective-phase-progress > .objective-phase-segment {
-      display:flex!important;visibility:visible!important;grid-row:1!important;
+    /* Restore the full row when docked-tool compact rules are active. */
+    html body[data-progress-position=top] #objective-phase-progress#objective-phase-progress#objective-phase-progress {
+      display:grid!important;visibility:visible!important;
+      grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    }
+    html body[data-progress-position=top] #objective-phase-progress#objective-phase-progress#objective-phase-progress:has(> .lesson-starts-in:not([hidden])) {
+      grid-template-columns:88px repeat(4,minmax(0,1fr))!important;
+    }
+    html body[data-progress-position=top] #objective-phase-progress#objective-phase-progress#objective-phase-progress:has(> .school-passing-time:not([hidden])) {
+      grid-template-columns:repeat(4,minmax(0,1fr)) 88px!important;
+    }
+    html body[data-progress-position=top] #objective-phase-progress#objective-phase-progress#objective-phase-progress:has(> .lesson-starts-in:not([hidden])):has(> .school-passing-time:not([hidden])) {
+      grid-template-columns:88px repeat(4,minmax(0,1fr)) 88px!important;
+    }
+    html body[data-progress-position=top] #objective-phase-progress#objective-phase-progress#objective-phase-progress > .objective-phase-segment {
+      display:flex!important;visibility:visible!important;
+      grid-column:auto!important;grid-row:1!important;width:auto!important;
+    }
+    html body[data-progress-position=top] #objective-phase-progress#objective-phase-progress#objective-phase-progress > :is(.phase-switch-select,.phase-switch-chevron) {
+      display:none!important;
     }
     html body[data-progress-position=left] #objective-phase-progress#objective-phase-progress {display:none!important}
   `;
