@@ -3235,7 +3235,7 @@ html body #learning-header>#framing-controls:empty{display:none!important;height
 </style>
 <script id="direct-lesson-pane-alignment-script">
 (()=>{const grid=document.getElementById('lesson-panes'),progress=document.getElementById('objective-phase-progress'),header=document.getElementById('learning-header'),shell=document.querySelector('main.shell');if(!grid||!progress||!header||!shell)return;let pending=false;
-function update(){pending=false;if(innerWidth<701||document.body.classList.contains('materials-overlay-open')){grid.classList.remove('lesson-directly-below-progress');return;}const p=progress.getBoundingClientRect();const visibleCards=Array.from(progress.querySelectorAll(':scope>.objective-phase-segment,:scope>.lesson-starts-in,:scope>.school-passing-time')).map(el=>({el,rect:el.getBoundingClientRect()})).filter(v=>!v.el.hidden&&getComputedStyle(v.el).display!=='none'&&v.rect.height>0);const cardsBottom=visibleCards.length?Math.max(...visibleCards.map(v=>v.rect.bottom)):p.bottom;if(!p.height||cardsBottom<0||!header.contains(progress)){grid.classList.remove('lesson-directly-below-progress');return;}const headlines=document.getElementById('announcement-bar');const headlineRect=headlines?.getBoundingClientRect();const headlineBottom=headlineRect&&headlineRect.height>0&&document.documentElement.dataset.headlinesHidden!=='true'&&getComputedStyle(headlines).visibility!=='hidden'&&getComputedStyle(headlines).display!=='none'?headlineRect.bottom:0;const contentTop=Math.max(cardsBottom,headlineBottom);const outer=shell.getBoundingClientRect(),css=getComputedStyle(shell),left=outer.left+(parseFloat(css.paddingLeft)||0),right=Math.max(0,innerWidth-outer.right+(parseFloat(css.paddingRight)||0));for(const [key,value]of [['--lesson-flush-top',Math.ceil(contentTop)+'px'],['--lesson-flush-left',Math.round(left)+'px'],['--lesson-flush-right',Math.round(right)+'px']])if(grid.style.getPropertyValue(key)!==value)grid.style.setProperty(key,value);grid.classList.add('lesson-directly-below-progress');}
+function update(){pending=false;if(document.body.classList.contains('materials-overlay-open')){grid.classList.remove('lesson-directly-below-progress');return;}const visibleBottom=el=>{if(!el||el.hidden)return 0;const css=getComputedStyle(el),r=el.getBoundingClientRect();return css.display!=='none'&&css.visibility!=='hidden'&&r.height>0?r.bottom:0;};const cardsBottom=Math.max(0,...Array.from(header.querySelectorAll('.header-objective-copy,.lesson-objective-row,#objective-phase-progress')).map(visibleBottom));const headlines=document.getElementById('announcement-bar');const headlineRect=headlines?.getBoundingClientRect();const headlineBottom=headlineRect&&headlineRect.height>0&&document.documentElement.dataset.headlinesHidden!=='true'&&getComputedStyle(headlines).visibility!=='hidden'&&getComputedStyle(headlines).display!=='none'?headlineRect.bottom:0;const contentTop=Math.max(cardsBottom,headlineBottom);const outer=shell.getBoundingClientRect(),css=getComputedStyle(shell),left=outer.left+(parseFloat(css.paddingLeft)||0),right=Math.max(0,innerWidth-outer.right+(parseFloat(css.paddingRight)||0));for(const [key,value]of [['--lesson-flush-top',Math.ceil(contentTop)+'px'],['--lesson-flush-left',Math.round(left)+'px'],['--lesson-flush-right',Math.round(right)+'px']])if(grid.style.getPropertyValue(key)!==value)grid.style.setProperty(key,value);grid.classList.add('lesson-directly-below-progress');}
 function schedule(){if(!pending){pending=true;requestAnimationFrame(update);}}if(window.ResizeObserver){const observer=new ResizeObserver(schedule);observer.observe(progress);observer.observe(header);observer.observe(shell);const headlines=document.getElementById('announcement-bar');if(headlines)observer.observe(headlines);}window.addEventListener('resize',schedule);new MutationObserver(schedule).observe(document.body,{attributes:true,attributeFilter:['class']});setInterval(schedule,1000);schedule();})();
 </script>
 
@@ -5890,4 +5890,15 @@ html body #learning-header#learning-header{
 }
 </style>
 
+<style id="shared-progress-gap-repair">
+html body #lesson-panes#lesson-panes.lesson-directly-below-progress {
+ position:fixed!important;top:var(--lesson-flush-top)!important;
+ left:var(--lesson-flush-left)!important;right:var(--nexus-lesson-safe-end,var(--lesson-flush-right))!important;
+ bottom:0!important;width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;
+ margin:0!important;padding:0!important;grid-template-rows:minmax(0,1fr)!important;row-gap:0!important;
+}
+html body #lesson-panes#lesson-panes.lesson-directly-below-progress > #materials-dialog {
+ grid-row:1!important;align-self:stretch!important;margin-top:0!important;padding-top:0!important;
+}
+</style>
 </body></html>
