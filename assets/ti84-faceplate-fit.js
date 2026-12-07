@@ -16,7 +16,8 @@
     if (innerWidth > 700 && dialog.parentElement.id === 'pane3-tool-layer') {
       const viewport = document.documentElement;
       width = Math.min(width, viewport.clientWidth - bounds.left);
-      height = Math.min(height, viewport.clientHeight - bounds.top);
+      const visibleBottom = Math.min(viewport.clientHeight, window.visualViewport ? visualViewport.offsetTop + visualViewport.height : viewport.clientHeight);
+      height = Math.min(height, visibleBottom - bounds.top);
     }
     if (width <= 0 || height <= 0) return;
 
@@ -29,12 +30,15 @@
     const insetTop = 78 + unit;
     const insetSide = (frameWidth - caseWidth) / 2;
     const insetBottom = frameHeight - insetTop - caseHeight;
-    const scale = Math.min(width / caseWidth, height / caseHeight);
+    // Reserve a small inset so rounding cannot clip the lowest keys.
+    const gutter = Math.min(2, width / 4, height / 4);
+    const scale = Math.min((width - 2 * gutter) / caseWidth, (height - 2 * gutter) / caseHeight);
+    const faceplateTop = height - gutter - caseHeight * scale;
     const paint = {
       '--ti84-portrait-frame-width': frameWidth + 'px',
       '--ti84-portrait-frame-height': frameHeight + 'px',
       '--ti84-portrait-left': (width - frameWidth * scale) / 2 + 'px',
-      '--ti84-portrait-top': -insetTop * scale + 'px',
+      '--ti84-portrait-top': faceplateTop - insetTop * scale + 'px',
       '--ti84-portrait-scale': String(scale),
       '--ti84-portrait-clip': 'inset(' + insetTop + 'px ' + insetSide + 'px ' +
         insetBottom + 'px round ' + 8 * unit + 'px)',
@@ -60,6 +64,10 @@
     schedule();
   });
   window.addEventListener('resize', schedule);
+  window.addEventListener('orientationchange', schedule);
+  document.addEventListener('fullscreenchange', schedule);
+  window.visualViewport?.addEventListener('resize', schedule);
+  window.visualViewport?.addEventListener('scroll', schedule);
   frame.addEventListener('load', schedule);
   new ResizeObserver(schedule).observe(wrap);
   new MutationObserver(schedule).observe(dialog, {
