@@ -423,7 +423,14 @@ function contentDocument(section,url){
 }
 async function loadContent(){
  try{
-  const bytes=Uint8Array.from(atob(CONTENT_ARCHIVE),c=>c.charCodeAt(0));
+  let bytes;
+  if(typeof Uint8Array.fromBase64==='function'){
+   bytes=Uint8Array.fromBase64(CONTENT_ARCHIVE);
+  }else{
+   const binary=atob(CONTENT_ARCHIVE);
+   bytes=new Uint8Array(binary.length);
+   for(let i=0;i<bytes.length;i++)bytes[i]=binary.charCodeAt(i);
+  }
   const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
   CONTENT_ONLY=JSON.parse(await new Response(stream).text());
   for(const record of Object.values(CONTENT_ONLY)){for(const section of ['summary','activity']){if(Array.isArray(record[section]))record[section]=record[section].map(part=>Array.isArray(part)?record.lesson.slice(part[0],part[0]+part[1]):part).join('');}}
