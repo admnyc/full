@@ -2,8 +2,11 @@
 'use strict';
 const SHEET='1Uskgy0_I3GAUL7F19PHQop_RygNncTtrvZZUeA6-nYs',GID='47554170';
 const sourceURL=`https://docs.google.com/spreadsheets/d/${SHEET}/edit#gid=${GID}`;
-const csvURL=`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&gid=${GID}&range=A1:C293`;
+const csvURL=`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&gid=${GID}&range=A1:D293`;
 const confirmed={
+ '2026-12-08':{
+  'Geometry':{label:'Unit 3: Similarity - Lesson 1: Scale Drawings',lessons:[{unit:'3',lesson:'1',title:'Scale Drawings'}]}
+ },
  '2026-12-07':{
   'Algebra 1':{label:'Unit 4: Linear Inequalities and Systems - Lesson 2: Solutions to Inequalities in One Variable',lessons:[{unit:'4',lesson:'2',title:'Solutions to Inequalities in One Variable'}]},
   'Algebra 2':{label:'Unit 4: Complex Numbers and Rational Exponents - Lesson 3: Exponents That Are Unit Fractions',lessons:[{unit:'4',lesson:'3',title:'Exponents That Are Unit Fractions'}]}
@@ -31,8 +34,8 @@ function dateKey(text){
 }
 function parseGuide(rows){
  const result={};
- for(const [date,a1,a2] of rows){const key=dateKey(date);if(!key)continue;result[key]={};
-  for(const [course,label] of [['Algebra 1',a1],['Algebra 2',a2]]){
+ for(const [date,a1,a2,geometry] of rows){const key=dateKey(date);if(!key)continue;result[key]={};
+  for(const [course,label] of [['Algebra 1',a1],['Algebra 2',a2],['Geometry',geometry]]){
    const lessons=[];for(const line of String(label||'').split('\n')){
     const m=line.match(/^Unit\s+(\d+)\s*:.*?\s-\sLesson\s+(\d+)\s*:\s*(.+)$/i);
     if(m)lessons.push({unit:m[1],lesson:m[2],title:m[3]});
@@ -105,7 +108,7 @@ function mount(){
  for(const select of [unit,lesson])select.addEventListener('change',()=>{if(!applying){manual=true;trackURL(false);}});
  choices.addEventListener('change',()=>{manual=false;apply(true,Number(choices.value));});
  retry.addEventListener('click',()=>{manual=false;refresh(true);});
- const wanted=query.get('course');if(['Algebra 1','Algebra 2'].includes(wanted)&&course.value!==wanted){applying=true;course.value=wanted;course.dispatchEvent(new Event('change',{bubbles:true}));applying=false;}
+ const wanted=query.get('course');if(['Algebra 1','Algebra 2','Geometry'].includes(wanted)&&course.value!==wanted){applying=true;course.value=wanted;course.dispatchEvent(new Event('change',{bubbles:true}));applying=false;}
  apply(query.get('guide')==='1');
  if(window.requestIdleCallback)requestIdleCallback(()=>refresh(false),{timeout:3000});else setTimeout(()=>refresh(false),750);
  setInterval(()=>{if(!userDate&&!query.has('date')&&date.value!==newYorkDate()){date.value=newYorkDate();manual=false;apply(true);refresh(false);}},60000);
