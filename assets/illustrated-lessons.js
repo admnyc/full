@@ -456,7 +456,6 @@
     function open() {
       build();
       panel.hidden = false;
-      panel.querySelector('[data-illustrated-title]').textContent = labels[mode] + ' · ' + lesson.title;
       setLayout('column', false);
       window.raiseClassroomPopout?.(panel);
       showVisual(mode);
@@ -637,7 +636,7 @@
       panel.classList.add('prominent-popout','nexus-illustrated-visual');
       panel.hidden = true;
       panel.setAttribute('aria-label',labels[mode] + ' · ' + lesson.title);
-      panel.innerHTML = '<header><strong data-illustrated-title></strong><div class="visual-tabs" role="group" aria-label="Visual mode"></div></header>'
+      panel.innerHTML = '<header><div class="visual-tabs" role="group" aria-label="Visual mode"></div></header>'
         + '<div class="illustrated-ink-toolbar" role="group" aria-label="Visual annotation and zoom"></div>'
         + '<div class="illustrated-stage"><p class="illustrated-status" role="status"></p><div class="illustrated-surface" hidden><canvas aria-label="Lesson visual ink"></canvas></div><div class="illustrated-details"></div></div>';
       const header = panel.querySelector('header');
