@@ -2327,10 +2327,16 @@ html body:is(.tools-third-pane,.browser-third-pane,.writing-board-docked,.calcul
 html body:is(.tools-third-pane,.browser-third-pane,.writing-board-docked,.calculator-docked) .phase-switch-chevron,html body:has(#objective-side-slot:not(:empty)) .phase-switch-chevron{display:block!important;position:absolute;left:50%;top:50%;transform:translateY(-50%);z-index:19;pointer-events:none;color:#043353;font:700 20px Arial}
 :is(#objective-phase-progress,#material-phase-progress):has(.phase-switch-select:focus-visible){outline:3px solid #135e68;outline-offset:2px}
 </style>
+<style id="horizontal-objective-phase-row">
+html body #objective-phase-progress#objective-phase-progress#objective-phase-progress#objective-phase-progress > .objective-phase-segment {
+ display:flex!important;visibility:visible!important;grid-column:auto!important;grid-row:1!important;width:auto!important;
+}
+html body #objective-phase-progress#objective-phase-progress#objective-phase-progress#objective-phase-progress > :is(.phase-switch-select,.phase-switch-chevron) {display:none!important}
+</style>
 <script id="compact-phase-dropdown-script">
 (()=>{
  const sections=['Lesson Overview','Activity','Application','Lesson Closure'];
- function install(){for(const id of ['objective-phase-progress','material-phase-progress']){
+ function install(){for(const id of ['material-phase-progress']){
   const bar=document.getElementById(id);if(!bar||bar.querySelector('.phase-switch-select'))continue;
   const cells=Array.from(bar.children).filter(el=>el.matches('.objective-phase-segment,.material-phase-card'));if(cells.length<4)continue;
   const picker=document.createElement('select');picker.className='phase-switch-select';picker.setAttribute('aria-label','Choose lesson section');sections.forEach((label,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=label;picker.append(option);});
@@ -5628,7 +5634,7 @@ html[data-website-theme="adventSnow"] body [data-nexus-focus-window]::backdrop {
 }
 </style>
 <script src="./assets/advent-snow.js?v=20261206-desmos-snow-pause"></script>
-<link rel="stylesheet" href="./assets/lesson-layout.css?v=20261205-headlines"><script src="./assets/lesson-layout.js?v=20261205"></script><script src="./assets/lesson-progress-position.js?v=20261207-top-full-row"></script><style id="column-two-focus-layout">
+<link rel="stylesheet" href="./assets/lesson-layout.css?v=20261205-headlines"><script src="./assets/lesson-layout.js?v=20261205"></script><script src="./assets/lesson-progress-position.js?v=20261207-top-direct"></script><style id="column-two-focus-layout">
 html body[data-column-two-focus] #learning-header {
   visibility:hidden!important;
   pointer-events:none!important;

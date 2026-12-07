@@ -1,5 +1,9 @@
 (() => {
   const original = document.getElementById('objective-phase-progress');
+  let saved = 'left';
+  try {if (localStorage.getItem('nexus-progress-position') === 'top') saved = 'top';} catch {}
+  // Set the layout before weather or typography initialization can run.
+  document.body.dataset.progressPosition = saved;
   const rail = document.createElement('nav');
   rail.id = 'lesson-progress-left';
   rail.setAttribute('aria-label','Lesson phases');
@@ -290,7 +294,5 @@
     field.append(select);
     dialog.append(field);
   };
-  let saved = 'left';
-  try {if (localStorage.getItem('nexus-progress-position') === 'top') saved = 'top';} catch {}
   setPosition(saved);
 })();
