@@ -423,6 +423,15 @@
     }
     ${toolStyles}
     ${contentZoomStyles(scalablePanel)}
+    html body #nysed-regents-resources[data-nexus-focus-window] > #regents-resource-body {
+      min-height:0;overscroll-behavior:contain;
+    }
+    html body #nysed-regents-resources[data-nexus-focus-window] .regents-question-row {
+      zoom:var(--nexus-regents-fit-zoom,1);
+    }
+    html body #nysed-regents-resources[data-nexus-focus-window] .regents-question-row:has(> .regents-question-images) {
+      width:var(--nexus-regents-fit-width,auto);margin-inline:auto;
+    }
     html body [data-nexus-focus-window] > button.nexus-focus-resize {
       position:fixed!important;right:auto!important;bottom:auto!important;transform:translate(-100%,-100%)!important;
       display:grid!important;place-items:center;box-sizing:border-box!important;
@@ -759,8 +768,9 @@
     state.resizeHandle.style.left = (x + width) + 'px';
     state.resizeHandle.style.top = (y + height) + 'px';
     const stretched = height === availableHeight && (state.regentsFocus || y === viewport.top);
-    state.stretch.setAttribute('aria-pressed',String(stretched));
-    state.stretch.title = state.regentsFocus ? 'Fit Focus window below objective' :
+    state.stretch.setAttribute('aria-pressed',String(state.regentsFocus ? Boolean(state.fitRegentsQuestion) : stretched));
+    state.stretch.title = state.regentsFocus ?
+      (state.fitRegentsQuestion ? 'Restore Regents question size' : 'Fit Regents question to Focus window') :
       stretched ? 'Align below objective' : 'Stretch to top of screen';
     state.stretch.setAttribute('aria-label',state.stretch.title);
   }
@@ -803,6 +813,22 @@
     state.resizeHandle = handle;
   }
 
+  function fitRegentsQuestion(state,body) {
+    apply(state,{'--nexus-regents-fit-zoom':'1','--nexus-regents-fit-width':'auto'});
+    const row = body?.querySelector('.regents-question-row');
+    if (!state.fitRegentsQuestion || !row) return;
+    const bounds = row.getBoundingClientRect();
+    const paddingBottom = parseFloat(getComputedStyle(body).paddingBottom) || 0;
+    const top = bounds.top - body.getBoundingClientRect().top + body.scrollTop;
+    const available = body.clientHeight - top - paddingBottom - 2;
+    if (available <= 0 || bounds.height <= available) return;
+    // Keep the original wrapping and scale the question, diagrams and ink together.
+    apply(state,{
+      '--nexus-regents-fit-width':bounds.width+'px',
+      '--nexus-regents-fit-zoom':String(Math.floor(1000 * available / bounds.height) / 1000)
+    });
+  }
+
   function observeWindowSize(state) {
     const {panel,bar,material} = state;
     let fitFrame = 0;
@@ -821,17 +847,38 @@
     };
     const toolbarObserver = new MutationObserver(queueToolbarFit);
     toolbarObserver.observe(bar,{childList:true,subtree:true});
-    const observer = new ResizeObserver(() => {
+    const regentsBody = state.regentsFocus ? panel.querySelector('#regents-resource-body') : null;
+    function updateContentSize() {
       queueToolbarFit();
       const {width,height} = panel.getBoundingClientRect();
       const contentHeight = Math.max(0,height - (bar === panel ? 0 : bar.getBoundingClientRect().height));
       // The geometric mean gives width and height equal influence on the zoom.
       const zoom = Math.max(1,Math.sqrt((width / 480) * (contentHeight / 320)));
-      const value = zoom.toFixed(3);
+      const value = state.fitRegentsQuestion ? '1' : zoom.toFixed(3);
       if (material) material.card.style.setProperty('--nexus-focus-content-zoom',value);
       else apply(state,{'--nexus-focus-content-zoom':value});
-    });
+      if (regentsBody) fitRegentsQuestion(state,regentsBody);
+    }
+    const observer = new ResizeObserver(updateContentSize);
     observer.observe(panel,{box:'border-box'});
+    let questionObserver;
+    let questionFrame = 0;
+    function queueQuestionFit() {
+      if (!state.fitRegentsQuestion || questionFrame) return;
+      questionFrame = requestAnimationFrame(() => {
+        questionFrame = 0;
+        if (active === state) updateContentSize();
+      });
+    }
+    if (regentsBody) {
+      state.updateRegentsSize = () => {
+        panel.scrollTop = regentsBody.scrollTop = 0;
+        updateContentSize();
+      };
+      questionObserver = new MutationObserver(queueQuestionFit);
+      questionObserver.observe(regentsBody,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class']});
+      regentsBody.addEventListener('load',queueQuestionFit,true);
+    }
     if (bar !== panel) observer.observe(bar,{box:'border-box'});
     const paneObserver = new ResizeObserver(() => {if (active === state) recenter();});
     for (const id of ['materials-dialog','learning-header','announcement-bar','calculator-dialog','desmos-dialog',
@@ -842,6 +889,9 @@
     state.stopSizing = () => {
       observer.disconnect();
       toolbarObserver.disconnect();
+      questionObserver?.disconnect();
+      regentsBody?.removeEventListener('load',queueQuestionFit,true);
+      cancelAnimationFrame(questionFrame);
       cancelAnimationFrame(fitFrame);
       paneObserver.disconnect();
       material?.card.style.removeProperty('--nexus-focus-content-zoom');
@@ -884,10 +934,12 @@
     bar.insertBefore(button,state.material?.button || firstControl);
     state.stretch = button;
     button.addEventListener('click',() => {
-      state.alignBelowObjective = !state.regentsFocus && button.getAttribute('aria-pressed') === 'true';
+      if (state.regentsFocus) state.fitRegentsQuestion = !state.fitRegentsQuestion;
+      else state.alignBelowObjective = button.getAttribute('aria-pressed') === 'true';
       state.preferredHeight = undefined;
       state.manualTop = false;
       position(state);
+      state.updateRegentsSize?.();
     });
   }
 
