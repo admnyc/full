@@ -451,6 +451,9 @@
       background-color:var(--popout-paper,#fff);
     }
     html body [data-nexus-focus-window][data-focus-dragging] .nexus-focus-titlebar {cursor:grabbing!important}
+    html body [data-nexus-focus-window] p + p {
+      margin-block-start:.8em!important;
+    }
     html body [data-nexus-focus-window] .nexus-focus-sticky {
       position:sticky!important;top:0!important;bottom:auto!important;z-index:206;
       flex-shrink:0;align-self:stretch;margin-block-start:0;
@@ -1252,6 +1255,9 @@
       }
       html body [data-nexus-focus-card][data-nexus-focus-card] p {
         margin-block:.4em!important;
+      }
+      html body [data-nexus-focus-card][data-nexus-focus-card] p + p {
+        margin-block-start:.8em!important;
       }
       html body[data-nexus-focus-branch],
       html body [data-nexus-focus-branch][data-nexus-focus-branch] {
