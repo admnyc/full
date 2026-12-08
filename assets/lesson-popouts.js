@@ -1300,6 +1300,9 @@
     const sentenceEquations = new WeakMap();
     const highlightedEquations = new Set();
     const readSentences = new Map();
+    const readPalette = {green:'#d6efd9',blue:'#d8eaff',purple:'#ebddfa'};
+    const readColors = Object.keys(readPalette);
+    const readHighlightName = color => 'nexus-focus-sentence-read-' + color;
     let nextReadColor = 0;
     const highlights = view.CSS?.highlights;
     const sentenceButton = doc.createElement('button');
@@ -1323,13 +1326,13 @@
     function paintSentences() {
       clearSentenceEquations();
       highlights.delete('nexus-focus-sentence');
-      const readGroups = [[],[]];
+      const readGroups = readColors.map(() => []);
       for (const [sentence,color] of readSentences) {
         readGroups[color].push(sentence);
-        paintSentenceEquations(sentence,color ? 'blue' : 'green');
+        paintSentenceEquations(sentence,readColors[color]);
       }
       for (const [color,ranges] of readGroups.entries()) {
-        const name = color ? 'nexus-focus-sentence-read-blue' : 'nexus-focus-sentence-read';
+        const name = readHighlightName(readColors[color]);
         if (ranges.length) highlights.set(name,new view.Highlight(...ranges));
         else highlights.delete(name);
       }
@@ -1395,7 +1398,7 @@
       if (!selected) return;
       if (currentSentence && currentSentence !== selected) {
         readSentences.set(currentSentence,nextReadColor);
-        nextReadColor = 1 - nextReadColor;
+        nextReadColor = (nextReadColor + 1) % readColors.length;
       }
       readSentences.delete(selected);
       currentSentence = currentSentence === selected && !keyboard ? undefined : selected;
@@ -1403,11 +1406,11 @@
     }
     if (segmenter) {
       style.textContent += '::highlight(nexus-focus-sentence){background:#fff1a8;color:#132e42}' +
-        '::highlight(nexus-focus-sentence-read){background:#d6efd9;color:#132e42}' +
-        '::highlight(nexus-focus-sentence-read-blue){background:#d8eaff;color:#132e42}' +
-        '[data-focus-sentence-math="current"]{background-color:#fff1a8!important}' +
-        '[data-focus-sentence-math="green"]{background-color:#d6efd9!important}' +
-        '[data-focus-sentence-math="blue"]{background-color:#d8eaff!important}';
+        '[data-focus-sentence-math="current"]{background-color:#fff1a8!important}';
+      for (const [color,background] of Object.entries(readPalette)) {
+        style.textContent += `::highlight(${readHighlightName(color)}){background:${background};color:#132e42}` +
+          `[data-focus-sentence-math="${color}"]{background-color:${background}!important}`;
+      }
       material.bar.append(sentenceButton);
       sentenceButton.addEventListener('click',() => {
         sentenceMode = !sentenceMode;
@@ -1464,8 +1467,7 @@
       view.removeEventListener('click',toggleHighlight,true);
       sentenceButton.remove();
       highlights?.delete('nexus-focus-sentence');
-      highlights?.delete('nexus-focus-sentence-read');
-      highlights?.delete('nexus-focus-sentence-read-blue');
+      for (const color of readColors) highlights?.delete(readHighlightName(color));
       clearSentenceEquations();
       view.removeEventListener('keydown',toggleHighlight,true);
       for (const item of highlightTargets) item.removeAttribute('data-focus-highlighted');
