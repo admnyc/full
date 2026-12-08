@@ -1193,9 +1193,7 @@
       state.placeholderTitle?.classList.add('nexus-focus-image-label');
     }
     installWindowControls(state);
-    if (!material && state.bar !== panel) {
-      state.stopHighlighting = installFocusHighlighting(panel,state.bar);
-    }
+    if (!material) state.stopHighlighting = installFocusHighlighting(panel,state.bar);
     state.controlRestores = [];
     if (state.bar !== panel) {
       for (const [property,value] of [['flex-wrap','nowrap'],['overflow-x','auto']]) {
@@ -1573,13 +1571,11 @@
     const doc = card.ownerDocument;
     const view = doc.defaultView;
     const controls = 'a,button,input,select,textarea,summary,[role="button"],[contenteditable="true"]';
+    const nonContent = controls + ',[data-reader-skip],canvas,svg,style,script,[hidden],[aria-hidden="true"]';
     const equations = 'mjx-container,math,[data-equation-preview]';
-    const highlightTargets = new Set([...card.querySelectorAll('p,li,' + equations)].filter(item => {
-      if (item.closest('.nexus-focus-titlebar,button,a,summary,[contenteditable="true"]')) return false;
-      if (item.matches(equations)) return !item.parentElement.closest(equations);
-      return item.textContent.trim() && !(item.matches('p') && item.closest('li'));
-    }));
-    if (!highlightTargets.size) return;
+    const textBlocks = 'p,li,dd,dt,td,th,figcaption,blockquote,h1,h2,h3,h4,h5,h6';
+    const highlightTargets = new Set();
+    const keyboardTargets = new Set();
     const style = doc.createElement('style');
     style.textContent = `
       [data-focus-highlighted] {
@@ -1596,12 +1592,11 @@
       }
     `;
     doc.head.append(style);
-    const keyboardTargets = [...highlightTargets].filter(item => !item.hasAttribute('tabindex'));
-    for (const item of keyboardTargets) item.tabIndex = 0;
     let currentItem;
     let sentenceMode = false, currentSentence;
     const sentenceCache = new WeakMap();
     const sentenceEquations = new WeakMap();
+    const sentenceOwners = new WeakMap();
     const highlightedEquations = new Set();
     const readSentences = new Map();
     const readPalette = {green:'#d6efd9',blue:'#d8eaff',purple:'#ebddfa'};
@@ -1616,8 +1611,59 @@
     sentenceButton.title = 'Highlight by sentence · click again for paragraphs';
     sentenceButton.setAttribute('aria-label','Highlight by sentence');
     sentenceButton.setAttribute('aria-pressed','false');
-    const segmenter = highlights && view.Highlight && view.Intl.Segmenter
-      ? new view.Intl.Segmenter('en',{granularity:'sentence'}) : null;
+    const canHighlightSentences = Boolean(highlights && view.Highlight);
+    const segmenter = view.Intl.Segmenter
+      ? new view.Intl.Segmenter(doc.documentElement.lang || 'en',{granularity:'sentence'}) : null;
+    function segments(text) {
+      if (segmenter) return segmenter.segment(text);
+      return [...text.matchAll(/.*?(?:[.!?]+(?=\s|$)|$)/gs)]
+        .map(match => ({segment:match[0],index:match.index}));
+    }
+    function excluded(node) {
+      return (card !== bar && bar.contains(node)) || node.closest(nonContent);
+    }
+    function refreshTargets() {
+      const next = new Set();
+      for (const item of card.querySelectorAll(textBlocks + ',div,span,' + equations)) {
+        if (item.matches(equations)) {
+          if (!excluded(item) && !item.parentElement.closest(equations)) next.add(item);
+          continue;
+        }
+        if (excluded(item) || item.closest(equations) || !item.textContent.trim()) continue;
+        if (item.matches(textBlocks)) {
+          next.add(item);
+          continue;
+        }
+        if (item.closest(textBlocks) || item.querySelector(textBlocks + ',div,iframe,' + controls)) continue;
+        if (item.matches('span') && next.has(item.parentElement.closest('div,span'))) continue;
+        next.add(item);
+      }
+      let repaint = false;
+      for (const item of highlightTargets) {
+        if (next.has(item)) continue;
+        item.removeAttribute('data-focus-highlighted');
+        if (keyboardTargets.delete(item) && !item.hasAttribute('data-equation-preview')) item.removeAttribute('tabindex');
+        if (currentItem === item) currentItem = undefined;
+        if (sentenceOwners.get(currentSentence) === item) {
+          currentSentence = undefined;
+          repaint = true;
+        }
+        for (const sentence of readSentences.keys()) {
+          if (sentenceOwners.get(sentence) !== item) continue;
+          readSentences.delete(sentence);
+          repaint = true;
+        }
+      }
+      highlightTargets.clear();
+      for (const item of next) {
+        highlightTargets.add(item);
+        if (item.hasAttribute('tabindex')) continue;
+        item.tabIndex = 0;
+        keyboardTargets.add(item);
+      }
+      sentenceButton.hidden = ![...next].some(item => !item.matches(equations));
+      if (repaint) paintSentences();
+    }
     function clearSentenceEquations() {
       for (const equation of highlightedEquations) equation.removeAttribute('data-focus-sentence-math');
       highlightedEquations.clear();
@@ -1653,9 +1699,9 @@
       const walker = doc.createTreeWalker(item,SHOW_ELEMENT | SHOW_TEXT,{
         acceptNode(node) {
           if (node.nodeType === 1) {
-            if (node.matches('[hidden]') || (node.matches('li') && node !== listItem)) return FILTER_REJECT;
             if (node.matches(equations)) return FILTER_ACCEPT;
-            return node.matches('button,svg') ? FILTER_REJECT : FILTER_SKIP;
+            if (node.matches(nonContent) || (node.matches('li') && node !== listItem)) return FILTER_REJECT;
+            return FILTER_SKIP;
           }
           return node.data && !node.parentElement.closest(equations) ? FILTER_ACCEPT : FILTER_REJECT;
         }
@@ -1670,7 +1716,7 @@
         parts.push({node,math,start:text.length,end:text.length+value.length});
         text += value;
       }
-      const sentences = [...segmenter.segment(text)].flatMap(({index,segment}) => {
+      const sentences = [...segments(text)].flatMap(({index,segment}) => {
         const start = index + segment.length - segment.trimStart().length;
         const end = index + segment.trimEnd().length;
         if (end <= start) return [];
@@ -1681,6 +1727,7 @@
         else range.setStart(first.node,start-first.start);
         if (last.math) range.setEndAfter(last.node);
         else range.setEnd(last.node,end-last.start);
+        sentenceOwners.set(range,item);
         sentenceEquations.set(range,parts.filter(part => part.math && start <= part.start && part.start < end)
           .map(part => part.node));
         return [range];
@@ -1688,17 +1735,23 @@
       sentenceCache.set(item,sentences);
       return sentences;
     }
-    function markSentence(item,event,keyboard) {
+    function markSentence(item,event,keyboard,equation) {
       const sentences = sentenceRanges(item);
+      if (!sentences.length) return;
       let selected;
       if (keyboard) {
         selected = sentences[(sentences.indexOf(currentSentence)+1)%sentences.length];
+      } else if (equation) {
+        selected = sentences.find(range => sentenceEquations.get(range)?.includes(equation));
       } else {
         const caret = doc.caretPositionFromPoint?.(event.clientX,event.clientY);
         const fallback = caret ? null : doc.caretRangeFromPoint?.(event.clientX,event.clientY);
         const node = caret?.offsetNode || fallback?.startContainer;
         const offset = caret?.offset ?? fallback?.startOffset;
         if (node && item.contains(node)) selected = sentences.find(range => range.isPointInRange(node,offset));
+        selected ||= sentences.find(range => [...range.getClientRects()].some(rect =>
+          event.clientX >= rect.left && event.clientX <= rect.right &&
+          event.clientY >= rect.top && event.clientY <= rect.bottom));
       }
       if (!selected) return;
       if (currentSentence && currentSentence !== selected) {
@@ -1709,8 +1762,9 @@
       currentSentence = currentSentence === selected && !keyboard ? undefined : selected;
       paintSentences();
     }
-    if (segmenter) {
-      style.textContent += '::highlight(nexus-focus-sentence){background:#fff1a8;color:#132e42}' +
+    if (canHighlightSentences) {
+      style.textContent += 'html body .nexus-focus-titlebar .nexus-focus-sentence[hidden]{display:none!important}' +
+        '::highlight(nexus-focus-sentence){background:#fff1a8;color:#132e42}' +
         '[data-focus-sentence-math="current"]{background-color:#fff1a8!important}';
       for (const [color,background] of Object.entries(readPalette)) {
         style.textContent += `::highlight(${readHighlightName(color)}){background:${background};color:#132e42}` +
@@ -1732,17 +1786,23 @@
     }
     const toggleHighlight = event => {
       if (event.defaultPrevented || !card.contains(event.target)) return;
-      const equation = event.target.closest(equations);
-      if (!equation && event.target.closest(controls)) return;
-      const item = equation || event.target.closest('li') || event.target.closest('p');
-      if (!highlightTargets.has(item)) return;
+      let equation = event.target.closest(equations);
+      for (let outer = equation?.parentElement.closest(equations); outer; outer = outer.parentElement.closest(equations)) {
+        equation = outer;
+      }
+      if (excluded(equation || event.target)) return;
       const keyboard = event.type === 'keydown';
+      let item = equation && !sentenceMode ? equation : equation?.parentElement || event.target;
+      while (item && item !== card && !highlightTargets.has(item)) item = item.parentElement;
+      if (!highlightTargets.has(item)) item = equation;
+      if (!highlightTargets.has(item)) return;
       if (keyboard) {
-        if (event.target !== item || event.repeat || !['Enter',' '].includes(event.key)) return;
+        if ((event.target !== item && event.target !== equation) || event.repeat || !['Enter',' '].includes(event.key)) return;
       } else if (event.button !== 0 || doc.getSelection()?.isCollapsed === false) return;
-      if (sentenceMode && !equation) {
-        if (keyboard) event.preventDefault();
-        markSentence(item,event,keyboard);
+      if (sentenceMode && item !== equation) {
+        if (keyboard || equation?.hasAttribute('data-equation-preview')) event.preventDefault();
+        if (equation?.hasAttribute('data-equation-preview')) event.stopPropagation();
+        markSentence(item,event,keyboard,equation);
         return;
       }
       const preview = item.hasAttribute('data-equation-preview');
@@ -1758,9 +1818,37 @@
       item.setAttribute('data-focus-highlighted','current');
       currentItem = item;
     };
+    refreshTargets();
+    let refreshFrame = 0;
+    const edited = new Set();
+    const contentObserver = new view.MutationObserver(records => {
+      for (const {target} of records) {
+        const element = target.nodeType === 1 ? target : target.parentElement;
+        if (!element || excluded(element) || element.closest(equations)) continue;
+        for (let item = element; item && item !== card; item = item.parentElement) {
+          if (highlightTargets.has(item)) edited.add(item);
+        }
+      }
+      if (!refreshFrame) refreshFrame = view.requestAnimationFrame(() => {
+        refreshFrame = 0;
+        for (const item of edited) {
+          for (const sentence of sentenceCache.get(item) || []) {
+            if (currentSentence === sentence) currentSentence = undefined;
+            readSentences.delete(sentence);
+          }
+          sentenceCache.delete(item);
+        }
+        if (edited.size && sentenceMode) paintSentences();
+        edited.clear();
+        refreshTargets();
+      });
+    });
+    contentObserver.observe(card,{childList:true,characterData:true,subtree:true});
     view.addEventListener('click',toggleHighlight,true);
     view.addEventListener('keydown',toggleHighlight,true);
     return () => {
+      contentObserver.disconnect();
+      view.cancelAnimationFrame(refreshFrame);
       view.removeEventListener('click',toggleHighlight,true);
       sentenceButton.remove();
       highlights?.delete('nexus-focus-sentence');
