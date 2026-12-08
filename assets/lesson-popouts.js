@@ -802,7 +802,7 @@
       state.footerObjective = undefined;
     }
     const controlsAtBottom = available && !objectiveAtBottom && !state.regentsFocus &&
-      state.verticalPlacement === 'objective' && objectiveBottom() > viewport.top;
+      state.verticalPlacement !== 'standards';
     root.toggleAttribute('data-focus-lesson-controls',controlsAtBottom);
     if (!controlsAtBottom && !objectiveAtBottom) return 0;
     const viewportBounds = state.pane3Slot ? focusPageBounds() : bounds;
@@ -1150,7 +1150,7 @@
     const panels = [state.panel,...document.querySelectorAll('#presentation-toolbar,#nexus-unified-menu'),...document.querySelectorAll(objectiveCards)];
     const studentPane = document.getElementById('student-tools-pane');
     if (studentPane && !studentPane.hidden && !panels.includes(studentPane)) panels.push(studentPane);
-    if (!state.maximized && (state.regentsFocus || state.verticalPlacement !== 'top')) {
+    if (!state.maximized) {
       const rail = visiblePhaseRail();
       const phaseProgress = document.getElementById('objective-phase-progress');
       const updates = document.getElementById('announcement-bar');
