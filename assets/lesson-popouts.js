@@ -1615,6 +1615,14 @@
             button[data-material-focus-toggle][aria-pressed="true"] {
               outline:2px solid var(--site-accent,#377fa9);
             }
+            html body .lesson .nexus-worked-example-heading {
+              margin:.6em 0 .25em;
+              font-size:clamp(18px,3.5vw,25px);font-weight:700;line-height:1.3;
+            }
+            .nexus-worked-example-heading > mark {
+              display:inline-block;padding:.15em .45em;border-radius:4px;
+              background:#fff1a8;color:#173451;
+            }
           `;
           doc.head.append(style);
           contentObserver.observe(doc.body,{childList:true,subtree:true});
@@ -1633,6 +1641,21 @@
         const card = overview?.querySelector('.section-question-card') || overview;
         const actions = card?.querySelector('.heading-controls-panel');
         if (actions) install(actions,card,section,doc);
+        if (card && !card.querySelector(':scope > .nexus-worked-example-heading')) {
+          const title = actions?.parentElement.parentElement ||
+            card.querySelector('.compact-material-title,.im-c-card-heading,header');
+          if (title && title !== card && card.contains(title)) {
+            let row = title;
+            while (row.parentElement !== card) row = row.parentElement;
+            const heading = doc.createElement('h3');
+            heading.className = 'nexus-worked-example-heading';
+            heading.setAttribute('data-reader-skip','');
+            const label = doc.createElement('mark');
+            label.textContent = 'Worked Example';
+            heading.append(label);
+            row.after(heading);
+          }
+        }
         return;
       }
 
