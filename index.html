@@ -5551,6 +5551,12 @@ html body #materials-dialog #material-content-viewport#material-content-viewport
 html body #nexus-overview-framing#nexus-overview-framing #nexus-framing-check:has(#learning-check-prompts:not([hidden]):not([data-lesson-popout-expanded]):not([data-framing-expanded])){width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important;min-height:0!important;overflow:hidden!important;box-sizing:border-box!important}
 html body #nexus-overview-framing#nexus-overview-framing #learning-check-prompts:not([data-lesson-popout-expanded]):not([data-framing-expanded]){width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important;min-height:0!important;overflow:hidden!important;box-sizing:border-box!important;align-self:stretch!important}
 html body #nexus-overview-framing#nexus-overview-framing #learning-check-prompts:not([data-lesson-popout-expanded]):not([data-framing-expanded]) > header{display:flex!important;flex-wrap:wrap!important;justify-content:flex-end!important;gap:3px!important;width:100%!important;min-width:0!important;box-sizing:border-box!important}
+html body #nexus-overview-framing#nexus-overview-framing > :is(.lesson-graph-review,.classroom-image-zoom)
+  :is(.equation-card-heading,.zoom-controls) > strong,
+html body :is(#lesson-graph-review,.lesson-graph-review,.classroom-image-zoom)[data-nexus-focus-window]
+  > :is(.equation-card-heading,.zoom-controls) > strong {
+  flex:none!important;min-width:max-content!important;white-space:nowrap!important;overflow-wrap:normal!important;
+}
 html body #nexus-overview-framing#nexus-overview-framing #learning-check-prompts>header>strong{flex:1 1 100px!important;min-width:0!important;overflow-wrap:anywhere!important}
 html body #nexus-overview-framing#nexus-overview-framing #learning-check-prompts>header>button{flex:0 0 32px!important;width:32px!important;min-width:0!important;max-width:32px!important;padding:3px!important;box-sizing:border-box!important}
 html body #nexus-overview-framing#nexus-overview-framing #learning-check-prompt-text,html body #nexus-overview-framing#nexus-overview-framing #learning-check-prompt-text *{white-space:normal!important;overflow-wrap:anywhere!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
