@@ -1620,16 +1620,16 @@
         const pages = workbookPages?.dataset.warmupPages;
         return pages ? (/^\d+$/.test(pages) ? 'Page ' : 'Pages ') + pages : '';
       }
-      const task = card.querySelector('.lesson-task-title,.im-c-card__heading');
+      const task = card.querySelector('.lesson-task-title') || card.querySelector('.im-c-card__heading');
       const title = task?.textContent.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,'');
       const start = title && starts?.[title];
       return start ? 'Page ' + start : (/^Page \d+$/.test(fallback) ? fallback : '');
     }
 
     function practicePageLabel(card,starts,fallback) {
-      const heading = card.querySelector('.im-c-problem__heading-title,.lesson-task-title')?.cloneNode(true);
+      const heading = (card.querySelector('.im-c-problem__heading-title') || card.querySelector('.lesson-task-title'))?.cloneNode(true);
       heading?.querySelectorAll('[data-reader-skip],button,details').forEach(node => node.remove());
-      const problem = /^Problem\s+(\d+)\b/i.exec(heading?.textContent.trim() || '');
+      const problem = /^Problem\s+(\d+)(?=\s|For|$)/i.exec(heading?.textContent.trim() || '');
       const page = problem && starts?.[Number(problem[1]) - 1];
       return page ? 'Page ' + page : (/^Page \d+$/.test(fallback) ? fallback : '');
     }
