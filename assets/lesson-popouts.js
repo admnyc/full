@@ -1918,6 +1918,11 @@
         badge = heading.ownerDocument.createElement('span');
         badge.className = 'nexus-focus-workbook-page';
         badge.setAttribute('data-reader-skip','');
+        // Some lesson views copy the title without the original stylesheet.
+        badge.style.cssText = 'display:inline-block!important;margin-inline-start:.5em!important;' +
+          'padding:.15em .4em!important;border:1px solid var(--site-border,#91b7c0)!important;' +
+          'border-radius:3px!important;background:var(--site-surface,#fff)!important;' +
+          'font:inherit!important;vertical-align:middle!important;white-space:nowrap!important';
         heading.append(badge);
       }
       if (badge.textContent !== label) badge.textContent = label;
@@ -1997,12 +2002,6 @@
             }
             html body .lesson .compact-material-title.compact-material-title > .pane-ink-tools {
               flex:none!important;flex-wrap:nowrap!important;max-inline-size:none!important;
-            }
-            html body .lesson .nexus-focus-workbook-page.nexus-focus-workbook-page[data-reader-skip] {
-              display:inline-block!important;margin-inline-start:.5em!important;padding:.15em .4em!important;
-              border:1px solid var(--site-border,#91b7c0)!important;border-radius:3px!important;
-              background:var(--site-surface,#fff)!important;font:inherit!important;
-              vertical-align:middle!important;white-space:nowrap!important;
             }
             html body .lesson .nexus-worked-example-heading {
               margin:.6em 0 .25em;
