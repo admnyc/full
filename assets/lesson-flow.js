@@ -3563,7 +3563,7 @@ function inequalitiesAlternativeDocument(){
    '<path stroke-width="3" d="M'+left+' 20H'+right+'"/>'+from+
    '<circle cx="'+right+'" cy="20" r="4" fill="'+endFill+'" stroke-width="2"/></g></svg>';
  }
- const warmup='<section class="answer-card"><h2>Warm-Up · Gasoline in the Tank</h2>'+
+ const warmup='<section class="answer-card im-c-card--lesson" data-lesson-warm-up><h2>Gasoline in the Tank</h2>'+
   '<p>Han is about to mow some lawns in his neighborhood. His lawn mower has a 5-gallon fuel tank. Han is not sure how much gasoline is in the tank, but he knows the tank isn’t full.</p>'+
   '<p>He also knows that the lawn mower uses 0.4 gallon of gasoline per hour of mowing.</p>'+
   '<ol><li>What are all the possible values for <var>x</var>, the number of hours Han can mow without refilling the lawn mower?</li>'+
