@@ -448,6 +448,7 @@
     }
     html body [data-nexus-focus-window] .nexus-focus-titlebar {
       cursor:grab!important;touch-action:none;user-select:none;flex-wrap:wrap!important;
+      background-color:var(--popout-paper,#fff);
     }
     html body [data-nexus-focus-window][data-focus-dragging] .nexus-focus-titlebar {cursor:grabbing!important}
     html body [data-nexus-focus-window] .nexus-focus-sticky {
@@ -990,6 +991,9 @@
       state.placeholderTitle?.classList.add('nexus-focus-image-label');
     }
     installWindowControls(state);
+    if (!material && state.bar !== panel) {
+      state.stopHighlighting = installFocusHighlighting(panel,state.bar);
+    }
     state.controlRestores = [];
     const uniformControls = state.regentsFocus || panel.matches('#calculator-dialog:is(.ti84-only,.desmos-only)') ? [] :
       state.bar.querySelectorAll('.nexus-focus-exit,.nexus-focus-stretch,.heading-controls-menu > summary');
@@ -1028,6 +1032,7 @@
     active = null;
     setPane3Dock(state,false);
     state.stopSizing();
+    state.stopHighlighting?.();
     state.controlRestores?.forEach(restore => restore());
     bar.classList.remove('nexus-focus-titlebar','nexus-focus-sticky');
     state.placeholderTitle?.classList.remove('nexus-focus-image-label');
@@ -1261,19 +1266,20 @@
       html body [data-nexus-focus-card][data-nexus-focus-card] p {
         margin-block:.4em!important;
       }
-      html body [data-nexus-focus-card][data-nexus-focus-card] [data-focus-highlighted] {
-        background-color:var(--focus-reading-mark)!important;
-        box-shadow:0 0 0 3px var(--focus-reading-mark);
-        border-radius:3px;
-      }
-      [data-focus-highlighted="current"] {--focus-reading-mark:#fff1a8}
-      [data-focus-highlighted="read"] {--focus-reading-mark:#d6efd9}
       html body[data-nexus-focus-branch],
       html body [data-nexus-focus-branch][data-nexus-focus-branch] {
         background:#fff!important;border-radius:0!important;
       }
-      html body [data-nexus-focus-card] .nexus-focus-titlebar {
+      html body [data-nexus-focus-branch],
+      html body [data-nexus-focus-card] :has(>.nexus-focus-titlebar) {overflow:visible!important}
+      html:has([data-nexus-focus-card]) {overscroll-behavior-y:contain}
+      html body [data-nexus-focus-card] :is(.nexus-focus-titlebar,.nexus-focus-title-row) {
         position:sticky!important;top:0!important;z-index:206;
+      }
+      html body [data-nexus-focus-card] .nexus-focus-title-row > .nexus-focus-titlebar {
+        position:relative!important;
+      }
+      html body [data-nexus-focus-card] .nexus-focus-titlebar {
         cursor:grab!important;touch-action:none;user-select:none;
         background:#fff;flex-wrap:wrap!important;border-radius:0!important;
         align-items:center!important;justify-content:flex-end!important;
@@ -1304,6 +1310,35 @@
       html body [data-nexus-focus-card] .nexus-focus-stretch svg {width:20px;height:20px;pointer-events:none}
     `;
     doc.head.append(style);
+    const titleRow = material.bar.parentElement.closest('.lesson-worked-controls-row,.closure-title-controls-row');
+    if (card.contains(titleRow)) titleRow.classList.add('nexus-focus-title-row');
+    const stopHighlighting = installFocusHighlighting(card,material.bar);
+    doc.addEventListener('keydown',onEscape);
+    for (const [type,listener] of Object.entries(dragEvents)) doc.addEventListener(type,listener,true);
+    panel.setAttribute('data-nexus-material-focus','');
+    panel.setAttribute('aria-label',title);
+    updateMaterialButtons(material,true);
+    apply(state,{display:'flex','flex-direction':'column',padding:'0',overflow:'hidden',
+      border:'1px solid var(--site-border,#8bbdb5)'});
+    requestAnimationFrame(() => {if (active === state) view.scrollTo(...(resumeScroll ?? [0,0]));});
+    state.restoreMaterial = () => {
+      stopHighlighting?.();
+      titleRow?.classList.remove('nexus-focus-title-row');
+      pageBadge?.remove();
+      doc.removeEventListener('keydown',onEscape);
+      for (const [type,listener] of Object.entries(dragEvents)) doc.removeEventListener(type,listener,true);
+      style.remove();
+      for (const node of branch) node.removeAttribute('data-nexus-focus-branch');
+      card.removeAttribute('data-nexus-focus-card');
+      panel.removeAttribute('data-nexus-material-focus');
+      updateMaterialButtons(material,false);
+      if (materialIsCurrent(material)) view.scrollTo(...scroll);
+    };
+  }
+
+  function installFocusHighlighting(card,bar) {
+    const doc = card.ownerDocument;
+    const view = doc.defaultView;
     const controls = 'a,button,input,select,textarea,summary,[role="button"],[contenteditable="true"]';
     const equations = 'mjx-container,math,[data-equation-preview]';
     const highlightTargets = new Set([...card.querySelectorAll('p,li,' + equations)].filter(item => {
@@ -1311,6 +1346,23 @@
       if (item.matches(equations)) return !item.parentElement.closest(equations);
       return item.textContent.trim() && !(item.matches('p') && item.closest('li'));
     }));
+    if (!highlightTargets.size) return;
+    const style = doc.createElement('style');
+    style.textContent = `
+      [data-focus-highlighted] {
+        background-color:var(--focus-reading-mark)!important;
+        box-shadow:0 0 0 3px var(--focus-reading-mark);
+        border-radius:3px;
+      }
+      [data-focus-highlighted="current"] {--focus-reading-mark:#fff1a8}
+      [data-focus-highlighted="read"] {--focus-reading-mark:#d6efd9}
+      .nexus-focus-titlebar > .nexus-focus-sentence {
+        width:44px;height:44px;flex:none;border:1px solid var(--site-border,#91b7c0);
+        border-radius:6px;background:var(--site-surface,#fff);color:var(--site-ink,#173451);
+        font:20px Arial,sans-serif;cursor:pointer;
+      }
+    `;
+    doc.head.append(style);
     const keyboardTargets = [...highlightTargets].filter(item => !item.hasAttribute('tabindex'));
     for (const item of keyboardTargets) item.tabIndex = 0;
     let currentItem;
@@ -1326,6 +1378,7 @@
     const highlights = view.CSS?.highlights;
     const sentenceButton = doc.createElement('button');
     sentenceButton.type = 'button';
+    sentenceButton.className = 'nexus-focus-sentence';
     sentenceButton.textContent = 'S';
     sentenceButton.title = 'Highlight by sentence · click again for paragraphs';
     sentenceButton.setAttribute('aria-label','Highlight by sentence');
@@ -1430,12 +1483,12 @@
         style.textContent += `::highlight(${readHighlightName(color)}){background:${background};color:#132e42}` +
           `[data-focus-sentence-math="${color}"]{background-color:${background}!important}`;
       }
-      material.bar.append(sentenceButton);
+      bar.insertBefore(sentenceButton,bar.querySelector(':scope>.pane-ink-tools,:scope>.nexus-focus-stretch'));
       sentenceButton.addEventListener('click',() => {
         sentenceMode = !sentenceMode;
         sentenceButton.setAttribute('aria-pressed',String(sentenceMode));
         sentenceButton.style.background = sentenceMode ? '#fff1a8' : '';
-        if (sentenceMode) material.bar.querySelector('.focus-ink-tools > button[aria-pressed="true"]')?.click();
+        if (sentenceMode) bar.querySelector('.pane-ink-tools > button[data-tool][aria-pressed="true"]')?.click();
         for (const item of highlightTargets) item.removeAttribute('data-focus-highlighted');
         currentItem = undefined;
         currentSentence = undefined;
@@ -1474,18 +1527,9 @@
     };
     view.addEventListener('click',toggleHighlight,true);
     view.addEventListener('keydown',toggleHighlight,true);
-    doc.addEventListener('keydown',onEscape);
-    for (const [type,listener] of Object.entries(dragEvents)) doc.addEventListener(type,listener,true);
-    panel.setAttribute('data-nexus-material-focus','');
-    panel.setAttribute('aria-label',title);
-    updateMaterialButtons(material,true);
-    apply(state,{display:'flex','flex-direction':'column',padding:'0',overflow:'hidden',
-      border:'1px solid var(--site-border,#8bbdb5)'});
-    requestAnimationFrame(() => {if (active === state) view.scrollTo(...(resumeScroll ?? [0,0]));});
-    state.restoreMaterial = () => {
+    return () => {
       view.removeEventListener('click',toggleHighlight,true);
       sentenceButton.remove();
-      pageBadge?.remove();
       highlights?.delete('nexus-focus-sentence');
       for (const color of readColors) highlights?.delete(readHighlightName(color));
       clearSentenceEquations();
@@ -1494,14 +1538,7 @@
       for (const item of keyboardTargets) {
         if (!item.hasAttribute('data-equation-preview')) item.removeAttribute('tabindex');
       }
-      doc.removeEventListener('keydown',onEscape);
-      for (const [type,listener] of Object.entries(dragEvents)) doc.removeEventListener(type,listener,true);
       style.remove();
-      for (const node of branch) node.removeAttribute('data-nexus-focus-branch');
-      card.removeAttribute('data-nexus-focus-card');
-      panel.removeAttribute('data-nexus-material-focus');
-      updateMaterialButtons(material,false);
-      if (materialIsCurrent(material)) view.scrollTo(...scroll);
     };
   }
 
