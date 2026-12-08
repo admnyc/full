@@ -400,7 +400,7 @@
   function contentZoomStyles(root) {
     return `
       html body :is(${root},${root} :has(.nexus-focus-titlebar):not(.nexus-focus-titlebar))
-        > :not(.nexus-focus-titlebar,:has(.nexus-focus-titlebar),.nexus-focus-exit,.nexus-focus-stretch,.nexus-focus-resize,canvas,.pane-ink-tools,.spectrum-video-viewport) {
+        > :not(.nexus-focus-titlebar,:has(.nexus-focus-titlebar),.nexus-focus-exit,.nexus-focus-stretch,.nexus-focus-resize,canvas,.pane-ink-tools,.nexus-focus-writing-space,.spectrum-video-viewport) {
         zoom:var(--nexus-focus-content-zoom,1);
       }
     `;
@@ -1313,6 +1313,18 @@
     const titleRow = material.bar.parentElement.closest('.lesson-worked-controls-row,.closure-title-controls-row');
     if (card.contains(titleRow)) titleRow.classList.add('nexus-focus-title-row');
     const stopHighlighting = installFocusHighlighting(card,material.bar);
+    const writingSpace = doc.createElement('div');
+    writingSpace.className = 'nexus-focus-writing-space';
+    writingSpace.setAttribute('aria-hidden','true');
+    writingSpace.style.height = view.innerHeight + 'px';
+    card.append(writingSpace);
+    const extendWritingSpace = () => {
+      const viewport = view.innerHeight;
+      if (writingSpace.getBoundingClientRect().bottom < viewport * 1.5) {
+        writingSpace.style.height = (writingSpace.offsetHeight + viewport) + 'px';
+      }
+    };
+    view.addEventListener('scroll',extendWritingSpace,{passive:true});
     doc.addEventListener('keydown',onEscape);
     for (const [type,listener] of Object.entries(dragEvents)) doc.addEventListener(type,listener,true);
     panel.setAttribute('data-nexus-material-focus','');
@@ -1323,6 +1335,8 @@
     requestAnimationFrame(() => {if (active === state) view.scrollTo(...(resumeScroll ?? [0,0]));});
     state.restoreMaterial = () => {
       stopHighlighting?.();
+      view.removeEventListener('scroll',extendWritingSpace);
+      writingSpace.remove();
       titleRow?.classList.remove('nexus-focus-title-row');
       pageBadge?.remove();
       doc.removeEventListener('keydown',onEscape);
@@ -1615,6 +1629,14 @@
             button[data-material-focus-toggle][aria-pressed="true"] {
               outline:2px solid var(--site-accent,#377fa9);
             }
+            html body .lesson .nexus-worked-example-heading {
+              margin:.6em 0 .25em;
+              font-size:clamp(18px,3.5vw,25px);font-weight:700;line-height:1.3;
+            }
+            .nexus-worked-example-heading > mark {
+              display:inline-block;padding:.15em .45em;border-radius:4px;
+              background:#fff1a8;color:#173451;
+            }
           `;
           doc.head.append(style);
           contentObserver.observe(doc.body,{childList:true,subtree:true});
@@ -1633,6 +1655,21 @@
         const card = overview?.querySelector('.section-question-card') || overview;
         const actions = card?.querySelector('.heading-controls-panel');
         if (actions) install(actions,card,section,doc);
+        if (card && !card.querySelector(':scope > .nexus-worked-example-heading')) {
+          const title = actions?.parentElement.parentElement ||
+            card.querySelector('.compact-material-title,.im-c-card-heading,header');
+          if (title && title !== card && card.contains(title)) {
+            let row = title;
+            while (row.parentElement !== card) row = row.parentElement;
+            const heading = doc.createElement('h3');
+            heading.className = 'nexus-worked-example-heading';
+            heading.setAttribute('data-reader-skip','');
+            const label = doc.createElement('mark');
+            label.textContent = 'Worked Example';
+            heading.append(label);
+            row.after(heading);
+          }
+        }
         return;
       }
 
