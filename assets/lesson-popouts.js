@@ -1281,7 +1281,7 @@
       .nexus-focus-workbook-page {
         display:inline-block;margin-inline-start:.5em;padding:.15em .4em;
         border:1px solid var(--site-border,#91b7c0);border-radius:3px;
-        background:var(--site-surface,#fff);font:600 .62em/1.2 Arial,sans-serif;
+        background:var(--site-surface,#fff);font:inherit;
         vertical-align:middle;white-space:nowrap;
       }
       html body [data-nexus-focus-card] .nexus-focus-titlebar>button {
