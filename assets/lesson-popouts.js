@@ -793,8 +793,7 @@
   function positionLessonControls(state,viewport,bounds) {
     const root = document.documentElement;
     const available = !state.native && !state.minimized;
-    const objectiveAtBottom = available &&
-      (state.maximized || state.pane3Slot || (!state.regentsFocus && state.verticalPlacement === 'top'));
+    const objectiveAtBottom = available && (state.maximized || state.pane3Slot);
     if (objectiveAtBottom) {
       state.footerObjective ||= [...document.querySelectorAll(objectiveCards)].find(visible);
       state.footerObjective?.setAttribute('data-focus-objective-footer','');
@@ -833,8 +832,7 @@
       slot ? left : Math.max(left,Math.min(state.manualLeft ?? center,right - width));
     const controlsHeight = positionLessonControls(state,viewport,bounds);
     viewport.bottom = Math.max(viewport.top + 1,viewport.bottom - controlsHeight);
-    const anchorTop = state.regentsFocus || state.verticalPlacement === 'standards' ? standardsBottom() :
-      state.verticalPlacement === 'top' ? viewport.top : objectiveBottom();
+    const anchorTop = state.regentsFocus || state.verticalPlacement === 'standards' ? standardsBottom() : objectiveBottom();
     const minimumHeight = Math.min(state.minimized ? 54 : 180,viewport.bottom - viewport.top);
     const barHeight = state.bar === state.panel ? 0 : state.bar.getBoundingClientRect().height;
     const compactHeight = Math.min(viewport.bottom - viewport.top,Math.max(54,Math.ceil(barHeight)+4));
