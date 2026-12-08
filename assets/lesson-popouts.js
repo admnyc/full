@@ -2032,8 +2032,9 @@
       const pageText = workbookPages?.querySelector(
         '[data-objective-page="' + pageIndex + '"] .objective-phase-page-text'
       )?.textContent.trim();
-      const pageLabel = section === 'cooldown' ? '(Booklet)' : (/\d/.test(pageText || '') ? pageText : '');
       const workbookLesson = workbookPages?.dataset.workbookLesson;
+      const bookletPage = workbookLesson === 'Algebra 1|4|3' ? 'Page 13 (Booklet)' : '(Booklet)';
+      const pageLabel = section === 'cooldown' ? bookletPage : (/\d/.test(pageText || '') ? pageText : '');
       const starts = window.nexusWorkbookStarts?.[workbookLesson];
 
       if (section === 'summary') {
