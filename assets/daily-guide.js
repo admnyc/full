@@ -14,6 +14,17 @@ const confirmed={
 };
 let entries=confirmed,applying=false,manual=false,userDate=false,mounted=false,requested=true;
 let mode='guide';try{mode=localStorage.getItem('nexus-lesson-selection-mode')||'guide';}catch{}
+const handoffPreference='nexus-andrew-period-handoffs-v1';
+const handoffSession='nexus-last-period-handoff-v1';
+const andrewHandoffs={
+ 'Period 2':['Period 3','Algebra 2'],
+ 'Period 3':['Period 4','Algebra 1'],
+ 'Period 4':['Period 5','Algebra 2'],
+ 'Period 5':['Period 8','Algebra 1']
+};
+let handoffsEnabled=false,lastHandoff='';
+try{handoffsEnabled=localStorage.getItem(handoffPreference)==='true';}catch{}
+try{lastHandoff=sessionStorage.getItem(handoffSession)||'';}catch{}
 const query=new URL(location.href).searchParams;
 const newYorkDate=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 function parseCSV(text){
@@ -90,7 +101,35 @@ function mount(){
    if(lesson.value!==target.lesson){lesson.value=target.lesson;lesson.dispatchEvent(new Event('change',{bubbles:true}));}
    choices.value=String(item.lessons.indexOf(target));trackURL(true);
    try{localStorage.setItem(key,signature);}catch{}
+   return true;
   }finally{applying=false;requested=false;}
+ }
+ function switchAtBell(){
+  const clock=window.nexusMorningClock;
+  if(!handoffsEnabled||mode!=='guide'||applying||clock?.lessonMode!=='regular'||
+     date.value!==clock.date||!clock.passing)return;
+  const from=clock.passing.previous;
+  const handoff=andrewHandoffs[from];
+  if(!handoff)return;
+  const [nextPeriod,nextCourse]=handoff;
+  const bellKey=clock.date+'|'+from;
+  const nextLesson=entries[clock.date]?.[nextCourse]?.lessons[0];
+  if(lastHandoff===bellKey||!nextLesson)return;
+  const nextUnit=NEXUS_LESSON_CATALOG.PUBLIC_CATALOG[nextCourse]?.find(item=>String(item.number)===nextLesson.unit);
+  if(!nextUnit?.lessons.some(item=>String(item.number)===nextLesson.lesson))return;
+  applying=true;
+  try{
+   if(course.value!==nextCourse){
+    course.value=nextCourse;
+    course.dispatchEvent(new Event('change',{bubbles:true}));
+   }
+  }finally{applying=false;}
+  manual=false;requested=false;choices.value='0';
+  if(!apply(true))return;
+  window.nexusShowLessonOverview?.();
+  lastHandoff=bellKey;
+  try{sessionStorage.setItem(handoffSession,bellKey);}catch{}
+  status.textContent=nextPeriod+' · '+nextCourse+' loaded. '+status.textContent;
  }
  async function refresh(force=false){
   retry.disabled=true;
@@ -111,11 +150,22 @@ function mount(){
  retry.addEventListener('click',()=>{setMode('guide');manual=false;refresh(true);});
 
  function setMode(value){mode=value;try{localStorage.setItem('nexus-lesson-selection-mode',mode);}catch{}syncSettings();}
- function syncSettings(){const root=document.getElementById('teacher-guide-calendar-settings');if(!root)return;root.querySelector('[data-guide-mode]').value=mode;root.querySelector('[data-guide-date]').value=date.value;root.querySelector('[data-guide-course]').value=course.value;root.querySelector('[data-guide-status]').textContent=mode==='manual'?'Manual selection is active. Use Course, Unit, and Lesson to choose any lesson.':status.textContent;root.querySelector('[data-guide-date]').disabled=mode==='manual';}
+ function syncSettings(){const root=document.getElementById('teacher-guide-calendar-settings');if(!root)return;root.querySelector('[data-guide-mode]').value=mode;root.querySelector('[data-guide-date]').value=date.value;root.querySelector('[data-guide-course]').value=course.value;root.querySelector('[data-andrew-handoffs]').checked=handoffsEnabled;root.querySelector('[data-guide-status]').textContent=mode==='manual'?'Manual selection is active. Use Course, Unit, and Lesson to choose any lesson.':status.textContent;root.querySelector('[data-guide-date]').disabled=mode==='manual';}
  function installSettings(){
   const dialog=document.getElementById('classroom-settings-panel');if(!dialog||!dialog.open||dialog.querySelector('#teacher-guide-calendar-settings'))return;
   const field=document.createElement('fieldset');field.id='teacher-guide-calendar-settings';
   field.innerHTML='<legend>Teacher Guide calendar</legend><label>Lesson selection<select data-guide-mode><option value="guide">Teacher Guide date</option><option value="manual">Manual lesson</option></select></label><label>Course<select data-guide-course></select></label><label>Lesson date<input data-guide-date type="date"></label><small role="status" data-guide-status></small><button type="button" data-guide-refresh>Refresh Teacher Guide</button><p><a target="_blank" rel="noopener" href="'+sourceURL+'">Open Teacher Guide ↗</a></p><small>You can also choose any lesson using the Course, Unit, and Lesson selectors.</small>';
+  const handoffLabel=document.createElement('label');
+  const handoffToggle=document.createElement('input');
+  handoffToggle.type='checkbox';handoffToggle.setAttribute('data-andrew-handoffs','');
+  handoffToggle.onchange=()=>{
+   handoffsEnabled=handoffToggle.checked;
+   try{localStorage.setItem(handoffPreference,String(handoffsEnabled));}catch{}
+  };
+  handoffLabel.append(handoffToggle,' Switch at the bell for Andrew’s schedule');
+  const handoffHelp=document.createElement('small');
+  handoffHelp.textContent='Saved in this browser profile. Uses today’s Teacher Guide lesson.';
+  field.append(handoffLabel,handoffHelp);
   for(const o of course.options)field.querySelector('[data-guide-course]').add(new Option(o.text,o.value));
   dialog.querySelector('header')?.after(field);if(!field.isConnected)dialog.append(field);
   field.querySelector('[data-guide-mode]').onchange=e=>{setMode(e.target.value);manual=mode==='manual';if(!manual){requested=false;apply(true);}syncSettings();};
@@ -124,14 +174,20 @@ function mount(){
   field.querySelector('[data-guide-refresh]').onclick=()=>{setMode('guide');manual=false;refresh(true).then(syncSettings);};
   syncSettings();
  }
- const calendarCSS=document.createElement('style');calendarCSS.textContent='#teacher-guide-calendar-settings{min-width:0;margin:12px 0;padding:10px;border:1px solid #91b7ad;border-radius:7px;font:14px/1.4 Arial}#teacher-guide-calendar-settings legend{font-weight:bold}#teacher-guide-calendar-settings label{display:block;margin:8px 0}#teacher-guide-calendar-settings :is(select,input){display:block;box-sizing:border-box;width:100%;min-width:0;padding:8px;font:inherit}#teacher-guide-calendar-settings small{display:block;white-space:normal}#teacher-guide-calendar-settings button{margin-top:8px;padding:8px;font:inherit}';document.head.append(calendarCSS);
+ const calendarCSS=document.createElement('style');calendarCSS.textContent='#teacher-guide-calendar-settings{min-width:0;margin:12px 0;padding:10px;border:1px solid #91b7ad;border-radius:7px;font:14px/1.4 Arial}#teacher-guide-calendar-settings legend{font-weight:bold}#teacher-guide-calendar-settings label{display:block;margin:8px 0}#teacher-guide-calendar-settings :is(select,input[type="date"]){display:block;box-sizing:border-box;width:100%;min-width:0;padding:8px;font:inherit}#teacher-guide-calendar-settings small{display:block;white-space:normal}#teacher-guide-calendar-settings button{margin-top:8px;padding:8px;font:inherit}';document.head.append(calendarCSS);
  const settingsDialog=document.getElementById('classroom-settings-panel');if(settingsDialog)new MutationObserver(()=>{installSettings();}).observe(settingsDialog,{attributes:true,attributeFilter:['open'],childList:true});
+ window.addEventListener('storage',event=>{
+  if(event.key!==handoffPreference)return;
+  handoffsEnabled=event.newValue==='true';
+  syncSettings();
+ });
  new MutationObserver(syncSettings).observe(status,{childList:true});
  for(const el of [date,course])el.addEventListener('change',syncSettings);
  installSettings();
  const wanted=query.get('course');if(['Algebra 1','Algebra 2','Geometry'].includes(wanted)&&course.value!==wanted){applying=true;course.value=wanted;course.dispatchEvent(new Event('change',{bubbles:true}));applying=false;}
  apply(query.get('guide')==='1');
  if(window.requestIdleCallback)requestIdleCallback(()=>refresh(false),{timeout:3000});else setTimeout(()=>refresh(false),750);
+ setInterval(switchAtBell,1000);
  setInterval(()=>{if(!userDate&&!query.has('date')&&date.value!==newYorkDate()){date.value=newYorkDate();manual=false;apply(true);refresh(false);}},60000);
  return true;
 }
