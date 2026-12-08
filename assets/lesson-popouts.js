@@ -470,9 +470,24 @@
     }
     .nexus-focus-resize svg {width:100%;height:100%;pointer-events:none}
     html body [data-nexus-focus-window] > .floating-resize-grip {display:none!important}
+    html body :is(#learning-header#learning-header,#objective-side-slot#objective-side-slot)
+      .header-objective-copy[data-focus-objective-footer] {
+      position:fixed!important;inset:auto var(--focus-controls-right) var(--focus-controls-bottom) var(--focus-controls-left)!important;
+      width:auto!important;max-width:none!important;margin:0!important;z-index:2202!important;
+    }
+    html[data-focus-lesson-controls] body :is(
+      #objective-phase-progress#objective-phase-progress#objective-phase-progress,
+      #announcement-bar#announcement-bar#announcement-bar
+    ) {
+      position:fixed!important;inset:auto var(--focus-controls-right) var(--focus-controls-bottom) var(--focus-controls-left)!important;
+      width:auto!important;max-width:none!important;margin:0!important;z-index:2201!important;
+    }
+    html[data-focus-lesson-controls] body #objective-phase-progress#objective-phase-progress#objective-phase-progress {
+      bottom:calc(var(--focus-controls-bottom) + var(--focus-updates-height,0px))!important;
+    }
     html body [data-nexus-focus-window]::backdrop {
       background:var(--site-tint,#e1f5ef)!important;touch-action:none;
-      inset:var(--focus-backdrop-top,0px) var(--focus-backdrop-right,0px) 0 var(--focus-backdrop-left,0px);
+      inset:var(--focus-backdrop-top,0px) var(--focus-backdrop-right,0px) var(--focus-backdrop-bottom,0px) var(--focus-backdrop-left,0px);
     }
     html body [data-nexus-focus-window]:not(:modal)::backdrop,
     html body #student-tools-pane[data-focus-companion]::backdrop {
@@ -695,8 +710,10 @@
     return focusPlacements[(current+1)%focusPlacements.length];
   }
 
+  const objectiveCards = '#learning-header .header-objective-copy,#objective-side-slot .header-objective-copy';
+
   function objectiveBottom() {
-    const cards = document.querySelectorAll('#learning-header .header-objective-copy,#objective-side-slot .header-objective-copy');
+    const cards = document.querySelectorAll(objectiveCards);
     for (const card of cards) {
       if (!visible(card)) continue;
       const bounds = card.getBoundingClientRect();
@@ -773,6 +790,35 @@
     return {top,bottom};
   }
 
+  function positionLessonControls(state,viewport,bounds) {
+    const root = document.documentElement;
+    const available = !state.native && !state.minimized;
+    const objectiveAtBottom = available &&
+      (state.maximized || state.pane3Slot || (!state.regentsFocus && state.verticalPlacement === 'top'));
+    if (objectiveAtBottom) {
+      state.footerObjective ||= [...document.querySelectorAll(objectiveCards)].find(visible);
+      state.footerObjective?.setAttribute('data-focus-objective-footer','');
+    } else {
+      state.footerObjective?.removeAttribute('data-focus-objective-footer');
+      state.footerObjective = undefined;
+    }
+    const controlsAtBottom = available && !objectiveAtBottom && !state.regentsFocus &&
+      state.verticalPlacement === 'objective' && objectiveBottom() > viewport.top;
+    root.toggleAttribute('data-focus-lesson-controls',controlsAtBottom);
+    if (!controlsAtBottom && !objectiveAtBottom) return 0;
+    const viewportBounds = state.pane3Slot ? focusPageBounds() : bounds;
+    const visibleHeight = node => node && visible(node) ? Math.ceil(node.getBoundingClientRect().height) : 0;
+    root.style.setProperty('--focus-controls-left',viewportBounds.left+'px');
+    root.style.setProperty('--focus-controls-right',(innerWidth-viewportBounds.right)+'px');
+    root.style.setProperty('--focus-controls-bottom',Math.max(0,innerHeight-viewport.bottom-8)+'px');
+    if (objectiveAtBottom) return visibleHeight(state.footerObjective);
+    const progress = document.getElementById('objective-phase-progress');
+    const updates = document.getElementById('announcement-bar');
+    const updatesHeight = visibleHeight(updates);
+    root.style.setProperty('--focus-updates-height',updatesHeight+'px');
+    return updatesHeight + visibleHeight(progress);
+  }
+
   function position(state, top) {
     const viewport = focusViewportBounds();
     const slot = !state.maximized && !state.minimized ? state.pane3Slot?.getBoundingClientRect() : null;
@@ -785,6 +831,8 @@
     const center = (left + right - width) / 2;
     const x = state.maximized || state.minimized ? center :
       slot ? left : Math.max(left,Math.min(state.manualLeft ?? center,right - width));
+    const controlsHeight = positionLessonControls(state,viewport,bounds);
+    viewport.bottom = Math.max(viewport.top + 1,viewport.bottom - controlsHeight);
     const anchorTop = state.regentsFocus || state.verticalPlacement === 'standards' ? standardsBottom() :
       state.verticalPlacement === 'top' ? viewport.top : objectiveBottom();
     const minimumHeight = Math.min(state.minimized ? 54 : 180,viewport.bottom - viewport.top);
@@ -799,7 +847,8 @@
     const backdrop = {
       '--focus-backdrop-top':Math.max(0,anchorTop)+'px',
       '--focus-backdrop-left':bounds.left+'px',
-      '--focus-backdrop-right':(innerWidth - bounds.right)+'px'
+      '--focus-backdrop-right':(innerWidth - bounds.right)+'px',
+      '--focus-backdrop-bottom':controlsHeight+'px'
     };
     for (const [name,value] of Object.entries(backdrop)) document.documentElement.style.setProperty(name,value);
     apply(state,{position:'fixed',left:x+'px',top:y+'px',right:'auto',bottom:'auto',margin:'0',transform:'none',
@@ -1044,6 +1093,7 @@
         }
       }
       position(state);
+      lockBackground(state);
       state.updateRegentsSize?.();
     });
   }
@@ -1099,14 +1149,16 @@
     }
     document.documentElement.classList.add('nexus-popout-page-locked');
     if (state.native) return;
-    const panels = [state.panel,...document.querySelectorAll('#presentation-toolbar,#nexus-unified-menu')];
+    const panels = [state.panel,...document.querySelectorAll('#presentation-toolbar,#nexus-unified-menu'),...document.querySelectorAll(objectiveCards)];
     const studentPane = document.getElementById('student-tools-pane');
     if (studentPane && !studentPane.hidden && !panels.includes(studentPane)) panels.push(studentPane);
-    if (state.regentsFocus) {
+    if (!state.maximized && (state.regentsFocus || state.verticalPlacement !== 'top')) {
       const rail = visiblePhaseRail();
       const phaseProgress = document.getElementById('objective-phase-progress');
+      const updates = document.getElementById('announcement-bar');
       if (rail) panels.push(rail);
       if (phaseProgress) panels.push(phaseProgress);
+      if (updates) panels.push(updates);
     }
     if (state.panel.id !== 'calculator-dialog') {
       for (const tool of document.querySelectorAll(calculatorControls)) {
@@ -1295,7 +1347,13 @@
     restoreAttribute(panel,'role',state.role);
     restoreAttribute(panel,'tabindex',state.tabindex);
     unlockBackground();
-    for (const edge of ['top','left','right']) document.documentElement.style.removeProperty('--focus-backdrop-'+edge);
+    const root = document.documentElement;
+    state.footerObjective?.removeAttribute('data-focus-objective-footer');
+    root.removeAttribute('data-focus-lesson-controls');
+    for (const edge of ['top','left','right','bottom']) root.style.removeProperty('--focus-backdrop-'+edge);
+    for (const property of ['--focus-controls-left','--focus-controls-right','--focus-controls-bottom','--focus-updates-height']) {
+      root.style.removeProperty(property);
+    }
   }
 
   function sync() {
