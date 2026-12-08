@@ -664,9 +664,9 @@
 
   window.focusNexusLessonAnimation = (panel,doc) => {
     if (active?.material?.doc !== doc || !panel.matches(animationPanels) || panel.hidden) return;
-    const {preferredWidth,preferredHeight,manualTop,manualLeft,alignBelowObjective,pane3Slot} = active;
+    const {preferredWidth,preferredHeight,manualTop,manualLeft,verticalPlacement,pane3Slot} = active;
     const view = doc.defaultView;
-    focused.resume = {preferredWidth,preferredHeight,manualTop,manualLeft,alignBelowObjective,docked:Boolean(pane3Slot),
+    focused.resume = {preferredWidth,preferredHeight,manualTop,manualLeft,verticalPlacement,docked:Boolean(pane3Slot),
       top:active.panel.getBoundingClientRect().top,scroll:[view.scrollX,view.scrollY]};
     focused = {panel,returnTo:focused};
     sync();
@@ -684,14 +684,24 @@
     }
   }
 
+  const focusPlacements = [
+    {id:'objective',label:'Align below objective',icon:'M4 5h16M12 9v10m-5-5 5 5 5-5'},
+    {id:'top',label:'Stretch to top of screen',icon:'M4 4h16M12 20V8m-5 5 5-5 5 5'},
+    {id:'standards',label:'Align below standards',icon:'M4 4h16M4 8h16M12 11v9m-5-5 5 5 5-5'}
+  ];
+
+  function nextFocusPlacement(state) {
+    const current = focusPlacements.findIndex(item => item.id === state.verticalPlacement);
+    return focusPlacements[(current+1)%focusPlacements.length];
+  }
+
   function objectiveBottom() {
     const cards = document.querySelectorAll('#learning-header .header-objective-copy,#objective-side-slot .header-objective-copy');
     for (const card of cards) {
       if (!visible(card)) continue;
       const bounds = card.getBoundingClientRect();
       if (bounds.bottom <= 0 || bounds.top >= innerHeight / 2) continue;
-      const headlines = document.querySelector('html[data-headlines-placement="below"] main.shell > #announcement-bar');
-      return headlines && visible(headlines) ? Math.max(bounds.bottom,headlines.getBoundingClientRect().bottom) : bounds.bottom;
+      return bounds.bottom;
     }
     return 0;
   }
@@ -701,12 +711,9 @@
     return rail && visible(rail) ? rail : null;
   }
 
-  function regentsFocusTop() {
-    const chrome = document.querySelectorAll(
-      '#learning-header .header-objective-copy,#objective-side-slot .header-objective-copy,' +
-      '#announcement-bar,#objective-phase-progress'
-    );
-    return Math.max(0,...[...chrome].filter(visible).map(node=>node.getBoundingClientRect().bottom));
+  function standardsBottom() {
+    const chrome = document.querySelectorAll('#announcement-bar,#objective-phase-progress');
+    return Math.max(objectiveBottom(),...[...chrome].filter(visible).map(node=>node.getBoundingClientRect().bottom));
   }
 
   function focusPageBounds() {
@@ -778,13 +785,13 @@
     const center = (left + right - width) / 2;
     const x = state.maximized || state.minimized ? center :
       slot ? left : Math.max(left,Math.min(state.manualLeft ?? center,right - width));
-    const anchorTop = state.regentsFocus ? regentsFocusTop() : objectiveBottom();
+    const anchorTop = state.regentsFocus || state.verticalPlacement === 'standards' ? standardsBottom() :
+      state.verticalPlacement === 'top' ? viewport.top : objectiveBottom();
     const minimumHeight = Math.min(state.minimized ? 54 : 180,viewport.bottom - viewport.top);
     const barHeight = state.bar === state.panel ? 0 : state.bar.getBoundingClientRect().height;
     const compactHeight = Math.min(viewport.bottom - viewport.top,Math.max(54,Math.ceil(barHeight)+4));
     const requestedTop = state.minimized ? viewport.bottom - compactHeight :
-      slot || state.maximized ? viewport.top : state.regentsFocus ? anchorTop :
-      top ?? (state.alignBelowObjective ? anchorTop : viewport.top);
+      slot || state.maximized ? viewport.top : top ?? anchorTop;
     const y = Math.max(viewport.top,Math.min(requestedTop,viewport.bottom - minimumHeight));
     const availableHeight = viewport.bottom - y;
     const height = slot || state.maximized || state.minimized ? availableHeight :
@@ -802,11 +809,14 @@
       ...backdrop});
     state.resizeHandle.style.left = (x + width) + 'px';
     state.resizeHandle.style.top = (y + height) + 'px';
-    const stretched = height === availableHeight && (state.regentsFocus || y === viewport.top);
-    state.stretch.setAttribute('aria-pressed',String(state.regentsFocus ? Boolean(state.fitRegentsQuestion) : stretched));
-    state.stretch.title = state.regentsFocus ?
-      (state.fitRegentsQuestion ? 'Restore Regents question size' : 'Fit Regents question to Focus window') :
-      stretched ? 'Align below objective' : 'Stretch to top of screen';
+    if (state.regentsFocus) {
+      state.stretch.setAttribute('aria-pressed',String(Boolean(state.fitRegentsQuestion)));
+      state.stretch.title = state.fitRegentsQuestion ? 'Restore Regents question size' : 'Fit Regents question to Focus window';
+    } else {
+      const next = nextFocusPlacement(state);
+      state.stretch.title = next.label;
+      state.stretch.querySelector('path').setAttribute('d',next.icon);
+    }
     state.stretch.setAttribute('aria-label',state.stretch.title);
   }
 
@@ -1021,10 +1031,18 @@
     bar.insertBefore(button,state.material?.button || firstControl);
     state.stretch = button;
     button.addEventListener('click',() => {
-      if (state.regentsFocus) state.fitRegentsQuestion = !state.fitRegentsQuestion;
-      else state.alignBelowObjective = button.getAttribute('aria-pressed') === 'true';
       state.preferredHeight = undefined;
       state.manualTop = false;
+      if (state.regentsFocus) {
+        state.fitRegentsQuestion = !state.fitRegentsQuestion;
+      } else {
+        state.verticalPlacement = nextFocusPlacement(state).id;
+        setPane3Dock(state,false);
+        if (state.maximized) {
+          setFocusWindowSize(state,false,false);
+          return;
+        }
+      }
       position(state);
       state.updateRegentsSize?.();
     });
@@ -1152,7 +1170,7 @@
     if (resume) delete request.resume;
     const state = {panel,native:nativeModal(panel),button:controls.get(panel),geometry:new Map(),drag:null,material,
       regentsFocus:panel.id === 'nysed-regents-resources'};
-    state.alignBelowObjective = resume?.alignBelowObjective ?? state.native;
+    state.verticalPlacement = resume?.verticalPlacement ?? 'objective';
     active = state;
     const {display,overflow} = getComputedStyle(panel);
     if (resume) {
