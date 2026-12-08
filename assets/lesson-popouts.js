@@ -449,6 +449,9 @@
     [data-nexus-focus-minimized]:not([data-nexus-material-focus]) .nexus-focus-titlebar {
       position:absolute!important;inset:0 0 auto!important;width:100%!important;box-sizing:border-box!important;
     }
+    html body #nysed-regents-resources[data-nexus-focus-window] .nexus-focus-titlebar .pane-ink-tools {
+      flex:0 0 max-content!important;min-width:max-content!important;justify-content:flex-start!important;
+    }
     html body #nysed-regents-resources[data-nexus-focus-window] > #regents-resource-body {
       min-height:0;overscroll-behavior:contain;
     }
