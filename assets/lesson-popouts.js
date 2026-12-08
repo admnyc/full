@@ -400,7 +400,7 @@
   function contentZoomStyles(root) {
     return `
       html body :is(${root},${root} :has(.nexus-focus-titlebar):not(.nexus-focus-titlebar))
-        > :not(.nexus-focus-titlebar,:has(.nexus-focus-titlebar),.nexus-focus-exit,.nexus-focus-stretch,.nexus-focus-resize,canvas,.pane-ink-tools,.spectrum-video-viewport) {
+        > :not(.nexus-focus-titlebar,:has(.nexus-focus-titlebar),.nexus-focus-exit,.nexus-focus-stretch,.nexus-focus-resize,canvas,.pane-ink-tools,.nexus-focus-writing-space,.spectrum-video-viewport) {
         zoom:var(--nexus-focus-content-zoom,1);
       }
     `;
@@ -1313,6 +1313,18 @@
     const titleRow = material.bar.parentElement.closest('.lesson-worked-controls-row,.closure-title-controls-row');
     if (card.contains(titleRow)) titleRow.classList.add('nexus-focus-title-row');
     const stopHighlighting = installFocusHighlighting(card,material.bar);
+    const writingSpace = doc.createElement('div');
+    writingSpace.className = 'nexus-focus-writing-space';
+    writingSpace.setAttribute('aria-hidden','true');
+    writingSpace.style.height = view.innerHeight + 'px';
+    card.append(writingSpace);
+    const extendWritingSpace = () => {
+      const viewport = view.innerHeight;
+      if (writingSpace.getBoundingClientRect().bottom < viewport * 1.5) {
+        writingSpace.style.height = (writingSpace.offsetHeight + viewport) + 'px';
+      }
+    };
+    view.addEventListener('scroll',extendWritingSpace,{passive:true});
     doc.addEventListener('keydown',onEscape);
     for (const [type,listener] of Object.entries(dragEvents)) doc.addEventListener(type,listener,true);
     panel.setAttribute('data-nexus-material-focus','');
@@ -1323,6 +1335,8 @@
     requestAnimationFrame(() => {if (active === state) view.scrollTo(...(resumeScroll ?? [0,0]));});
     state.restoreMaterial = () => {
       stopHighlighting?.();
+      view.removeEventListener('scroll',extendWritingSpace);
+      writingSpace.remove();
       titleRow?.classList.remove('nexus-focus-title-row');
       pageBadge?.remove();
       doc.removeEventListener('keydown',onEscape);
