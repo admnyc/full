@@ -708,7 +708,7 @@
       }
       const color = document.createElement('select');
       color.setAttribute('aria-label','Ink color');
-      for (const [label,value] of [['Blue','#0954be'],['Red','#c11930'],['Yellow','#f4c718'],['Green','#087c58'],['Purple','#6a34bb'],['Pink','#d82882'],['Orange','#e77716'],['Black','#152237']]) {
+      for (const [label,value] of [['Blue','#174ba0'],['Red','#d82532'],['Yellow','#b88600']]) {
         color.add(new Option(label,value));
       }
 
