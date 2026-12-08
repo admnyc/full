@@ -293,7 +293,7 @@
   const columnTwo = '#nexus-overview-framing > :is(section,dialog,[data-lesson-dock]),' +
     '#nexus-overview-framing #learning-check-prompts,[data-popout-placement="column2"]';
   const focusPanels = columnTwo + ',' +
-    'section[id^="nexus-framing-"][data-nexus-focus-window]';
+    'section[id^="nexus-framing-"][data-nexus-focus-window],#student-tools-pane[data-nexus-focus-window]';
   const fullscreen = '[data-regents-screen],[data-equation-maximized],[data-image-expanded],' +
     '[data-visual-expanded],.illustrated-fullscreen,[data-lesson-popout-expanded]';
   const animationPanels = '#passage-animation-panel,#box-construction-animation';
@@ -540,6 +540,10 @@
   let active;
   let studentCompanion;
   let queued = false;
+
+  function isPopoverOpen(panel) {
+    return typeof panel.showPopover === 'function' && panel.matches(':popover-open');
+  }
 
   function nativeModal(panel) {
     return panel.matches(':modal');
@@ -835,7 +839,7 @@
     const {panel, closer} = state;
     if (closer?.isConnected) closer.click();
     else if (panel.tagName === 'DIALOG') panel.close();
-    else if (panel.matches(':popover-open') && !state.addedPopover) panel.hidePopover();
+    else if (isPopoverOpen(panel) && !state.addedPopover) panel.hidePopover();
     else panel.hidden = true;
   }
 
@@ -923,10 +927,10 @@
     document.documentElement.classList.remove('nexus-popout-page-locked');
   }
 
-  function liftFramingCard(state) {
+  function liftFocusPanel(state) {
     const {panel} = state;
-    if (!panel.matches('#nexus-overview-framing > section[id^="nexus-framing-"]') ||
-        panel.matches(':popover-open')) return;
+    const canLift = panel.matches('#nexus-overview-framing > section[id^="nexus-framing-"],#student-tools-pane');
+    if (!canLift || panel.parentElement === document.body || isPopoverOpen(panel)) return;
     // Without a top-layer popover, the scrolling column can clip the Focus window.
     const parent = panel.parentNode;
     const next = panel.nextSibling;
@@ -939,7 +943,7 @@
     };
     host.append(panel);
     apply(state,appearance);
-    state.restoreFramingCard = () => parent.insertBefore(panel,next?.parentNode === parent ? next : null);
+    state.restoreFocusPanel = () => parent.insertBefore(panel,next?.parentNode === parent ? next : null);
   }
 
   function activate(panel) {
@@ -965,13 +969,13 @@
     panel.setAttribute('data-nexus-focus-window','');
     if (!state.native) {
       // A manual popover enters the browser's top layer without reparenting its controls.
-      if (!panel.matches(':popover-open') && typeof panel.showPopover === 'function') {
+      if (typeof panel.showPopover === 'function' && !isPopoverOpen(panel)) {
         state.originalPopover = panel.getAttribute('popover');
         panel.setAttribute('popover','manual');
         try { panel.showPopover(); state.addedPopover = true; }
         catch { restoreAttribute(panel,'popover',state.originalPopover); }
       }
-      liftFramingCard(state);
+      liftFocusPanel(state);
       if (panel.tagName !== 'DIALOG') panel.setAttribute('role','dialog');
       panel.removeAttribute('aria-modal');
       apply(state,{
@@ -1050,10 +1054,10 @@
       if (panel.style.getPropertyValue(name) === applied) panel.style.setProperty(name,value,priority);
     }
     if (state.addedPopover) {
-      if (panel.matches(':popover-open')) panel.hidePopover();
+      if (isPopoverOpen(panel)) panel.hidePopover();
       restoreAttribute(panel,'popover',state.originalPopover);
     }
-    state.restoreFramingCard?.();
+    state.restoreFocusPanel?.();
     restoreAttribute(panel,'aria-modal',state.modal);
     restoreAttribute(panel,'aria-label',state.label);
     restoreAttribute(panel,'role',state.role);
@@ -1580,7 +1584,7 @@
         const bar = menu.parentElement;
         const material = {frame,card:currentCard,doc,section,trigger:button,button,bar,title:materialTitle(currentCard,section)};
         if (!materialIsCurrent(material)) return;
-        if (actions.matches(':popover-open')) actions.hidePopover();
+        if (isPopoverOpen(actions)) actions.hidePopover();
         menu.open = false;
         if (focused?.material?.card === currentCard) leaveFocus();
         else {
