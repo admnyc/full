@@ -426,6 +426,7 @@ function contentDocument(section,url){
    gasoline.dataset.lessonWarmUp='';
    phaseLabel.textContent='Warm-up';
    dinner.remove();
+   gasoline.insertAdjacentHTML('afterend',intervalNotationActivity());
    markup=activity.innerHTML;
   }
  }
@@ -2306,7 +2307,9 @@ function installLessonMinimizeControls(doc){
   doc.head.append(style);
  }
  const cards=doc.querySelectorAll(activity?'main.lesson>.im-c-card--lesson,main.lesson>.im-c-card--problem':'.im-c-card--problem');
+ let activityNumber=0;
  for(const [index,card] of [...cards].entries()){
+  const activityId=card.id==='interval-notation-activity'?card.id:++activityNumber;
   if(card.querySelector('.practice-problem-minimize'))continue;
   const standardHeading=card.querySelector('.im-c-problem__heading-title,.im-c-card-heading__title');
   let heading=standardHeading;
@@ -2323,7 +2326,7 @@ function installLessonMinimizeControls(doc){
   const problemNumber=heading.firstChild?.textContent.match(/Problem\s+(\d+)/i)?.[1]||index+1;
   const label=activity?[...heading.childNodes].filter(node=>!node.matches?.('button,.heading-controls-menu')).map(node=>node.textContent).join(' ').replace(/\s+/g,' ').trim()||'Activity card '+(index+1):'Problem '+problemNumber;
   const bucket=activity?'minimized-activities':'minimized-problems';
-  const id=[source,key(),activity?index+1:problemNumber].join('|');
+  const id=[source,key(),activity?activityId:problemNumber].join('|');
   if(activity)heading.dataset.activityMinimizeHeading='';
   for(let header=heading;header!==card;header=header.parentElement)header.dataset.keepProblemHeading='';
   const button=doc.createElement('button');
@@ -3564,7 +3567,7 @@ function inequalitiesActivityTemplate(){
  template.innerHTML=CONTENT_ONLY['Algebra 1|4|3']?.activity||'';
  return template;
 }
-function inequalitiesAlternativeDocument(){
+function intervalNotationActivity(){
  const x=value=>26+(value+10)*23;
  const ticks=Array.from({length:21},(_,i)=>{
   const value=i-10;
@@ -3580,9 +3583,7 @@ function inequalitiesAlternativeDocument(){
    '<path stroke-width="3" d="M'+left+' 20H'+right+'"/>'+from+
    '<circle cx="'+right+'" cy="20" r="4" fill="'+endFill+'" stroke-width="2"/></g></svg>';
  }
- const dinner=inequalitiesActivityTemplate().content.querySelector('#activity-1');
- const warmup=dinner?.outerHTML||'';
- const matching='<section class="answer-card"><h2>Activity · Interval Notation</h2>'+
+ const matching='<h3>Interval Notation</h3>'+
   '<p>Match each graph, inequality, or description with an interval that describes the same values. For any graph, inequality, or description without a matching interval, write one.</p>'+
   '<div class="interval-matching"><ol type="A">'+
   '<li>All numbers greater than or equal to −5</li><li>All numbers greater than −5 and less than 8</li>'+
@@ -3590,13 +3591,17 @@ function inequalitiesAlternativeDocument(){
   '<li>'+numberLine(-5,8,true,'Open point at −5 and closed point at 8, connected by a segment')+'</li>'+
   '<li>'+numberLine(null,-5,true,'Closed point at −5 with a ray extending to the left')+'</li>'+
   '<li>'+numberLine(null,8,false,'Open point at 8 with a ray extending to the left')+'</li></ol>'+
-  '<ol aria-label="Interval choices"><li>[−5, 8]</li><li>[−5, 8)</li><li>(−5, 8)</li><li>(−5, 8]</li><li>[−5, ∞)</li><li>(−∞, 8)</li></ol></div></section>';
+  '<ol aria-label="Interval choices"><li>[−5, 8]</li><li>[−5, 8)</li><li>(−5, 8)</li><li>(−5, 8]</li><li>[−5, ∞)</li><li>(−∞, 8)</li></ol></div>';
  const css='<style>.interval-matching{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:1rem}'+
   '.interval-matching li{margin-block:.4em}.interval-matching svg{display:block;width:100%;height:auto;max-width:650px}'+
   '.interval-matching svg text{stroke:none;fill:currentColor;text-anchor:middle;font:14px Arial,sans-serif}'+
   '@media(max-width:540px){.interval-matching{grid-template-columns:1fr}.interval-matching>ol:last-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.5rem}}</style>';
- return supplementalDocument('Alternative Warm-Up & Activity',css+warmup+matching+
-  '<footer>Adapted from Imagine Learning’s Algebra 1, Unit 4, Lesson 3 Student Task Statements, pages 165–166.</footer>',false);
+ return '<section class="im-c-card im-c-card--lesson" id="interval-notation-activity">'+css+matching+'</section>';
+}
+function inequalitiesAlternativeDocument(){
+ const dinner=inequalitiesActivityTemplate().content.querySelector('#activity-1');
+ return supplementalDocument('Alternative Warm-Up',(dinner?.outerHTML||'')+
+  '<footer>Adapted from Imagine Learning’s Algebra 1, Unit 4, Lesson 3 Student Task Statements, page 165.</footer>',false);
 }
 function supplementalMaterial(lessonKey,section){
  const cacheKey=lessonKey+'|'+section;
@@ -3709,7 +3714,7 @@ function openSection(section,openExternal=false){
 
  if(supplementalView!=='original'){
   const visual=supplementalView==='visual';
-  const title=supplementalView==='inequalitiesAlternative'?'Alternative Warm-Up & Activity':supplementalView==='overviewAlt'?'Some Interesting Sums':supplementalView==='houses'?'That’s a Lot of Houses · Alternative':supplementalView==='antibiotics'?'The Sum of Antibiotics':supplementalView==='summingPractice'?'Summing Up · Practice':supplementalView==='decayFormula'?'Geometric Series · Ratio Less Than 1':supplementalView==='formula'?'Geometric Series Formula':supplementalView==='alternative'?'Alternative Cool Down':supplementalView==='story'?'Wheat & Chessboard':visual?'Visual':'Solution';
+  const title=supplementalView==='inequalitiesAlternative'?'Alternative Warm-Up':supplementalView==='overviewAlt'?'Some Interesting Sums':supplementalView==='houses'?'That’s a Lot of Houses · Alternative':supplementalView==='antibiotics'?'The Sum of Antibiotics':supplementalView==='summingPractice'?'Summing Up · Practice':supplementalView==='decayFormula'?'Geometric Series · Ratio Less Than 1':supplementalView==='formula'?'Geometric Series Formula':supplementalView==='alternative'?'Alternative Cool Down':supplementalView==='story'?'Wheat & Chessboard':visual?'Visual':'Solution';
   const answerBody=material.answers.length?material.answers.map(html=>'<section class="answer-card">'+html+'</section>').join(''):
    '<p>A worked solution is unavailable for this section.</p>';
   document.body.classList.remove('material-inline-controls','material-expand-in-heading');
