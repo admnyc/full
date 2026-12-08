@@ -1364,6 +1364,8 @@
       sentenceButton.addEventListener('click',() => {
         sentenceMode = !sentenceMode;
         sentenceButton.setAttribute('aria-pressed',String(sentenceMode));
+        sentenceButton.style.background = sentenceMode ? '#fff1a8' : '';
+        if (sentenceMode) material.bar.querySelector('.focus-ink-tools > button[aria-pressed="true"]')?.click();
         for (const item of highlightTargets) item.removeAttribute('data-focus-highlighted');
         currentItem = undefined;
         currentSentence = undefined;
