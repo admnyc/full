@@ -6117,7 +6117,8 @@ html body #lesson-panes#lesson-panes.lesson-directly-below-progress > #materials
 </style>
 <style id="nexus-smartboard-visibility-recovery">
 html body #material-content-viewport[data-nexus-focus-window] {visibility:visible!important;opacity:1!important;pointer-events:auto!important;}
-html body #floating-workbook-pages {z-index:2147483000!important;visibility:visible!important;opacity:1!important;}
+html:not([data-workbook-page-in-title]) body #floating-workbook-pages {z-index:2147483000!important;visibility:visible!important;opacity:1!important;}
+html[data-workbook-page-in-title] body #floating-workbook-pages#floating-workbook-pages {display:none!important;visibility:hidden!important;opacity:0!important;}
 html body #floating-workbook-pages>.objective-phase-page:not([hidden]) {visibility:visible!important;opacity:1!important;}
 </style>
 <style id="nexus-phase-timer-under-icon">
