@@ -1546,7 +1546,12 @@ $('material-frame').addEventListener('load',()=>{
 function updateObjectivePhasePages(){
  ensureObjectivePhaseProgress();
  const bar=$('floating-workbook-pages');if(!bar)return;
- const record=source==='public'?workbookRecord():null;
+ const workbook=workbookRecord();
+ const record=source==='public'?workbook:null;
+ const workbookLesson=workbook ? [$('course-select').value,workbook.unit,workbook.lesson].join('|') : '';
+ if(bar.dataset.workbookLesson!==workbookLesson)bar.dataset.workbookLesson=workbookLesson;
+ const warmup=workbook?.warmup?.pages||'';
+ if(bar.dataset.warmupPages!==warmup)bar.dataset.warmupPages=warmup;
  const refs=record?[record.overview,record.activity,record.practice,null]:[];
  const custom=workbookPageSettings[key()]||[];
  phases.forEach((phase,index)=>{
