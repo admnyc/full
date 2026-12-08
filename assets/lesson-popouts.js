@@ -57,6 +57,8 @@
     }
     titlebars.set(panel, header);
     header.classList.add('lesson-popout-titlebar');
+    header.style.setProperty('flex-wrap','nowrap','important');
+    header.style.setProperty('overflow-x','auto','important');
 
     let close = header.querySelector('[data-close],button[aria-label^="Close"]');
     if (!close) {
@@ -458,8 +460,12 @@
     html body [data-nexus-focus-window][data-nexus-focus-window] .nexus-focus-titlebar > :is(strong,h2,h3,.nexus-focus-calculator-title) {
       flex:0 0 auto!important;white-space:nowrap!important;margin-inline-end:auto;
     }
-    html body :is(.lesson-popout-titlebar,.nexus-focus-titlebar) > .pane-ink-tools {
-      flex-wrap:nowrap!important;flex-shrink:0!important;
+    html body :is(.lesson-popout-titlebar.lesson-popout-titlebar,.nexus-focus-titlebar.nexus-focus-titlebar)
+      > :is(.pane-ink-tools,.animation-controls,.illustrated-ink-toolbar,.equation-preview-controls,.regents-title-controls) {
+      flex-wrap:nowrap!important;flex:0 0 auto!important;max-inline-size:none!important;
+    }
+    html[data-workbook-page-in-title] body #floating-workbook-pages {
+      display:none!important;
     }
     html body [data-nexus-focus-window][data-focus-dragging] .nexus-focus-titlebar {cursor:grabbing!important}
     html body [data-nexus-focus-window] p + p {
@@ -1029,6 +1035,16 @@
       state.stopHighlighting = installFocusHighlighting(panel,state.bar);
     }
     state.controlRestores = [];
+    if (state.bar !== panel) {
+      for (const [property,value] of [['flex-wrap','nowrap'],['overflow-x','auto']]) {
+        const before = state.bar.style.getPropertyValue(property);
+        const priority = state.bar.style.getPropertyPriority(property);
+        state.controlRestores.push(() => before
+          ? state.bar.style.setProperty(property,before,priority)
+          : state.bar.style.removeProperty(property));
+        state.bar.style.setProperty(property,value,'important');
+      }
+    }
     const uniformControls = state.regentsFocus || panel.matches('#calculator-dialog:is(.ti84-only,.desmos-only)') ? [] :
       state.bar.querySelectorAll('.nexus-focus-exit,.nexus-focus-stretch,.heading-controls-menu > summary');
     for (const control of uniformControls) {
@@ -1594,6 +1610,30 @@
 
     const workbookPages = document.getElementById('floating-workbook-pages');
 
+    function syncFloatingPage(doc) {
+      document.documentElement.toggleAttribute('data-workbook-page-in-title',
+        !frame.hidden && frame.hasAttribute('srcdoc') && Boolean(doc?.querySelector('.nexus-focus-workbook-page')));
+    }
+
+    function activityPageLabel(card,starts,fallback) {
+      if (card.closest('[data-lesson-warm-up]')) {
+        const pages = workbookPages?.dataset.warmupPages;
+        return pages ? (/^\d+$/.test(pages) ? 'Page ' : 'Pages ') + pages : '';
+      }
+      const task = card.querySelector('.lesson-task-title,.im-c-card__heading');
+      const title = task?.textContent.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,'');
+      const start = title && starts?.[title];
+      return start ? 'Page ' + start : (/^Page \d+$/.test(fallback) ? fallback : '');
+    }
+
+    function practicePageLabel(card,starts,fallback) {
+      const heading = card.querySelector('.im-c-problem__heading-title,.lesson-task-title')?.cloneNode(true);
+      heading?.querySelectorAll('[data-reader-skip],button,details').forEach(node => node.remove());
+      const problem = /^Problem\s+(\d+)\b/i.exec(heading?.textContent.trim() || '');
+      const page = problem && starts?.[Number(problem[1]) - 1];
+      return page ? 'Page ' + page : (/^Page \d+$/.test(fallback) ? fallback : '');
+    }
+
     function updatePageBadge(bar,label) {
       const heading = bar.querySelector(':scope > :is(strong,h1,h2,h3,h4,.im-c-problem__heading-title,.im-c-card__heading-title)') || bar;
       let badge = heading.querySelector(':scope > .nexus-focus-workbook-page');
@@ -1677,7 +1717,13 @@
               outline:2px solid var(--site-accent,#377fa9);
             }
             html body .lesson .compact-material-title.compact-material-title {
-              flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:thin;
+              flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:thin;
+            }
+            html body .lesson .compact-material-title.compact-material-title > strong {
+              flex:none!important;white-space:nowrap!important;
+            }
+            html body .lesson .compact-material-title.compact-material-title > .pane-ink-tools {
+              flex:none!important;flex-wrap:nowrap!important;max-inline-size:none!important;
             }
             .nexus-focus-workbook-page {
               display:inline-block;margin-inline-start:.5em;padding:.15em .4em;
@@ -1704,13 +1750,18 @@
         menuButtons.delete(menu);
       }
       if (focused?.material && !materialIsCurrent(focused.material)) schedule();
-      if (!materialSections[section] || !doc?.body) return;
+      if (!materialSections[section] || !doc?.body) {
+        syncFloatingPage(null);
+        return;
+      }
 
       const pageIndex = Object.keys(materialSections).indexOf(section);
       const pageText = workbookPages?.querySelector(
         '[data-objective-page="' + pageIndex + '"] .objective-phase-page-text'
       )?.textContent.trim();
       const pageLabel = section === 'cooldown' ? '(Booklet)' : (/\d/.test(pageText || '') ? pageText : '');
+      const workbookLesson = workbookPages?.dataset.workbookLesson;
+      const starts = window.nexusWorkbookStarts?.[workbookLesson];
 
       if (section === 'summary') {
         const overview = doc.getElementById('student-lesson-summary');
@@ -1732,6 +1783,7 @@
             row.after(heading);
           }
         }
+        syncFloatingPage(doc);
         return;
       }
 
@@ -1740,13 +1792,18 @@
         const owner = actions.closest(questionCards + ',' + lessonCards);
         if (!owner) continue;
         const card = owner.matches(questionCards) ? owner : owner.querySelector(questionCards) || owner;
-        install(actions,card,section,doc,pageLabel);
+        const label = section === 'activity' ? activityPageLabel(card,starts?.activity,pageLabel) :
+          section === 'practice' ? practicePageLabel(card,starts?.practice,pageLabel) : pageLabel;
+        install(actions,card,section,doc,label);
       }
+      syncFloatingPage(doc);
     }
 
     frame.addEventListener('load',mount);
-    new MutationObserver(mount).observe(frame,{attributes:true,attributeFilter:['data-lesson-section']});
-    if (workbookPages) new MutationObserver(mount).observe(workbookPages,{childList:true,subtree:true,characterData:true});
+    new MutationObserver(mount).observe(frame,{attributes:true,attributeFilter:['data-lesson-section','hidden','srcdoc']});
+    if (workbookPages) new MutationObserver(mount).observe(workbookPages,{
+      childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-workbook-lesson','data-warmup-pages']
+    });
     mount();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',connectMaterialFocusControls,{once:true});
