@@ -3191,7 +3191,16 @@ function setLocalReadButton(button,reading){
 }
 function add(root){if(!root||root.closest('button,summary,nav,#presentation-toolbar,#passage-control-rail,#classroom-settings-panel,.chalk-tools,.scores,#jeopardy-awards-summary'))return;const existing=Array.from(root.querySelectorAll('.box-read-aloud'));let button=existing.find(n=>n===activeButton)||existing[0];for(const duplicate of existing)if(duplicate!==button)duplicate.remove();if(!button){button=root.ownerDocument.createElement('button');button.type='button';button.className='box-read-aloud';setLocalReadButton(button,false);root.prepend(button);}if(boundButtons.has(button))return;
  boundButtons.add(button);
- const prepare=()=>window.prepareClassroomText?.(window.classroomReadableText?.(root)||root.textContent,root);
+ const readingRoot=()=>{
+  const card=button.closest('[data-nexus-focus-card]');
+  if(card||!root.matches('.header-objective-copy'))return card||root;
+  const frame=document.querySelector('#material-content-viewport[data-nexus-material-focus] > #material-frame');
+  return frame?.contentDocument?.querySelector('[data-nexus-focus-card]')||root;
+ };
+ const prepare=()=>{
+  const passage=readingRoot();
+  window.prepareClassroomText?.(window.classroomReadableText?.(passage)||passage.textContent,passage);
+ };
  button.addEventListener('pointerenter',prepare);
  button.addEventListener('pointerdown',prepare,{passive:true});
  button.addEventListener('focus',prepare);
@@ -3199,6 +3208,7 @@ function add(root){if(!root||root.closest('button,summary,nav,#presentation-tool
  button.addEventListener('click',event=>{
   event.preventDefault();
   event.stopPropagation();
+  const passage=readingRoot();
   if(activeButton===button&&window.classroomReaderBusy){
    window.stopClassroomReading?.();
    return;
@@ -3206,13 +3216,15 @@ function add(root){if(!root||root.closest('button,summary,nav,#presentation-tool
   if(activeButton)setLocalReadButton(activeButton,false);
   activeButton=button;
   setLocalReadButton(button,true);
-  const text=window.classroomReadableText?.(root)||root.textContent;
+  const text=passage.hasAttribute('data-nexus-focus-card')
+   ? window.buildClassroomSpeech?.(passage)?.text || ''
+   : window.classroomReadableText?.(passage)||passage.textContent;
   const reset=()=>{
    if(activeButton!==button)return;
    setLocalReadButton(button,false);
    activeButton=null;
   };
-  window.readClassroomText?.(text,root,{voice:'ryan',announceEnd:false,onComplete:reset,onInterrupted:reset});
+  window.readClassroomText?.(text,passage,{voice:'ryan',announceEnd:false,onComplete:reset,onInterrupted:reset});
  });
 }
 function scan(doc){try{if(!doc?.body)return;let style=doc.getElementById('box-read-aloud-style');if(!style){style=doc.createElement('style');style.id='box-read-aloud-style';style.textContent=css;doc.head.append(style);}const selector=doc===document?'.header-objective-copy,#framing-dialog-content,#vocabulary-dialog-definition,#objective-vocabulary-panel,#lesson-standard-popout,#overview-visual-body .visual-idea,#mathematician-feature .math-profile-card,#mathematician-feature article':'.problem-question-card,.section-question-card,.teacher-answer-content,.problem-step-by-step,.answer-card,#question,#answer,.im-c-card--glossary,main.supplemental-visual>article,.card.context';const roots=Array.from(doc.querySelectorAll(selector));for(const root of roots){if(roots.some(parent=>parent!==root&&parent.contains(root)))continue;add(root);}if(!watchedDocs.has(doc)){watchedDocs.add(doc);let queued=false;new MutationObserver(()=>{if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;scan(doc);});}}).observe(doc.body,{childList:true,subtree:true});}}catch(e){}}
@@ -3259,8 +3271,8 @@ window.classroomMathToSpeech=math=>{const interfaceLabel=value=>!value||/^(?:exp
 <script id="reader-follow-highlighting">
 (()=>{let highlightedDoc=null,outlined=null;let enabled=true;try{enabled=localStorage.getItem('k478-reader-highlight')!=='false';}catch(e){}
 window.clearClassroomReadingHighlight=()=>{try{highlightedDoc?.defaultView.CSS.highlights.delete('classroom-reading');}catch(e){}if(outlined){outlined.node.style.outline=outlined.old;outlined.node.style.outlineOffset=outlined.offset;outlined=null;}highlightedDoc=null;};
-window.buildClassroomSpeech=root=>{const words=[],mapping=[];let length=0;function add(text,node,start,end,math=false){if(!text)return;if(words.length)length++;const at=length;words.push(text);length+=text.length;mapping.push({at,end:length,node,start,finish:end,math});}
-function walk(node){if(node.nodeType===1&&node.id==='objective-label'){const course=document.getElementById('course-select')?.value||'Algebra';add(course+' Objective:',node,0,0,true);return;}if(node.nodeType===3){for(const m of node.textContent.matchAll(/\S+/g)){const spoken=/^(?:\.{3,}|[…⋯])$/.test(m[0])?'and so on':/^\d[\d,]*\.\d+$/.test(m[0])?window.classroomNumberSpeech?.(m[0])||m[0]:m[0];add(spoken,node,m.index,m.index+m[0].length);}return;}if(node.nodeType!==1)return;if(node.matches('button,summary,script,style,nav,.heading-controls-menu,.closure-card-controls,.lesson-worked-controls,.box-read-aloud,.objective-christmas-lights,#framing-dialog-note,.framing-tag,[data-reader-skip]'))return;if(node.matches('mjx-container,math')){const block=node.getAttribute('display')==='true'||node.getAttribute('display')==='block';if(block&&words.length&&!/[.!?]$/.test(words[words.length-1]))add('.',node,0,0,true);add(window.classroomMathToSpeech?.(node)||'mathematical expression',node,0,0,true);if(block)add('.',node,0,0,true);return;}if(node.matches('sup,sub')){add(node.matches('sup')?' to the power of '+node.textContent:' sub '+node.textContent,node,0,0,true);return;}for(const child of node.childNodes)walk(child);if(node.matches('h1,h2,h3,h4,h5,h6,.im-c-problem__heading-title,.compact-material-title,.im-c-card-heading,.im-c-card__heading,.nexus-focus-titlebar')&&words.length&&!/[.!?]$/.test(words[words.length-1]))add('.',node,0,0,true);}if(root.matches?.('.header-objective-copy')){const label=root.querySelector('#objective-label')||root;const objective=root.querySelector('#objective-text');const today=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'long',month:'long',day:'numeric',year:'numeric'}).format(new Date());const course=document.getElementById('course-select')?.value||'Algebra 1';add('Today is '+today+'.',label,0,0,true);add(course+', Learning Objective.',label,0,0,true);if(objective)walk(objective);}else walk(root);return{text:words.join(' '),mapping};};
+window.buildClassroomSpeech=root=>{const words=[],mapping=[],focused=root.matches?.('[data-nexus-focus-card]');let length=0;function add(text,node,start,end,math=false){if(!text)return;if(words.length)length++;const at=length;words.push(text);length+=text.length;mapping.push({at,end:length,node,start,finish:end,math});}
+function walk(node){if(focused&&node.nodeType===1&&node!==root&&node.matches('.nexus-focus-titlebar,.header-objective-copy,#objective-label,#objective-text,[hidden],.teacher-answer-content,details.teacher-answers:not([open])'))return;if(node.nodeType===1&&node.id==='objective-label'){const course=document.getElementById('course-select')?.value||'Algebra';add(course+' Objective:',node,0,0,true);return;}if(node.nodeType===3){for(const m of node.textContent.matchAll(/\S+/g)){const spoken=/^(?:\.{3,}|[…⋯])$/.test(m[0])?'and so on':/^\d[\d,]*\.\d+$/.test(m[0])?window.classroomNumberSpeech?.(m[0])||m[0]:m[0];add(spoken,node,m.index,m.index+m[0].length);}return;}if(node.nodeType!==1)return;if(node.matches('button,summary,script,style,nav,.heading-controls-menu,.closure-card-controls,.lesson-worked-controls,.box-read-aloud,.objective-christmas-lights,#framing-dialog-note,.framing-tag,[data-reader-skip]'))return;if(node.matches('mjx-container,math')){const block=node.getAttribute('display')==='true'||node.getAttribute('display')==='block';if(block&&words.length&&!/[.!?]$/.test(words[words.length-1]))add('.',node,0,0,true);add(window.classroomMathToSpeech?.(node)||'mathematical expression',node,0,0,true);if(block)add('.',node,0,0,true);return;}if(node.matches('sup,sub')){add(node.matches('sup')?' to the power of '+node.textContent:' sub '+node.textContent,node,0,0,true);return;}for(const child of node.childNodes)walk(child);if(node.matches('h1,h2,h3,h4,h5,h6,.im-c-problem__heading-title,.compact-material-title,.im-c-card-heading,.im-c-card__heading,.nexus-focus-titlebar')&&words.length&&!/[.!?]$/.test(words[words.length-1]))add('.',node,0,0,true);}if(root.matches?.('.header-objective-copy')){const label=root.querySelector('#objective-label')||root;const objective=root.querySelector('#objective-text');const today=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'long',month:'long',day:'numeric',year:'numeric'}).format(new Date());const course=document.getElementById('course-select')?.value||'Algebra 1';add('Today is '+today+'.',label,0,0,true);add(course+', Learning Objective.',label,0,0,true);if(objective)walk(objective);}else walk(root);return{text:words.join(' '),mapping};};
 window.highlightClassroomSpeech=(mapping,index)=>{window.clearClassroomReadingHighlight();if(!enabled)return;const entry=mapping.find(m=>index>=m.at&&index<m.end)||mapping.find(m=>m.at>=index);if(!entry||!entry.node.isConnected)return;if(entry.math&&entry.node.nodeType===1&&entry.node.matches('h1,h2,h3,h4,h5,h6,.im-c-problem__heading-title,#objective-label'))return;const doc=entry.node.ownerDocument;highlightedDoc=doc;if(!doc.getElementById('classroom-reading-highlight-style')){const style=doc.createElement('style');style.id='classroom-reading-highlight-style';style.textContent='::highlight(classroom-reading){background:#ffe681;color:#102e35;text-decoration:none}';doc.head.append(style);}if(!entry.math&&doc.defaultView.Highlight&&doc.defaultView.CSS?.highlights){const range=doc.createRange();range.setStart(entry.node,entry.start);range.setEnd(entry.node,entry.finish);doc.defaultView.CSS.highlights.set('classroom-reading',new doc.defaultView.Highlight(range));}else{const el=entry.math?entry.node:entry.node.parentElement;outlined={node:el,old:el.style.outline,offset:el.style.outlineOffset};el.style.outline='3px solid #e6ad21';el.style.outlineOffset='2px';}};
 const panel=document.getElementById('read-aloud-panel');if(panel){const label=document.createElement('label'),checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=enabled;checkbox.onchange=()=>{enabled=checkbox.checked;try{localStorage.setItem('k478-reader-highlight',String(enabled));}catch(e){}if(!enabled)window.clearClassroomReadingHighlight();};checkbox.dataset.readerHighlight='';label.append(checkbox,document.createTextNode(' Highlight each spoken word'));panel.insertBefore(label,panel.querySelector('[role=status]'));}
 })();
