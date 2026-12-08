@@ -1202,8 +1202,8 @@
     return frame.dataset.lessonSection === section && frame.contentDocument === doc && card.isConnected;
   }
 
-  function updateMaterialButtons({card,button,title},pressed) {
-    const buttons = new Set([button,...card.querySelectorAll('[data-material-focus-toggle]')]);
+  function updateMaterialButtons({card,button,title,trigger},pressed) {
+    const buttons = new Set([button,trigger,...card.querySelectorAll('[data-material-focus-toggle]')]);
     for (const control of buttons) {
       if (materialControlCards.get(control) !== card) continue;
       control.setAttribute('aria-pressed',String(pressed));
@@ -1591,8 +1591,12 @@
       materialControlCards.set(button,card);
       button.addEventListener('click', () => {
         const currentCard = materialControlCards.get(button);
-        const bar = menu.parentElement;
-        const material = {frame,card:currentCard,doc,section,trigger:button,button,bar,title:materialTitle(currentCard,section)};
+        const cardButton = currentCard.contains(button) ? button :
+          [...currentCard.querySelectorAll('[data-material-focus-toggle]')]
+            .find(control => materialControlCards.get(control) === currentCard) || button;
+        // Practice can expose two Focus controls, but only the inner title stays visible.
+        const bar = cardButton.parentElement;
+        const material = {frame,card:currentCard,doc,section,trigger:button,button:cardButton,bar,title:materialTitle(currentCard,section)};
         if (!materialIsCurrent(material)) return;
         if (actions.matches(':popover-open')) actions.hidePopover();
         menu.open = false;
