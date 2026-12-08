@@ -3563,9 +3563,11 @@ function inequalitiesAlternativeDocument(){
    '<path stroke-width="3" d="M'+left+' 20H'+right+'"/>'+from+
    '<circle cx="'+right+'" cy="20" r="4" fill="'+endFill+'" stroke-width="2"/></g></svg>';
  }
- const warmup='<section class="answer-card im-c-card--lesson" data-lesson-warm-up><h2>Gasoline in the Tank</h2>'+
-  '<p>Han is about to mow some lawns in his neighborhood. His lawn mower has a 5-gallon fuel tank. Han is not sure how much gasoline is in the tank, but he knows the tank isn’t full.</p>'+
-  '<p>He also knows that the lawn mower uses 0.4 gallon of gasoline per hour of mowing.</p>'+
+ const warmup='<section class="answer-card im-c-card--lesson" data-lesson-warm-up><h3>Gasoline in the Tank</h3>'+
+  '<div class="gasoline-warmup-intro"><div>'+
+  '<p>Han is about to mow some lawns in his neighborhood. His lawn mower has a 5-gallon fuel tank, but Han is not sure how much gasoline is in the tank.</p>'+
+  '<p>He knows, however, that the lawn mower uses 0.4 gallon of gasoline per hour of mowing.</p></div>'+
+  '<img src="https://cms-assets.illustrativemathematics.org/mz71pz50dy0t0parqxnsc5u82iiy-cp-73536" alt="A lawnmower on a lawn."></div>'+
   '<ol><li>What are all the possible values for <var>x</var>, the number of hours Han can mow without refilling the lawn mower?</li>'+
   '<li>Write one or more inequalities to represent your response. Be prepared to explain or show your reasoning.</li></ol></section>';
  const matching='<section class="answer-card"><h2>Activity · Interval Notation</h2>'+
@@ -3577,7 +3579,10 @@ function inequalitiesAlternativeDocument(){
   '<li>'+numberLine(null,-5,true,'Closed point at −5 with a ray extending to the left')+'</li>'+
   '<li>'+numberLine(null,8,false,'Open point at 8 with a ray extending to the left')+'</li></ol>'+
   '<ol aria-label="Interval choices"><li>[−5, 8]</li><li>[−5, 8)</li><li>(−5, 8)</li><li>(−5, 8]</li><li>[−5, ∞)</li><li>(−∞, 8)</li></ol></div></section>';
- const css='<style>.interval-matching{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:1rem}'+
+ const css='<style>.gasoline-warmup-intro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;align-items:start}'+
+  '.gasoline-warmup-intro img{display:block;width:100%;height:auto}'+
+  '@media(max-width:600px){.gasoline-warmup-intro{grid-template-columns:1fr}}'+
+  '.interval-matching{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:1rem}'+
   '.interval-matching li{margin-block:.4em}.interval-matching svg{display:block;width:100%;height:auto;max-width:650px}'+
   '.interval-matching svg text{stroke:none;fill:currentColor;text-anchor:middle;font:14px Arial,sans-serif}'+
   '@media(max-width:540px){.interval-matching{grid-template-columns:1fr}.interval-matching>ol:last-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.5rem}}</style>';
