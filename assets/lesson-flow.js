@@ -3546,7 +3546,44 @@ const antibioticActivityDocument="<!doctype html><html lang=\"en\"><head><meta c
 const housesActivityDocument = NEXUS_LESSON_CONTENT.housesActivityDocument;
 const overviewAlternativeDocument="<!doctype html><html><meta charset=\"utf-8\"><style>body{font:clamp(18px,2.4vw,32px)/1.45 Arial;color:#173451;padding:1em}li{margin:1em 0}.frac{display:inline-flex;flex-direction:column;text-align:center;vertical-align:middle;line-height:1.1}.frac span:first-child{border-bottom:1px solid}</style><main><h1>Lesson Overview</h1><p>Recall that for any geometric sequence starting at <i>a</i> with a common ratio <i>r</i>, the sum <i>s</i> of the first <i>n</i> terms is given by <i>s = a</i> <span class=\"frac\"><span>1 \u2212 r<sup>n</sup></span><span>1 \u2212 r</span></span>. Find the approximate sum of the first 50 terms of each sequence:</p><ol><li>\u00bd, \u00bc, \u215b, 1/16, \u2026</li><li>1, \u00bd, \u00bc, \u215b, 1/16, \u2026</li></ol></main></html>";
 const housesAlternativeAnswers="<ol><li>About 83.8 thousand in 2013 and about 98.9 thousand in 2014.</li><li>The total number of homes in thousands sold between 2012 and 2022.</li><li>About 670.4 thousand homes. The yearly sales form a geometric sequence. Use the geometric series sum with a = 71, r = 1.18 and n = 6: 71(1\u22121.18<sup>6</sup>)/(1\u22121.18) \u2248 670.4.</li><li>Sample response: That level of growth seems difficult to sustain for a long period of time.</li></ol>";
-const supplementalButtons={overviewAlt:"overview-alternative-tab",houses:"houses-activity-tab",original:'overview-original',solution:'overview-rice',visual:'overview-visual',story:'overview-wheat-story',alternative:'alternative-cooldown-tab',formula:'geometric-formula-tab',decayFormula:'geometric-decay-formula-tab',summingPractice:'summing-practice-tab',antibiotics:'antibiotics-activity-tab'};
+const supplementalButtons={inequalitiesAlternative:'inequalities-alternative-tab',overviewAlt:"overview-alternative-tab",houses:"houses-activity-tab",original:'overview-original',solution:'overview-rice',visual:'overview-visual',story:'overview-wheat-story',alternative:'alternative-cooldown-tab',formula:'geometric-formula-tab',decayFormula:'geometric-decay-formula-tab',summingPractice:'summing-practice-tab',antibiotics:'antibiotics-activity-tab'};
+function inequalitiesAlternativeDocument(){
+ const x=value=>26+(value+10)*23;
+ const ticks=Array.from({length:21},(_,i)=>{
+  const value=i-10;
+  return '<path d="M'+x(value)+' 15v10"/><text x="'+x(value)+'" y="42">'+String(value).replace('-','−')+'</text>';
+ }).join('');
+ function numberLine(start,end,endClosed,description){
+  const left=start===null?14:x(start),right=x(end);
+  const from=start===null?'<path fill="currentColor" d="M9 20l10-5v10z"/>':
+   '<circle cx="'+left+'" cy="20" r="4" fill="white" stroke-width="2"/>';
+  const endFill=endClosed?'currentColor':'white';
+  return '<svg viewBox="0 0 512 48" role="img" aria-label="'+description+'">'+
+   '<g fill="none" stroke="currentColor"><path d="M20 20h472"/>'+ticks+
+   '<path stroke-width="3" d="M'+left+' 20H'+right+'"/>'+from+
+   '<circle cx="'+right+'" cy="20" r="4" fill="'+endFill+'" stroke-width="2"/></g></svg>';
+ }
+ const warmup='<section class="answer-card"><h2>Warm-Up · Gasoline in the Tank</h2>'+
+  '<p>Han is about to mow some lawns in his neighborhood. His lawn mower has a 5-gallon fuel tank. Han is not sure how much gasoline is in the tank, but he knows the tank isn’t full.</p>'+
+  '<p>He also knows that the lawn mower uses 0.4 gallon of gasoline per hour of mowing.</p>'+
+  '<ol><li>What are all the possible values for <var>x</var>, the number of hours Han can mow without refilling the lawn mower?</li>'+
+  '<li>Write one or more inequalities to represent your response. Be prepared to explain or show your reasoning.</li></ol></section>';
+ const matching='<section class="answer-card"><h2>Activity · Interval Notation</h2>'+
+  '<p>Match each graph, inequality, or description with an interval that describes the same values. For any graph, inequality, or description without a matching interval, write one.</p>'+
+  '<div class="interval-matching"><ol type="A">'+
+  '<li>All numbers greater than or equal to −5</li><li>All numbers greater than −5 and less than 8</li>'+
+  '<li>All numbers between −5 and 8, including −5 but not 8</li><li><var>x</var> &gt; −5</li><li><var>x</var> ≤ 8</li>'+
+  '<li>'+numberLine(-5,8,true,'Open point at −5 and closed point at 8, connected by a segment')+'</li>'+
+  '<li>'+numberLine(null,-5,true,'Closed point at −5 with a ray extending to the left')+'</li>'+
+  '<li>'+numberLine(null,8,false,'Open point at 8 with a ray extending to the left')+'</li></ol>'+
+  '<ol aria-label="Interval choices"><li>[−5, 8]</li><li>[−5, 8)</li><li>(−5, 8)</li><li>(−5, 8]</li><li>[−5, ∞)</li><li>(−∞, 8)</li></ol></div></section>';
+ const css='<style>.interval-matching{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:1rem}'+
+  '.interval-matching li{margin-block:.4em}.interval-matching svg{display:block;width:100%;height:auto;max-width:650px}'+
+  '.interval-matching svg text{stroke:none;fill:currentColor;text-anchor:middle;font:14px Arial,sans-serif}'+
+  '@media(max-width:540px){.interval-matching{grid-template-columns:1fr}.interval-matching>ol:last-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.5rem}}</style>';
+ return supplementalDocument('Alternative Warm-Up & Activity',css+warmup+matching+
+  '<footer>Adapted from Imagine Learning’s Algebra 1, Unit 4, Lesson 3 Student Task Statements, pages 165–166.</footer>',false);
+}
 function supplementalMaterial(lessonKey,section){
  const cacheKey=lessonKey+'|'+section;
  const archived=CONTENT_ONLY[lessonKey]?.[section];
@@ -3643,6 +3680,9 @@ function openSection(section,openExternal=false){
  if(supplementalView==='houses'&&!hasHouses)supplementalView='original';
  const hasAntibiotics=section==='activity'&&lessonKey==='Algebra 2|3|10';
  $('antibiotics-activity-tab').hidden=!hasAntibiotics;
+ const hasInequalitiesAlternative=section==='activity'&&lessonKey==='Algebra 1|4|3';
+ $('inequalities-alternative-tab').hidden=!hasInequalitiesAlternative;
+ if(supplementalView==='inequalitiesAlternative'&&!hasInequalitiesAlternative)supplementalView='original';
  if(supplementalView==='antibiotics'&&!hasAntibiotics)supplementalView='original';
  if(supplementalView==='summingPractice'&&!hasSummingPractice)supplementalView='original';
  if(supplementalView==='alternative'&&!hasAlternativeCooldown)supplementalView='original';
@@ -3655,13 +3695,13 @@ function openSection(section,openExternal=false){
 
  if(supplementalView!=='original'){
   const visual=supplementalView==='visual';
-  const title=supplementalView==='overviewAlt'?'Some Interesting Sums':supplementalView==='houses'?'That’s a Lot of Houses · Alternative':supplementalView==='antibiotics'?'The Sum of Antibiotics':supplementalView==='summingPractice'?'Summing Up · Practice':supplementalView==='decayFormula'?'Geometric Series · Ratio Less Than 1':supplementalView==='formula'?'Geometric Series Formula':supplementalView==='alternative'?'Alternative Cool Down':supplementalView==='story'?'Wheat & Chessboard':visual?'Visual':'Solution';
+  const title=supplementalView==='inequalitiesAlternative'?'Alternative Warm-Up & Activity':supplementalView==='overviewAlt'?'Some Interesting Sums':supplementalView==='houses'?'That’s a Lot of Houses · Alternative':supplementalView==='antibiotics'?'The Sum of Antibiotics':supplementalView==='summingPractice'?'Summing Up · Practice':supplementalView==='decayFormula'?'Geometric Series · Ratio Less Than 1':supplementalView==='formula'?'Geometric Series Formula':supplementalView==='alternative'?'Alternative Cool Down':supplementalView==='story'?'Wheat & Chessboard':visual?'Visual':'Solution';
   const answerBody=material.answers.length?material.answers.map(html=>'<section class="answer-card">'+html+'</section>').join(''):
    '<p>A worked solution is unavailable for this section.</p>';
   document.body.classList.remove('material-inline-controls','material-expand-in-heading');
   const frame=$('material-frame');
   frame.removeAttribute('scrolling');
-  navigateMaterial(frame,'srcdoc',supplementalView==='overviewAlt'?overviewAlternativeDocument:supplementalView==='houses'?housesActivityDocument:supplementalView==='antibiotics'?antibioticActivityDocument:supplementalView==='summingPractice'?summingPracticeDocument:supplementalView==='decayFormula'?geometricDecayFormulaDocument:supplementalView==='formula'?geometricFormulaDocument:supplementalView==='alternative'?alternativeCooldownDocument:supplementalView==='story'?wheatStoryDocument:visual?supplementalDocument(title,material.visuals.join(''),!supplementalVisuals[lessonKey+'|'+section]):
+  navigateMaterial(frame,'srcdoc',supplementalView==='inequalitiesAlternative'?inequalitiesAlternativeDocument():supplementalView==='overviewAlt'?overviewAlternativeDocument:supplementalView==='houses'?housesActivityDocument:supplementalView==='antibiotics'?antibioticActivityDocument:supplementalView==='summingPractice'?summingPracticeDocument:supplementalView==='decayFormula'?geometricDecayFormulaDocument:supplementalView==='formula'?geometricFormulaDocument:supplementalView==='alternative'?alternativeCooldownDocument:supplementalView==='story'?wheatStoryDocument:visual?supplementalDocument(title,material.visuals.join(''),!supplementalVisuals[lessonKey+'|'+section]):
    hasRiceSolution?riceSolutionDocument:supplementalDocument(title,answerBody,material.answers.length>0));
   frame.title=title;
   frame.style.height='100%';
