@@ -408,6 +408,23 @@
     `;
   }
 
+  const windowSizeStyles = `
+    .nexus-focus-titlebar > .nexus-focus-window-size {
+      display:inline-grid!important;place-items:center;flex:none!important;box-sizing:border-box!important;
+      width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;
+      margin:0!important;padding:5px!important;border:1px solid var(--site-border,#91b7c0);
+      border-radius:6px;background:var(--site-surface,#fff);color:var(--site-ink,#173451);cursor:pointer;
+    }
+    .nexus-focus-window-size svg {display:block;width:20px;height:20px;pointer-events:none}
+    [data-nexus-focus-minimized] .nexus-focus-titlebar > :not(:is(strong,h1,h2,h3,h4,span,.nexus-focus-window-size)),
+    [data-nexus-focus-minimized] > .nexus-focus-resize,
+    [data-nexus-focus-maximized] > .nexus-focus-resize {display:none!important}
+    [data-nexus-focus-minimized] .nexus-focus-titlebar {
+      display:flex!important;align-items:center!important;gap:6px!important;
+      margin:0!important;overflow-x:auto!important;min-width:0!important;min-height:50px!important;
+    }
+    [data-nexus-focus-minimized] .nexus-focus-titlebar > .nexus-focus-window-size {order:-1!important}
+  `;
   const titlebars = ':scope>header,:scope>.web-tool-header,:scope>.calculator-header,' +
     ':scope>.student-tools-bar,:scope>.standard-handle,:scope>.objective-vocabulary-header,' +
     ':scope>.lesson-popout-titlebar,:scope>.vocabulary-dialog-header,:scope>.equation-card-heading,' +
@@ -423,6 +440,15 @@
     }
     ${toolStyles}
     ${contentZoomStyles(scalablePanel)}
+    ${windowSizeStyles}
+    html body [data-nexus-focus-window][data-nexus-focus-minimized] {overflow:hidden!important}
+    [data-nexus-focus-minimized]:not([data-nexus-material-focus]) > :not(.nexus-focus-titlebar,:has(.nexus-focus-titlebar)),
+    [data-nexus-focus-minimized]:not([data-nexus-material-focus]) :has(>.nexus-focus-titlebar) > :not(.nexus-focus-titlebar) {
+      visibility:hidden!important;
+    }
+    [data-nexus-focus-minimized]:not([data-nexus-material-focus]) .nexus-focus-titlebar {
+      position:absolute!important;inset:0 0 auto!important;width:100%!important;box-sizing:border-box!important;
+    }
     html body #nysed-regents-resources[data-nexus-focus-window] > #regents-resource-body {
       min-height:0;overscroll-behavior:contain;
     }
@@ -738,22 +764,28 @@
   }
 
   function position(state, top) {
-    const slot = state.pane3Slot?.getBoundingClientRect();
+    const viewport = focusViewportBounds();
+    const slot = !state.maximized && !state.minimized ? state.pane3Slot?.getBoundingClientRect() : null;
     const bounds = slot || focusPageBounds();
-    const {left,right,maxWidth,minWidth,width} = slot
+    const {left,right,maxWidth,minWidth,width:normalWidth} = slot
       ? {left:slot.left,right:slot.right,maxWidth:slot.width,minWidth:0,width:slot.width}
       : floatingFocusGeometry(state,bounds);
     state.maxWindowWidth = maxWidth;
+    const width = state.minimized ? Math.min(560,maxWidth) : state.maximized ? maxWidth : normalWidth;
     const center = (left + right - width) / 2;
-    const x = slot ? left : Math.max(left,Math.min(state.manualLeft ?? center,right - width));
+    const x = state.maximized || state.minimized ? center :
+      slot ? left : Math.max(left,Math.min(state.manualLeft ?? center,right - width));
     const anchorTop = state.regentsFocus ? regentsFocusTop() : objectiveBottom();
-    const viewport = focusViewportBounds();
-    const minimumHeight = Math.min(180,viewport.bottom - viewport.top);
-    const requestedTop = slot ? viewport.top : state.regentsFocus ? anchorTop :
+    const minimumHeight = Math.min(state.minimized ? 54 : 180,viewport.bottom - viewport.top);
+    const barHeight = state.bar === state.panel ? 0 : state.bar.getBoundingClientRect().height;
+    const compactHeight = Math.min(viewport.bottom - viewport.top,Math.max(54,Math.ceil(barHeight)+4));
+    const requestedTop = state.minimized ? viewport.bottom - compactHeight :
+      slot || state.maximized ? viewport.top : state.regentsFocus ? anchorTop :
       top ?? (state.alignBelowObjective ? anchorTop : viewport.top);
     const y = Math.max(viewport.top,Math.min(requestedTop,viewport.bottom - minimumHeight));
     const availableHeight = viewport.bottom - y;
-    const height = slot ? availableHeight : Math.min(state.preferredHeight ?? availableHeight,availableHeight);
+    const height = slot || state.maximized || state.minimized ? availableHeight :
+      Math.min(state.preferredHeight ?? availableHeight,availableHeight);
     const backdrop = {
       '--focus-backdrop-top':Math.max(0,anchorTop)+'px',
       '--focus-backdrop-left':bounds.left+'px',
@@ -762,7 +794,7 @@
     for (const [name,value] of Object.entries(backdrop)) document.documentElement.style.setProperty(name,value);
     apply(state,{position:'fixed',left:x+'px',top:y+'px',right:'auto',bottom:'auto',margin:'0',transform:'none',
       width:width+'px',height:height+'px',
-      'min-width':minWidth+'px','max-width':maxWidth+'px',
+      'min-width':Math.min(minWidth,width)+'px','max-width':maxWidth+'px',
       'min-height':minimumHeight+'px','max-height':availableHeight+'px',
       ...backdrop});
     state.resizeHandle.style.left = (x + width) + 'px';
@@ -836,7 +868,7 @@
       if (bar === panel || fitFrame) return;
       fitFrame = requestAnimationFrame(() => {
         fitFrame = 0;
-        if (active !== state || state.pane3Slot) return;
+        if (active !== state || state.pane3Slot || state.minimized || state.maximized) return;
         const overflow = bar.scrollWidth - bar.clientWidth;
         const width = panel.getBoundingClientRect().width;
         if (overflow > 1 && width + 1 < state.maxWindowWidth) {
@@ -849,6 +881,7 @@
     toolbarObserver.observe(bar,{childList:true,subtree:true});
     const regentsBody = state.regentsFocus ? panel.querySelector('#regents-resource-body') : null;
     function updateContentSize() {
+      if (state.minimized) return;
       queueToolbarFit();
       const {width,height} = panel.getBoundingClientRect();
       const contentHeight = Math.max(0,height - (bar === panel ? 0 : bar.getBoundingClientRect().height));
@@ -898,10 +931,61 @@
     };
   }
 
+  function setFocusWindowSize(state,minimized,maximized) {
+    const {panel,material} = state;
+    const view = material?.doc.defaultView;
+    if (!state.minimized && !state.maximized) state.normalTop = panel.getBoundingClientRect().top;
+    if (!state.minimized) {
+      const body = material?.card || panel;
+      state.restoreScroll = [view,panel,...body.querySelectorAll('*')]
+        .filter(node => node && (node.scrollLeft || node.scrollTop || node.scrollX || node.scrollY))
+        .map(node => [node,node.scrollLeft ?? node.scrollX,node.scrollTop ?? node.scrollY]);
+    }
+    state.minimized = minimized;
+    state.maximized = maximized;
+    panel.toggleAttribute('data-nexus-focus-minimized',minimized);
+    panel.toggleAttribute('data-nexus-focus-maximized',maximized && !minimized);
+    material?.card.toggleAttribute('data-nexus-focus-minimized',minimized);
+    state.minimize.title = minimized ? 'Restore minimized Focus window' : 'Minimize Focus window';
+    state.maximize.title = maximized && !minimized ? 'Restore Focus window size' : 'Maximize Focus window';
+    for (const control of [state.minimize,state.maximize]) control.setAttribute('aria-label',control.title);
+    state.minimize.setAttribute('aria-pressed',String(minimized));
+    state.maximize.setAttribute('aria-pressed',String(maximized && !minimized));
+    state.minimize.firstElementChild.innerHTML = minimized
+      ? '<path d="m6 14 6-6 6 6"/>' : '<path d="M5 12h14"/>';
+    state.maximize.firstElementChild.innerHTML = maximized && !minimized
+      ? '<path d="M9 5h10v10M5 9h10v10H5z"/>' : '<rect x="5" y="5" width="14" height="14" rx="1"/>';
+    position(state,state.manualTop ? state.normalTop : undefined);
+    lockBackground(state);
+    syncStudentCompanion(state);
+    if (minimized) return;
+    requestAnimationFrame(() => {
+      if (active !== state || state.minimized) return;
+      for (const [node,x,y] of state.restoreScroll || []) node.scrollTo({left:x,top:y,behavior:'instant'});
+    });
+  }
+
   function installWindowControls(state) {
     const {bar,panel} = state;
     const doc = bar.ownerDocument;
     const firstControl = bar.querySelector(':scope>button,:scope>details.heading-controls-menu');
+    for (const [property,label,shape] of [
+      ['minimize','Minimize Focus window','<path d="M5 12h14"/>'],
+      ['maximize','Maximize Focus window','<rect x="5" y="5" width="14" height="14" rx="1"/>']
+    ]) {
+      const control = doc.createElement('button');
+      control.type = 'button';
+      control.className = 'nexus-focus-window-size';
+      control.title = label;
+      control.setAttribute('aria-label',label);
+      control.setAttribute('aria-pressed','false');
+      control.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">'+shape+'</svg>';
+      control.addEventListener('click',() => property === 'minimize'
+        ? setFocusWindowSize(state,!state.minimized,Boolean(state.maximized))
+        : setFocusWindowSize(state,false,state.minimized || !state.maximized));
+      state[property] = control;
+      bar.insertBefore(control,firstControl);
+    }
     const closeControls = [...bar.querySelectorAll('button')].filter(button =>
       !button.closest('.heading-controls-menu') &&
       (button.matches('[data-close],.lesson-popout-close,button[aria-label^="Close "]') ||
@@ -972,7 +1056,7 @@
 
   function syncStudentCompanion(state) {
     const pane = document.getElementById('student-tools-pane');
-    const show = state && !state.native && pane && pane !== state.panel && !pane.hidden;
+    const show = state && !state.minimized && !state.native && pane && pane !== state.panel && !pane.hidden;
     if (studentCompanion && (!show || studentCompanion !== pane)) {
       studentCompanion.hidePopover();
       studentCompanion.removeAttribute('popover');
@@ -988,7 +1072,7 @@
   }
 
   function lockBackground(state) {
-    if (state.pane3Slot && !state.native) {
+    if ((state.pane3Slot || state.minimized) && !state.native) {
       unlockBackground();
       return;
     }
@@ -1165,6 +1249,8 @@
     bar.classList.remove('nexus-focus-titlebar','nexus-focus-sticky');
     state.placeholderTitle?.classList.remove('nexus-focus-image-label');
     state.stretch?.remove();
+    state.minimize?.remove();
+    state.maximize?.remove();
     state.resizeHandle.remove();
     state.temporaryExit?.remove();
     state.restoreCloseControls.forEach(restore=>restore());
@@ -1173,6 +1259,9 @@
     state.button?.setAttribute('aria-pressed','false');
     if (state.button) state.button.title = 'Enter Focus mode';
     panel.removeAttribute('data-nexus-focus-window');
+    panel.removeAttribute('data-nexus-focus-minimized');
+    panel.removeAttribute('data-nexus-focus-maximized');
+    state.material?.card.removeAttribute('data-nexus-focus-minimized');
     panel.removeAttribute('data-focus-dragging');
     for (const [name,{value,priority,applied}] of state.geometry) {
       if (panel.style.getPropertyValue(name) === applied) panel.style.setProperty(name,value,priority);
@@ -1225,7 +1314,7 @@
   }
 
   function startDrag(event) {
-    if (!active || active.regentsFocus || active.drag || !event.isPrimary || event.button !== 0 || !active.bar.contains(event.target) ||
+    if (!active || active.minimized || active.maximized || active.regentsFocus || active.drag || !event.isPrimary || event.button !== 0 || !active.bar.contains(event.target) ||
         event.target.closest('button,a,input,select,textarea,summary,[contenteditable]')) return;
     const {panel,bar} = active;
     const bounds = panel.getBoundingClientRect();
@@ -1369,6 +1458,18 @@
     `;
     style.textContent += `
       ${contentZoomStyles('[data-nexus-focus-card]')}
+      ${windowSizeStyles}
+      html body [data-nexus-focus-card] .nexus-focus-titlebar > .practice-problem-minimize {
+        display:none!important;
+      }
+      html:has([data-nexus-focus-card][data-nexus-focus-minimized]) {overflow:hidden!important}
+      html body [data-nexus-focus-card][data-nexus-focus-minimized][data-nexus-focus-minimized] .nexus-focus-titlebar {
+        position:fixed!important;inset:0 0 auto!important;width:100%!important;
+      }
+      [data-nexus-focus-card][data-nexus-focus-minimized] > :not(.nexus-focus-titlebar,:has(.nexus-focus-titlebar)),
+      [data-nexus-focus-card][data-nexus-focus-minimized] :has(>.nexus-focus-titlebar) > :not(.nexus-focus-titlebar) {
+        visibility:hidden!important;
+      }
       html body [data-nexus-focus-card] .imgrid > .g--row:has(> .g--half + .g--half) {
         display:flex!important;flex-wrap:wrap!important;align-items:flex-start!important;
         gap:clamp(12px,1em,28px)!important;
