@@ -180,7 +180,7 @@
       for (const id of availableCards()) {
         if (id !== 'goal' && !(overviewScaffold && id === 'understanding')) revealed.add(id);
       }
-      framing?.querySelector('.nexus-inequality-structure')?.removeAttribute('open');
+      framing?.querySelectorAll('.nexus-inequality-structure[open]').forEach(tab => tab.open = false);
     }
     mountActions(document.querySelector('#overview-heading-controls .heading-controls-panel'));
     syncMenus();
@@ -290,9 +290,16 @@
       } else {
         const explanation = document.createElement('p');
         explanation.textContent = cards.understanding;
-        takeaway.replaceChildren(explanation);
         if (context.id === clareSavingsLesson) {
+          const rule = document.createElement('details');
+          rule.className = 'nexus-inequality-structure';
+          const label = document.createElement('summary');
+          label.textContent = 'Multiplying by a Negative';
+          rule.append(label, explanation);
+          takeaway.replaceChildren(rule);
           takeaway.insertAdjacentHTML('beforeend', clareSavingsScaffold);
+        } else {
+          takeaway.replaceChildren(explanation);
         }
       }
       displayedFraming = cards;
