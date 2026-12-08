@@ -464,6 +464,12 @@
       > :is(.pane-ink-tools,.animation-controls,.illustrated-ink-toolbar,.equation-preview-controls,.regents-title-controls) {
       flex-wrap:nowrap!important;flex:0 0 auto!important;max-inline-size:none!important;
     }
+    html body :is(.lesson-graph-review,.classroom-image-zoom) :is(.equation-card-heading,.zoom-controls) > strong {
+      min-width:max-content!important;white-space:nowrap!important;
+    }
+    html body :is(.lesson-graph-review,.classroom-image-zoom) :is(.equation-card-heading,.zoom-controls) .pane-ink-focus-clear:not([hidden]) {
+      width:auto!important;max-width:none!important;white-space:nowrap!important;padding-inline:8px!important;
+    }
     html[data-workbook-page-in-title] body #floating-workbook-pages {
       display:none!important;
     }
@@ -572,7 +578,8 @@
   }
 
   function canFocus(panel) {
-    return panel.isConnected && panel.matches(focusPanels) && !panel.matches(fullscreen) && visible(panel);
+    return panel.isConnected && (panel.matches(focusPanels) || active?.panel === panel) &&
+      !panel.matches(fullscreen) && visible(panel);
   }
 
   function installControl(panel) {
@@ -976,9 +983,9 @@
     document.documentElement.classList.remove('nexus-popout-page-locked');
   }
 
-  function liftFramingCard(state) {
+  function liftFocusPanel(state) {
     const {panel} = state;
-    if (!panel.matches('#nexus-overview-framing > section[id^="nexus-framing-"]') ||
+    if (!panel.matches('#nexus-overview-framing > :is(section[id^="nexus-framing-"],.lesson-graph-review,.classroom-image-zoom)') ||
         panel.matches(':popover-open')) return;
     // Without a top-layer popover, the scrolling column can clip the Focus window.
     const parent = panel.parentNode;
@@ -992,7 +999,11 @@
     };
     host.append(panel);
     apply(state,appearance);
-    state.restoreFramingCard = () => parent.insertBefore(panel,next?.parentNode === parent ? next : null);
+    state.restorePlacement = () => {
+      if (panel.parentNode === host && parent.isConnected) {
+        parent.insertBefore(panel,next?.parentNode === parent ? next : null);
+      }
+    };
   }
 
   function activate(panel) {
@@ -1021,10 +1032,12 @@
       if (!panel.matches(':popover-open') && typeof panel.showPopover === 'function') {
         state.originalPopover = panel.getAttribute('popover');
         panel.setAttribute('popover','manual');
-        try { panel.showPopover(); state.addedPopover = true; }
-        catch { restoreAttribute(panel,'popover',state.originalPopover); }
+        try { panel.showPopover(); }
+        catch { /* Use the unclipped placement below if the browser refuses the popover. */ }
+        state.addedPopover = panel.matches(':popover-open');
+        if (!state.addedPopover) restoreAttribute(panel,'popover',state.originalPopover);
       }
-      liftFramingCard(state);
+      liftFocusPanel(state);
       if (panel.tagName !== 'DIALOG') panel.setAttribute('role','dialog');
       panel.removeAttribute('aria-modal');
       apply(state,{
@@ -1116,7 +1129,7 @@
       if (panel.matches(':popover-open')) panel.hidePopover();
       restoreAttribute(panel,'popover',state.originalPopover);
     }
-    state.restoreFramingCard?.();
+    state.restorePlacement?.();
     restoreAttribute(panel,'aria-modal',state.modal);
     restoreAttribute(panel,'aria-label',state.label);
     restoreAttribute(panel,'role',state.role);
@@ -1182,7 +1195,7 @@
       if (drag.wasDocked) {
         const {width} = state.panel.getBoundingClientRect();
         setPane3Dock(state,false);
-        const {width:restoredWidth} = floatingFocusGeometry(state,lessonBounds(state.panel));
+        const {width:restoredWidth} = floatingFocusGeometry(state,focusPageBounds());
         drag.dx *= restoredWidth / Math.max(1,width);
       }
       state.panel.setAttribute('data-focus-dragging','');
