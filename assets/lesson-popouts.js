@@ -1295,6 +1295,82 @@
     const keyboardTargets = [...highlightTargets].filter(item => !item.hasAttribute('tabindex'));
     for (const item of keyboardTargets) item.tabIndex = 0;
     let currentItem;
+    let sentenceMode = false, currentSentence;
+    const sentenceCache = new WeakMap();
+    const readSentences = new Set();
+    const highlights = view.CSS?.highlights;
+    const sentenceButton = doc.createElement('button');
+    sentenceButton.type = 'button';
+    sentenceButton.textContent = 'S';
+    sentenceButton.title = 'Highlight by sentence · click again for paragraphs';
+    sentenceButton.setAttribute('aria-label','Highlight by sentence');
+    sentenceButton.setAttribute('aria-pressed','false');
+    const segmenter = highlights && view.Highlight && view.Intl.Segmenter
+      ? new view.Intl.Segmenter('en',{granularity:'sentence'}) : null;
+    function paintSentences() {
+      highlights.delete('nexus-focus-sentence');
+      highlights.delete('nexus-focus-sentence-read');
+      if (readSentences.size) highlights.set('nexus-focus-sentence-read',new view.Highlight(...readSentences));
+      if (currentSentence) highlights.set('nexus-focus-sentence',new view.Highlight(currentSentence));
+    }
+    function sentenceRanges(item) {
+      if (sentenceCache.has(item)) return sentenceCache.get(item);
+      const walker = doc.createTreeWalker(item,view.NodeFilter.SHOW_TEXT);
+      const parts = [];
+      let text = '';
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (node.parentElement.closest('button,svg,math,mjx-container,[hidden]') ||
+            node.parentElement.closest('li') !== item.closest('li')) continue;
+        parts.push({node,start:text.length});
+        text += node.data;
+      }
+      const sentences = [...segmenter.segment(text)].flatMap(({index,segment}) => {
+        const start = index + segment.length - segment.trimStart().length;
+        const end = index + segment.trimEnd().length;
+        if (end <= start) return [];
+        const first = parts.find(part => start < part.start + part.node.length);
+        const last = parts.find(part => end <= part.start + part.node.length);
+        const range = doc.createRange();
+        range.setStart(first.node,start-first.start);
+        range.setEnd(last.node,end-last.start);
+        return [range];
+      });
+      sentenceCache.set(item,sentences);
+      return sentences;
+    }
+    function markSentence(item,event,keyboard) {
+      const sentences = sentenceRanges(item);
+      let selected;
+      if (keyboard) {
+        selected = sentences[(sentences.indexOf(currentSentence)+1)%sentences.length];
+      } else {
+        const caret = doc.caretPositionFromPoint?.(event.clientX,event.clientY);
+        const fallback = caret ? null : doc.caretRangeFromPoint?.(event.clientX,event.clientY);
+        const node = caret?.offsetNode || fallback?.startContainer;
+        const offset = caret?.offset ?? fallback?.startOffset;
+        if (node && item.contains(node)) selected = sentences.find(range => range.isPointInRange(node,offset));
+      }
+      if (!selected) return;
+      if (currentSentence && currentSentence !== selected) readSentences.add(currentSentence);
+      readSentences.delete(selected);
+      currentSentence = currentSentence === selected && !keyboard ? undefined : selected;
+      paintSentences();
+    }
+    if (segmenter) {
+      style.textContent += '::highlight(nexus-focus-sentence){background:#fff1a8;color:#132e42}' +
+        '::highlight(nexus-focus-sentence-read){background:#d6efd9;color:#132e42}';
+      material.bar.append(sentenceButton);
+      sentenceButton.addEventListener('click',() => {
+        sentenceMode = !sentenceMode;
+        sentenceButton.setAttribute('aria-pressed',String(sentenceMode));
+        for (const item of highlightTargets) item.removeAttribute('data-focus-highlighted');
+        currentItem = undefined;
+        currentSentence = undefined;
+        readSentences.clear();
+        paintSentences();
+      });
+    }
     const toggleHighlight = event => {
       if (event.defaultPrevented || !card.contains(event.target)) return;
       const equation = event.target.closest(equations);
@@ -1305,6 +1381,11 @@
       if (keyboard) {
         if (event.target !== item || event.repeat || !['Enter',' '].includes(event.key)) return;
       } else if (event.button !== 0 || doc.getSelection()?.isCollapsed === false) return;
+      if (sentenceMode && !equation) {
+        if (keyboard) event.preventDefault();
+        markSentence(item,event,keyboard);
+        return;
+      }
       const preview = item.hasAttribute('data-equation-preview');
       if (preview && currentItem === item) return;
       if (keyboard || preview) event.preventDefault();
@@ -1330,6 +1411,9 @@
     requestAnimationFrame(() => {if (active === state) view.scrollTo(...(resumeScroll ?? [0,0]));});
     state.restoreMaterial = () => {
       view.removeEventListener('click',toggleHighlight,true);
+      sentenceButton.remove();
+      highlights?.delete('nexus-focus-sentence');
+      highlights?.delete('nexus-focus-sentence-read');
       view.removeEventListener('keydown',toggleHighlight,true);
       for (const item of highlightTargets) item.removeAttribute('data-focus-highlighted');
       for (const item of keyboardTargets) {
