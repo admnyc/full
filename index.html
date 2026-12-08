@@ -6118,7 +6118,7 @@ html body [data-nexus-focus-window] {
 </style>
 <style id="focus-answer-column">
 html body #materials-dialog #material-content-viewport#material-content-viewport[data-nexus-material-focus]:has(> #nexus-overview-framing > .nexus-solution-popout:not([hidden])) > #material-frame {
- width:57%!important;
+ max-width:57%!important;align-self:flex-start!important;
 }
 html body #materials-dialog #material-content-viewport#material-content-viewport[data-nexus-material-focus] > #nexus-overview-framing#nexus-overview-framing:has(> .nexus-solution-popout:not([hidden])) {
  display:grid!important;position:absolute!important;inset:0 0 0 auto!important;
@@ -6130,7 +6130,7 @@ html body #material-content-viewport[data-nexus-material-focus] > #nexus-overvie
 }
 @media(max-width:760px) {
  html body #materials-dialog #material-content-viewport#material-content-viewport[data-nexus-material-focus]:has(> #nexus-overview-framing > .nexus-solution-popout:not([hidden])) > #material-frame {
-  width:100%!important;height:55%!important;flex:none!important;
+  max-width:100%!important;max-height:55%!important;flex:none!important;
  }
  html body #materials-dialog #material-content-viewport#material-content-viewport[data-nexus-material-focus] > #nexus-overview-framing#nexus-overview-framing:has(> .nexus-solution-popout:not([hidden])) {
   inset:55% 0 0!important;width:100%!important;border-inline-start:0;
