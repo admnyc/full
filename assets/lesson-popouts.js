@@ -1297,7 +1297,8 @@
     let currentItem;
     let sentenceMode = false, currentSentence;
     const sentenceCache = new WeakMap();
-    const readSentences = new Set();
+    const readSentences = new Map();
+    let nextReadColor = 0;
     const highlights = view.CSS?.highlights;
     const sentenceButton = doc.createElement('button');
     sentenceButton.type = 'button';
@@ -1309,8 +1310,13 @@
       ? new view.Intl.Segmenter('en',{granularity:'sentence'}) : null;
     function paintSentences() {
       highlights.delete('nexus-focus-sentence');
-      highlights.delete('nexus-focus-sentence-read');
-      if (readSentences.size) highlights.set('nexus-focus-sentence-read',new view.Highlight(...readSentences));
+      const readGroups = [[],[]];
+      for (const [sentence,color] of readSentences) readGroups[color].push(sentence);
+      for (const [color,ranges] of readGroups.entries()) {
+        const name = color ? 'nexus-focus-sentence-read-blue' : 'nexus-focus-sentence-read';
+        if (ranges.length) highlights.set(name,new view.Highlight(...ranges));
+        else highlights.delete(name);
+      }
       if (currentSentence) highlights.set('nexus-focus-sentence',new view.Highlight(currentSentence));
     }
     function sentenceRanges(item) {
@@ -1352,14 +1358,18 @@
         if (node && item.contains(node)) selected = sentences.find(range => range.isPointInRange(node,offset));
       }
       if (!selected) return;
-      if (currentSentence && currentSentence !== selected) readSentences.add(currentSentence);
+      if (currentSentence && currentSentence !== selected) {
+        readSentences.set(currentSentence,nextReadColor);
+        nextReadColor = 1 - nextReadColor;
+      }
       readSentences.delete(selected);
       currentSentence = currentSentence === selected && !keyboard ? undefined : selected;
       paintSentences();
     }
     if (segmenter) {
       style.textContent += '::highlight(nexus-focus-sentence){background:#fff1a8;color:#132e42}' +
-        '::highlight(nexus-focus-sentence-read){background:#d6efd9;color:#132e42}';
+        '::highlight(nexus-focus-sentence-read){background:#d6efd9;color:#132e42}' +
+        '::highlight(nexus-focus-sentence-read-blue){background:#d8eaff;color:#132e42}';
       material.bar.append(sentenceButton);
       sentenceButton.addEventListener('click',() => {
         sentenceMode = !sentenceMode;
@@ -1370,6 +1380,7 @@
         currentItem = undefined;
         currentSentence = undefined;
         readSentences.clear();
+        nextReadColor = 0;
         paintSentences();
       });
     }
@@ -1416,6 +1427,7 @@
       sentenceButton.remove();
       highlights?.delete('nexus-focus-sentence');
       highlights?.delete('nexus-focus-sentence-read');
+      highlights?.delete('nexus-focus-sentence-read-blue');
       view.removeEventListener('keydown',toggleHighlight,true);
       for (const item of highlightTargets) item.removeAttribute('data-focus-highlighted');
       for (const item of keyboardTargets) {
