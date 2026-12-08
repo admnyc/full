@@ -416,7 +416,19 @@ function installPopoutFontPicker(){
 window.addEventListener('storage',event=>{if(event.key!==popoutFontPreferenceKey)return;popoutFontChoice=POPOUT_FONT_OPTIONS.some(([name])=>name===event.newValue)?event.newValue:'Book Antiqua';applyPopoutFontChoice();});
 const POPOUT_TEXT_CSS = NEXUS_LESSON_CONTENT.POPOUT_TEXT_CSS;
 function contentDocument(section,url){
- if(source==='ilc')return null;const contentKey=key();const markup=CONTENT_ONLY[contentKey]?.[section];if(!markup)return null;
+ if(source==='ilc')return null;const contentKey=key();let markup=CONTENT_ONLY[contentKey]?.[section];if(!markup)return null;
+ if(contentKey==='Algebra 1|4|3'&&section==='activity'){
+  const activity=inequalitiesActivityTemplate();
+  const dinner=activity.content.querySelector('#activity-1');
+  const gasoline=activity.content.querySelector('#activity-2');
+  const phaseLabel=gasoline?.querySelector('.im-c-card-heading__title .inline-math');
+  if(dinner&&gasoline&&phaseLabel){
+   gasoline.dataset.lessonWarmUp='';
+   phaseLabel.textContent='Warm-up';
+   dinner.remove();
+   markup=activity.innerHTML;
+  }
+ }
  const safe=url.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
  const sourceLabel=section==='cooldown'?'Original teacher cool-down ↗':'Original AccessIM material ↗';
  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+CONTENT_CSS+CONTENT_FIX_CSS+popoutLessonCSS()+'.im-c-page-heading{display:none!important}.lesson h1,.lesson h2{font-size:22px!important;line-height:1.35!important;background:var(--site-tint,#dceeff)!important;color:var(--site-ink,#173c5b)!important;border-left:5px solid var(--site-accent,#377fa9)!important;border-radius:6px;padding:10px 14px!important;margin:16px 0 12px!important}.teacher-answer-content h1,.teacher-answer-content h2{font-size:18px!important}</style></head><body><main class="lesson">'+CONTENT_GLYPHS+TEACHER_GLYPHS+markup+'<footer class="credit">Student lesson content © Illustrative Mathematics®. <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. <a target="_blank" rel="noopener noreferrer" href="'+safe+'">'+sourceLabel+'</a>. Adapted layout: site navigation removed. Saved content copy; interactive tools may require the original page.</footer></main><\/body></html>';
@@ -3547,6 +3559,11 @@ const housesActivityDocument = NEXUS_LESSON_CONTENT.housesActivityDocument;
 const overviewAlternativeDocument="<!doctype html><html><meta charset=\"utf-8\"><style>body{font:clamp(18px,2.4vw,32px)/1.45 Arial;color:#173451;padding:1em}li{margin:1em 0}.frac{display:inline-flex;flex-direction:column;text-align:center;vertical-align:middle;line-height:1.1}.frac span:first-child{border-bottom:1px solid}</style><main><h1>Lesson Overview</h1><p>Recall that for any geometric sequence starting at <i>a</i> with a common ratio <i>r</i>, the sum <i>s</i> of the first <i>n</i> terms is given by <i>s = a</i> <span class=\"frac\"><span>1 \u2212 r<sup>n</sup></span><span>1 \u2212 r</span></span>. Find the approximate sum of the first 50 terms of each sequence:</p><ol><li>\u00bd, \u00bc, \u215b, 1/16, \u2026</li><li>1, \u00bd, \u00bc, \u215b, 1/16, \u2026</li></ol></main></html>";
 const housesAlternativeAnswers="<ol><li>About 83.8 thousand in 2013 and about 98.9 thousand in 2014.</li><li>The total number of homes in thousands sold between 2012 and 2022.</li><li>About 670.4 thousand homes. The yearly sales form a geometric sequence. Use the geometric series sum with a = 71, r = 1.18 and n = 6: 71(1\u22121.18<sup>6</sup>)/(1\u22121.18) \u2248 670.4.</li><li>Sample response: That level of growth seems difficult to sustain for a long period of time.</li></ol>";
 const supplementalButtons={inequalitiesAlternative:'inequalities-alternative-tab',overviewAlt:"overview-alternative-tab",houses:"houses-activity-tab",original:'overview-original',solution:'overview-rice',visual:'overview-visual',story:'overview-wheat-story',alternative:'alternative-cooldown-tab',formula:'geometric-formula-tab',decayFormula:'geometric-decay-formula-tab',summingPractice:'summing-practice-tab',antibiotics:'antibiotics-activity-tab'};
+function inequalitiesActivityTemplate(){
+ const template=document.createElement('template');
+ template.innerHTML=CONTENT_ONLY['Algebra 1|4|3']?.activity||'';
+ return template;
+}
 function inequalitiesAlternativeDocument(){
  const x=value=>26+(value+10)*23;
  const ticks=Array.from({length:21},(_,i)=>{
@@ -3563,13 +3580,8 @@ function inequalitiesAlternativeDocument(){
    '<path stroke-width="3" d="M'+left+' 20H'+right+'"/>'+from+
    '<circle cx="'+right+'" cy="20" r="4" fill="'+endFill+'" stroke-width="2"/></g></svg>';
  }
- const warmup='<section class="answer-card im-c-card--lesson" data-lesson-warm-up><h3>Gasoline in the Tank</h3>'+
-  '<div class="gasoline-warmup-intro"><div>'+
-  '<p>Han is about to mow some lawns in his neighborhood. His lawn mower has a 5-gallon fuel tank, but Han is not sure how much gasoline is in the tank.</p>'+
-  '<p>He knows, however, that the lawn mower uses 0.4 gallon of gasoline per hour of mowing.</p></div>'+
-  '<img src="https://cms-assets.illustrativemathematics.org/mz71pz50dy0t0parqxnsc5u82iiy-cp-73536" alt="A lawnmower on a lawn."></div>'+
-  '<ol><li>What are all the possible values for <var>x</var>, the number of hours Han can mow without refilling the lawn mower?</li>'+
-  '<li>Write one or more inequalities to represent your response. Be prepared to explain or show your reasoning.</li></ol></section>';
+ const dinner=inequalitiesActivityTemplate().content.querySelector('#activity-1');
+ const warmup=dinner?.outerHTML||'';
  const matching='<section class="answer-card"><h2>Activity · Interval Notation</h2>'+
   '<p>Match each graph, inequality, or description with an interval that describes the same values. For any graph, inequality, or description without a matching interval, write one.</p>'+
   '<div class="interval-matching"><ol type="A">'+
@@ -3579,10 +3591,7 @@ function inequalitiesAlternativeDocument(){
   '<li>'+numberLine(null,-5,true,'Closed point at −5 with a ray extending to the left')+'</li>'+
   '<li>'+numberLine(null,8,false,'Open point at 8 with a ray extending to the left')+'</li></ol>'+
   '<ol aria-label="Interval choices"><li>[−5, 8]</li><li>[−5, 8)</li><li>(−5, 8)</li><li>(−5, 8]</li><li>[−5, ∞)</li><li>(−∞, 8)</li></ol></div></section>';
- const css='<style>.gasoline-warmup-intro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;align-items:start}'+
-  '.gasoline-warmup-intro img{display:block;width:100%;height:auto}'+
-  '@media(max-width:600px){.gasoline-warmup-intro{grid-template-columns:1fr}}'+
-  '.interval-matching{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:1rem}'+
+ const css='<style>.interval-matching{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:1rem}'+
   '.interval-matching li{margin-block:.4em}.interval-matching svg{display:block;width:100%;height:auto;max-width:650px}'+
   '.interval-matching svg text{stroke:none;fill:currentColor;text-anchor:middle;font:14px Arial,sans-serif}'+
   '@media(max-width:540px){.interval-matching{grid-template-columns:1fr}.interval-matching>ol:last-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.5rem}}</style>';
