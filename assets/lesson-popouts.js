@@ -11,39 +11,6 @@
   const expanded = '[data-equation-maximized],[data-image-expanded],[data-regents-expanded],[data-visual-expanded],[data-lesson-popout-expanded]';
   const geometry = ['position', 'inset', 'left', 'right', 'top', 'bottom', 'width',
     'height', 'max-width', 'max-height', 'min-width', 'min-height', 'margin', 'transform'];
-  const bookStyles = `
-    .nexus-focus-titlebar > button.nexus-focus-book {
-      flex:none!important;white-space:nowrap!important;font:600 14px system-ui!important;
-    }
-    .nexus-focus-titlebar > button.nexus-focus-book[aria-pressed="true"] {
-      background:#d7eaf4!important;color:#153854!important;box-shadow:inset 0 0 0 1px #347091;
-    }
-    .nexus-focus-book-pages,
-    #nysed-regents-resources[data-focus-book] .regents-question-images {
-      box-sizing:border-box;
-      padding:clamp(16px,3vw,40px);
-      border:1px solid #d8d0c0;
-      background:#fffdf8;
-    }
-    [data-focus-book-spread] .nexus-focus-book-pages,
-    #nysed-regents-resources[data-focus-book-spread] .regents-question-images {
-      min-block-size:55vh;
-      column-count:2;
-      column-gap:clamp(34px,5.5vw,80px);
-      column-rule:1px solid #cdc2ae;
-      background:linear-gradient(90deg,#fffdf8 47%,#e9e1d4 49.9%,#f3ede1 50.1%,#fffdf8 53%);
-    }
-    .nexus-focus-book-pages :is(h2,h3,h4),
-    #nysed-regents-resources[data-focus-book] .regents-question-images :is(h2,h3,h4) {
-      break-after:avoid-column;
-    }
-    .nexus-focus-book-pages :is(figure,img,table),
-    #nysed-regents-resources[data-focus-book] .regents-question-images :is(figure,img,table) {
-      break-inside:avoid;
-      max-inline-size:100%;
-    }
-  `;
-
   const titlebars = new WeakMap();
   let order = 0;
   let pendingReveal;
@@ -458,6 +425,39 @@
     }
     [data-nexus-focus-minimized] .nexus-focus-titlebar > .nexus-focus-window-size {order:-1!important}
   `;
+  const bookStyles = `
+    .nexus-focus-titlebar > button.nexus-focus-book {
+      flex:none!important;white-space:nowrap!important;font:600 14px system-ui!important;
+    }
+    .nexus-focus-titlebar > button.nexus-focus-book[aria-pressed="true"] {
+      background:#d7eaf4!important;color:#153854!important;box-shadow:inset 0 0 0 1px #347091;
+    }
+    .nexus-focus-book-pages,
+    #nysed-regents-resources[data-focus-book] .regents-question-images {
+      box-sizing:border-box;
+      padding:clamp(16px,3vw,40px);
+      border:1px solid #d8d0c0;
+      background:#fffdf8;
+    }
+    [data-focus-book-spread] .nexus-focus-book-pages,
+    #nysed-regents-resources[data-focus-book-spread] .regents-question-images {
+      min-block-size:55vh;
+      column-count:2;
+      column-gap:clamp(34px,5.5vw,80px);
+      column-rule:1px solid #cdc2ae;
+      background:linear-gradient(90deg,#fffdf8 47%,#e9e1d4 49.9%,#f3ede1 50.1%,#fffdf8 53%);
+    }
+    .nexus-focus-book-pages :is(h2,h3,h4),
+    #nysed-regents-resources[data-focus-book] .regents-question-images :is(h2,h3,h4) {
+      break-after:avoid-column;
+    }
+    .nexus-focus-book-pages :is(figure,img,table),
+    #nysed-regents-resources[data-focus-book] .regents-question-images :is(figure,img,table) {
+      break-inside:avoid;
+      max-inline-size:100%;
+    }
+  `;
+
   const titlebars = ':scope>header,:scope>.web-tool-header,:scope>.calculator-header,' +
     ':scope>.student-tools-bar,:scope>.standard-handle,:scope>.objective-vocabulary-header,' +
     ':scope>.lesson-popout-titlebar,:scope>.vocabulary-dialog-header,:scope>.equation-card-heading,' +
@@ -1553,7 +1553,7 @@
     style.textContent += `
       ${contentZoomStyles('[data-nexus-focus-card]')}
       ${windowSizeStyles}
-    ${bookStyles}
+      ${bookStyles}
       html body [data-nexus-focus-card] .nexus-focus-titlebar > .practice-problem-minimize {
         display:none!important;
       }
