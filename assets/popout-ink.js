@@ -26,6 +26,7 @@ if(focus){
  canvas.removeAttribute('aria-label');
  canvas.setAttribute('aria-hidden','true');
  canvas.style.setProperty('position','absolute','important');
+ if(writingSpace)canvas.style.setProperty('max-height','none','important');
  toolbar.classList.add('focus-ink-tools');
  focusStyle=doc.createElement('style');
  focusStyle.textContent=`
@@ -87,7 +88,7 @@ function position(){
  let canvasHeight=H;
  if(writingSpace){
   const pageHeight=view.innerHeight;
-  writingSpace.style.minHeight=Math.ceil(Math.max(0,lastSavedRow*H+inset-contentHeight+pageHeight))+'px';
+  writingSpace.style.minHeight=Math.ceil(Math.max(pageHeight,lastSavedRow*H+inset-contentHeight+pageHeight))+'px';
   // Draw just the visible part of the page plus a buffer, independent of total scroll length.
   canvasOffset=Math.max(0,Math.floor((-box.top-inset)/pageHeight)*pageHeight);
   canvasHeight=Math.min(pageHeight*2,Math.max(1,root.clientHeight-inset-canvasOffset));
