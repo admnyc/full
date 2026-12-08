@@ -33,6 +33,13 @@ if(focus){
  toggle.removeAttribute('aria-expanded');
  toggle.oncontextmenu=null;
  quickEraser.setAttribute('aria-label','Eraser for Focus window');
+ const clearWriting=tray.querySelector('[data-clear]');
+ clearWriting.textContent='Clear';
+ clearWriting.title='Clear all writing and annotations in this lesson view';
+ clearWriting.setAttribute('aria-label',clearWriting.title);
+ clearWriting.style.width='auto';
+ clearWriting.style.minWidth='44px';
+ toolbar.append(clearWriting);
  moreInk.hidden=true;
 }
 let touches=new Map(),gesture=false,baseline=null,history=[],redo=[],mode='hand',color='#d82532',active=null,W=1,H=1,ctx,selected=-1,drag=null,auto=true;
@@ -95,7 +102,9 @@ function dispose(){
  canvas.remove();
 }
 toolbar.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setMode(!b.closest('.pane-ink-tray')&&mode===b.dataset.tool?'hand':b.dataset.tool));toolbar.querySelector('select[aria-label="Ink color"]').onchange=e=>color=e.target.value;toolbar.querySelector('[data-clear]').onclick=()=>{
- finishStroke();if(!strokes.length)return;
+ finishStroke();
+ if(focus)document.getElementById('pane-ink-clear')?.click();
+ if(!strokes.length)return;
  history.push(structuredClone(strokes));if(history.length>30)history.shift();
  redo=[];selected=-1;strokes=[];save();draw();
 };function point(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)/(focus?r.width:W),y:(e.clientY-r.top)/(focus?r.height:H)};}function erase(p){const radius=18;strokes=strokes.filter(s=>!s.points.some(q=>Math.hypot((q.x-p.x)*W,(q.y-p.y)*H)<radius));draw();save();}
