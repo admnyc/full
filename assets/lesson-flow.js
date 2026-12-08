@@ -3914,6 +3914,7 @@ function openYouTubePopout(){
 $('open-youtube').addEventListener('click',openYouTubePopout);
 let studentToolsMode='selector',studentNames=[],studentPicked=[],studentFlashTimer=null,studentToolsPageNoteWasVisible=null;
 let studentSelectedThisOpening=false;
+let studentGroupedThisOpening=false;
 const studentResultMemoryKey='k478-student-results-v1';
 let studentResultMemory={periods:{},selectedPeriod:''},studentRunVersion=0,studentRosterRequest=0;
 let studentReelAnimation=null;
@@ -3957,6 +3958,7 @@ function bindStudentRosterControls(){
    studentResultMemory.selectedPeriod=select.value;
    restoreStudentInputs();saveStudentResultMemory();
    studentSelectedThisOpening=false;
+   studentGroupedThisOpening=false;
    renderSavedStudentResult();
    setStudentRosterStatus('');
   });
@@ -3971,7 +3973,7 @@ function bindStudentRosterControls(){
  }
  if(action&&!action.dataset.bound){
   action.dataset.bound='true';
-  action.addEventListener('click',()=>studentToolsMode==='selector'?pickStudent():makeStudentGroups());
+  action.addEventListener('click',runStudentTool);
  }
  for(const id of ['student-names-input','student-group-size','student-no-repeat']){
   const input=$(id);
@@ -3984,8 +3986,11 @@ function bindStudentRosterControls(){
 function renderSavedStudentResult(mode=studentToolsMode){
  const pane=$('student-tools-pane');if(!pane)return;const value=studentSavedContext(),result=$('student-tools-result'),box=$('student-tools-groups');result.classList.remove('flash','is-shuffling','is-roulette');box.replaceChildren();
  const selected=mode==='selector'&&studentSelectedThisOpening&&typeof value.selector==='string'&&Boolean(value.selector);
- pane.toggleAttribute('data-student-intro',mode==='selector'&&!selected);
- pane.querySelector('.student-selection-action').textContent=selected?'Select another student':'Select a student';
+ const intro=mode==='selector'?!selected:!studentGroupedThisOpening;
+ pane.toggleAttribute('data-student-intro',intro);
+ pane.querySelector('.student-selection-action').textContent=mode==='selector'
+  ? (intro?'Select a student':'Select another student')
+  : (intro?'Make groups':'Make new groups');
  if(mode==='selector'){
   result.replaceChildren();
   if(selected){
@@ -3995,7 +4000,7 @@ function renderSavedStudentResult(mode=studentToolsMode){
    result.append(name);
   }
  }
- else {const original=Array.isArray(value.groups)?value.groups.filter(group=>Array.isArray(group)&&group.every(name=>typeof name==='string')):[];
+ else {const original=!intro&&Array.isArray(value.groups)?value.groups.filter(group=>Array.isArray(group)&&group.every(name=>typeof name==='string')):[];
  const maximum=[2,3,4,5].includes(value.groupSize)?value.groupSize:3;
  const groups=original.flatMap(group=>{
   const chunks=[];
@@ -4066,13 +4071,16 @@ function enableStudentToolsDragging(pane){
 function ensureStudentToolsPane(mode){
  const viewport=$('material-content-viewport');if(!viewport)return null;const modeChanged=studentToolsMode!==mode;studentToolsMode=mode;
  let pane=$('student-tools-pane');
- if(!pane){pane=document.createElement('section');pane.id='student-tools-pane';pane.hidden=true;pane.setAttribute('aria-label','Student participation tools');pane.innerHTML='<div class="student-tools-bar"><span id="student-tools-title"></span><button type="button" class="student-tools-dock" title="Dock to Pane 3 or float">Dock to Pane 3</button><button type="button" class="student-tools-close" aria-label="Close student tools">×</button></div><div class="student-tools-body"><p id="student-drive-status" class="student-drive-status">Roster updates automatically when the tool opens.</p><svg class="student-selection-icon" viewBox="0 0 120 92" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="116" height="88" rx="18" fill="var(--site-tint,#eaf5ff)" stroke="none"/><circle cx="27" cy="53" r="8"/><path d="M12 79v-3a14 14 0 0 1 14-14h2a14 14 0 0 1 14 14v3"/><circle cx="60" cy="43" r="10"/><path d="M45 79V68a15 15 0 0 1 15-15h5l13-15V19m0 0 5 5m-5-5-5 5M70 79V67"/><circle cx="94" cy="53" r="8"/><path d="M80 79v-3a14 14 0 0 1 14-14 14 14 0 0 1 14 14v3"/></svg><div id="student-tools-result" class="student-tools-result"></div><button type="button" class="student-selection-action">Select a student</button><div id="student-tools-groups" class="student-tools-groups"></div></div>';viewport.appendChild(pane);
+ if(!pane){pane=document.createElement('section');pane.id='student-tools-pane';pane.hidden=true;pane.setAttribute('aria-label','Student participation tools');pane.innerHTML='<div class="student-tools-bar"><span id="student-tools-title"></span><button type="button" class="student-tools-dock" title="Dock to Pane 3 or float">Dock to Pane 3</button><button type="button" class="student-tools-close" aria-label="Close student tools">×</button></div><div class="student-tools-body"><p id="student-drive-status" class="student-drive-status">Roster updates automatically when the tool opens.</p><svg class="student-selection-icon" viewBox="0 0 120 92" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="116" height="88" rx="18" fill="var(--site-tint,#eaf5ff)" stroke="none"/><circle cx="27" cy="53" r="8"/><path d="M12 79v-3a14 14 0 0 1 14-14h2a14 14 0 0 1 14 14v3"/><circle cx="60" cy="43" r="10"/><path d="M45 79V68a15 15 0 0 1 15-15h5l13-15V19m0 0 5 5m-5-5-5 5M70 79V67"/><circle cx="94" cy="53" r="8"/><path d="M80 79v-3a14 14 0 0 1 14-14 14 14 0 0 1 14 14v3"/></svg><svg class="student-group-intro-icon" viewBox="0 0 120 92" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="116" height="88" rx="18" fill="var(--site-tint,#eaf5ff)" stroke="none"/><circle cx="60" cy="31" r="9"/><circle cx="30" cy="42" r="7"/><circle cx="90" cy="42" r="7"/><path d="M45 69V57a15 15 0 0 1 30 0v12M17 70v-6a13 13 0 0 1 21-10m65 16v-6a13 13 0 0 0-21-10M47 77h26"/></svg><div id="student-tools-result" class="student-tools-result"></div><button type="button" class="student-selection-action">Select a student</button><div id="student-tools-groups" class="student-tools-groups"></div></div>';viewport.appendChild(pane);
   loadStudentNames();$('student-names-input').value=studentNames.join('\n');moveStudentRosterControlsToFlow();
   enableStudentToolsDragging(pane);pane.querySelector('.student-tools-dock').addEventListener('click',toggleStudentToolsDock);pane.querySelector('.student-tools-close').addEventListener('click',closeStudentToolsPane);
-  pane.querySelector('.student-selection-action').addEventListener('click',pickStudent);
+  pane.querySelector('.student-selection-action').addEventListener('click',runStudentTool);
   bindStudentRosterControls();
  }
- if((pane.hidden||modeChanged)&&mode==='selector')studentSelectedThisOpening=false;
+ if(pane.hidden||modeChanged){
+  if(mode==='selector')studentSelectedThisOpening=false;
+  else studentGroupedThisOpening=false;
+ }
  const periodSelect=$('student-roster-period');if(periodSelect&&!STUDENT_ROSTER_SOURCES[periodSelect.value])periodSelect.value='3';
  if(modeChanged){stopStudentToolAnimation();studentRosterRequest++;}
  pane.dataset.mode=mode;
@@ -4205,6 +4213,14 @@ function pickStudent(){
  if(reduced)studentFlashTimer=setTimeout(reveal,duration);
  else flashNextName();
 }
+async function runStudentTool(){
+ if(studentToolsMode==='selector'){pickStudent();return;}
+ const pane=$('student-tools-pane');
+ if(!pane||pane.hidden)return;
+ const run=studentRunVersion;
+ if(!currentStudentNames().length)await loadStudentNamesFromDrive({showResults:false});
+ if(run===studentRunVersion&&!pane.hidden&&studentToolsMode==='groups')makeStudentGroups();
+}
 function makeStudentGroups(){
  rememberStudentInputs();
  ensureStudentToolsPane('groups');stopStudentToolAnimation();
@@ -4216,6 +4232,10 @@ function makeStudentGroups(){
  const result=$('student-tools-result'),box=$('student-tools-groups');
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  const groupCount=Math.ceil(names.length/size);
+ studentGroupedThisOpening=true;
+ const pane=$('student-tools-pane');
+ pane.removeAttribute('data-student-intro');
+ pane.querySelector('.student-selection-action').textContent='Make new groups';
  document.documentElement.style.setProperty('--group-pane-preferred',groupCount>4?'760px':'520px');
  box.replaceChildren();
  result.classList.add('is-shuffling');
@@ -4301,17 +4321,15 @@ function makeStudentGroups(){
  studentFlashTimer=setTimeout(advance,800);
 }
 function closeStudentToolsPane(){const pane=$('student-tools-pane');if(!pane)return;stopStudentToolAnimation();studentRosterRequest++;renderSavedStudentResult();pane.hidden=true;setStudentToolsPageNoteHidden(false);syncWebToolsDock();syncToolPane3();}
-async function openSavedStudentTool(mode){
+function openSavedStudentTool(mode){
  const pane=$('student-tools-pane');
- if(pane&&!pane.hidden&&studentToolsMode===mode){
-  if(mode==='groups'){makeStudentGroups();return;}
+ if(pane&&!pane.hidden&&studentToolsMode===mode&&mode==='selector'){
   closeStudentToolsPane();return;
  }
- stopStudentToolAnimation();studentRosterRequest++;setStudentToolsPageNoteHidden(true);const active=ensureStudentToolsPane(mode);if(!active)return;if(studentToolsDocked(active))toggleStudentToolsDock();stretchPopoutToPage(active);
- if(mode==='selector'){$('student-drive-status').textContent='';return;}
- const run=studentRunVersion;if(!currentStudentNames().length)await loadStudentNamesFromDrive();
- if(run!==studentRunVersion||active.hidden||studentToolsMode!==mode)return;
- makeStudentGroups();
+ stopStudentToolAnimation();studentRosterRequest++;
+ if(mode==='groups')studentGroupedThisOpening=false;
+ setStudentToolsPageNoteHidden(true);const active=ensureStudentToolsPane(mode);if(!active)return;if(studentToolsDocked(active))toggleStudentToolsDock();stretchPopoutToPage(active);
+ $('student-drive-status').textContent='';
 }
 async function openRandomSelectorPopout(){return openSavedStudentTool('selector');}
 async function openGroupMakerPopout(){return openSavedStudentTool('groups');}
