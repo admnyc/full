@@ -446,9 +446,20 @@
       max-height:70dvh!important;margin:0!important;overflow:auto!important;
       box-shadow:0 4px 18px #0004;
     }
+    html body .lesson-popout-titlebar.lesson-popout-titlebar,
+    html body [data-nexus-focus-window][data-nexus-focus-window] .nexus-focus-titlebar {
+      flex-wrap:nowrap!important;justify-content:flex-start!important;
+      overflow-x:auto;scrollbar-width:thin;
+    }
     html body [data-nexus-focus-window] .nexus-focus-titlebar {
-      cursor:grab!important;touch-action:none;user-select:none;flex-wrap:wrap!important;
+      cursor:grab!important;touch-action:pan-x;user-select:none;
       background-color:var(--popout-paper,#fff);
+    }
+    html body [data-nexus-focus-window][data-nexus-focus-window] .nexus-focus-titlebar > :is(strong,h2,h3,.nexus-focus-calculator-title) {
+      flex:0 0 auto!important;white-space:nowrap!important;margin-inline-end:auto;
+    }
+    html body :is(.lesson-popout-titlebar,.nexus-focus-titlebar) > .pane-ink-tools {
+      flex-wrap:nowrap!important;flex-shrink:0!important;
     }
     html body [data-nexus-focus-window][data-focus-dragging] .nexus-focus-titlebar {cursor:grabbing!important}
     html body [data-nexus-focus-window] p + p {
@@ -690,7 +701,7 @@
     const right = innerWidth - inset;
     const maxWidth = Math.max(1,right-left);
     const minWidth = state.regentsFocus ? Math.min(340,maxWidth) : Math.min(300,halfWidth);
-    const width = Math.min(maxWidth,Math.max(minWidth,state.preferredWidth ?? halfWidth));
+    const width = Math.min(maxWidth,Math.max(minWidth,state.preferredWidth ?? halfWidth,state.toolbarFitWidth || 0));
     return {left,right,maxWidth,minWidth,width};
   }
 
@@ -700,6 +711,7 @@
     const {left,right,maxWidth,minWidth,width} = slot
       ? {left:slot.left,right:slot.right,maxWidth:slot.width,minWidth:0,width:slot.width}
       : floatingFocusGeometry(state,bounds);
+    state.maxWindowWidth = maxWidth;
     const center = (left + right - width) / 2;
     const x = slot ? left : Math.max(left,Math.min(state.manualLeft ?? center,right - width));
     const anchorTop = state.regentsFocus ? regentsFocusTop() : objectiveBottom();
@@ -767,7 +779,24 @@
 
   function observeWindowSize(state) {
     const {panel,bar,material} = state;
+    let fitFrame = 0;
+    const queueToolbarFit = () => {
+      if (bar === panel || fitFrame) return;
+      fitFrame = requestAnimationFrame(() => {
+        fitFrame = 0;
+        if (active !== state || state.pane3Slot) return;
+        const overflow = bar.scrollWidth - bar.clientWidth;
+        const width = panel.getBoundingClientRect().width;
+        if (overflow > 1 && width + 1 < state.maxWindowWidth) {
+          state.toolbarFitWidth = Math.ceil(width + overflow + 2);
+          recenter();
+        }
+      });
+    };
+    const toolbarObserver = new MutationObserver(queueToolbarFit);
+    toolbarObserver.observe(bar,{childList:true,subtree:true});
     const observer = new ResizeObserver(() => {
+      queueToolbarFit();
       const {width,height} = panel.getBoundingClientRect();
       const contentHeight = Math.max(0,height - (bar === panel ? 0 : bar.getBoundingClientRect().height));
       // The geometric mean gives width and height equal influence on the zoom.
@@ -786,6 +815,8 @@
     }
     state.stopSizing = () => {
       observer.disconnect();
+      toolbarObserver.disconnect();
+      cancelAnimationFrame(fitFrame);
       paneObserver.disconnect();
       material?.card.style.removeProperty('--nexus-focus-content-zoom');
     };
@@ -1272,10 +1303,14 @@
       html body [data-nexus-focus-card] .nexus-focus-title-row > .nexus-focus-titlebar {
         position:relative!important;
       }
-      html body [data-nexus-focus-card] .nexus-focus-titlebar {
-        cursor:grab!important;touch-action:none;user-select:none;
-        background:#fff;flex-wrap:wrap!important;border-radius:0!important;
-        align-items:center!important;justify-content:flex-end!important;
+      html body [data-nexus-focus-card][data-nexus-focus-card] .nexus-focus-titlebar {
+        cursor:grab!important;touch-action:pan-x;user-select:none;
+        background:#fff;flex-wrap:nowrap!important;border-radius:0!important;
+        align-items:center!important;justify-content:flex-start!important;
+        overflow-x:auto;scrollbar-width:thin;
+      }
+      html body [data-nexus-focus-card] .nexus-focus-titlebar > :is(strong,h1,h2,h3,.im-c-problem__heading-title,.im-c-card__heading-title) {
+        flex:0 0 auto!important;white-space:nowrap!important;margin-inline-end:auto!important;
       }
       html body [data-nexus-focus-card] .nexus-focus-titlebar>button {
         display:inline-grid!important;place-items:center;flex:none;
@@ -1578,7 +1613,9 @@
     function install(actions,card,section,doc,pageLabel) {
       const menu = actions.parentElement;
       const bar = menu.parentElement;
-      if (card.contains(bar) || !card.querySelector('.heading-controls-panel')) updatePageBadge(bar,pageLabel);
+      const titleBar = card.querySelector('.compact-material-title');
+      if (titleBar) updatePageBadge(titleBar,pageLabel);
+      else if (bar.matches('header,.im-c-card-heading,.im-c-problem__heading,.im-c-problem__heading-title')) updatePageBadge(bar,pageLabel);
       const existing = menuButtons.get(menu);
       if (existing) {
         materialControlCards.set(existing,card);
@@ -1638,6 +1675,9 @@
             }
             button[data-material-focus-toggle][aria-pressed="true"] {
               outline:2px solid var(--site-accent,#377fa9);
+            }
+            html body .lesson .compact-material-title.compact-material-title {
+              flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:thin;
             }
             .nexus-focus-workbook-page {
               display:inline-block;margin-inline-start:.5em;padding:.15em .4em;
