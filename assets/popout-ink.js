@@ -10,8 +10,10 @@ const writingSpace=focus?root.querySelector(':scope>.nexus-focus-writing-space')
 const positionBeforeInk=root.style.position;
 let strokes=[];try{strokes=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(strokes))strokes=[];}catch(e){}const lastSavedRow=writingSpace?strokes.reduce((bottom,stroke)=>
  stroke.points.reduce((position,point)=>Math.max(position,point.y),bottom),0):0;
-const canvas=doc.createElement('canvas');canvas.className='persistent-pane-ink';canvas.setAttribute('aria-label','Saved writing layer');canvas.style.cssText='position:absolute;left:0;top:0;z-index:50;pointer-events:none;touch-action:none;';if(doc.defaultView.getComputedStyle(root).position==='static')root.style.position='relative';root.append(canvas);const toolbar=document.createElement('div');toolbar.className='pane-ink-tools';toolbar.innerHTML='<button type="button" data-tool="hand" title="Scroll / interact" aria-label="Scroll or interact">✋</button><button type="button" data-tool="pen" title="Write" aria-label="Write on this view">✎</button><button type="button" data-tool="eraser" title="Erase strokes" aria-label="Erase strokes">▱</button><select aria-label="Ink color" title="Ink color"><option value="#d82532">🔴</option><option value="#115bd2">🔵</option><option value="#16803c">🟢</option><option value="#111111">⚫</option><option value="#fffce4">⚪</option></select><button type="button" data-clear title="Erase all notes in this view" aria-label="Erase all notes in this view">⌫</button>';const tray=document.createElement('div');tray.className='pane-ink-tray';while(toolbar.firstChild)tray.append(toolbar.firstChild);tray.setAttribute('popover','auto');toolbar.append(tray);const toggle=document.createElement('button');toggle.type='button';toggle.className='pane-ink-toggle';toggle.innerHTML='<svg viewBox="0 0 28 28" width="25" height="25" aria-hidden="true"><path d="M4 24 7 14 21 2l5 5L13 21z" fill="#173c38" stroke="#173c38"/><path d="m7 14 6 7M17 6l5 5M4 24l5-2" fill="none" stroke="#fffde6" stroke-width="1.3"/></svg>';toggle.dataset.tool='pen';toggle.title='Pen · click to write or return to interacting; right-click for more tools';toggle.setAttribute('aria-label','Writing tools');toggle.setAttribute('aria-expanded','false');toolbar.prepend(toggle);const quickEraser=document.createElement('button');quickEraser.type='button';quickEraser.dataset.tool='eraser';quickEraser.className='pane-ink-quick-eraser';quickEraser.title='Eraser · click again to interact';quickEraser.setAttribute('aria-label','Erase writing on this popout');quickEraser.innerHTML='<svg viewBox="0 0 28 28" width="24" height="24" aria-hidden="true"><path d="m4 18 12-14 9 8-12 14H10z" fill="#e5eceb" stroke="#173c38" stroke-width="1.8"/><path d="m9 12 9 8M12 26h13" stroke="#173c38" stroke-width="1.8"/></svg>';toolbar.append(quickEraser);const moreInk=document.createElement('button');moreInk.type='button';moreInk.textContent='⋯';moreInk.title='Open writing tools';moreInk.setAttribute('aria-label',moreInk.title);toolbar.append(moreInk);moreInk.onclick=()=>toggle.oncontextmenu({preventDefault(){}});toggle.oncontextmenu=e=>{e.preventDefault();if(tray.matches(':popover-open')){tray.hidePopover();return;}const r=toggle.getBoundingClientRect();tray.style.left=Math.max(8,Math.min(innerWidth-250,r.right-235))+'px';tray.style.top=Math.min(innerHeight-48,r.bottom+5)+'px';tray.showPopover();};tray.addEventListener('toggle',()=>toggle.setAttribute('aria-expanded',String(tray.matches(':popover-open'))));tray.addEventListener('click',e=>{if(e.target.closest('button[data-tool],button[data-clear]')&&tray.matches(':popover-open'))tray.hidePopover();});document.body.append(toolbar);let focusStyle;
+const canvas=doc.createElement('canvas');canvas.className='persistent-pane-ink';canvas.setAttribute('aria-label','Saved writing layer');canvas.style.cssText='position:absolute;left:0;top:0;z-index:50;pointer-events:none;touch-action:none;';if(doc.defaultView.getComputedStyle(root).position==='static')root.style.position='relative';root.append(canvas);const toolbar=document.createElement('div');toolbar.className='pane-ink-tools';toolbar.innerHTML='<button type="button" data-tool="hand" title="Scroll / interact" aria-label="Scroll or interact">✋</button><button type="button" data-tool="pen" title="Write" aria-label="Write on this view">✎</button><button type="button" data-tool="eraser" title="Erase strokes" aria-label="Erase strokes">▱</button><select aria-label="Ink color" title="Ink color"><option value="#174ba0">Blue</option><option value="#d82532">Red</option><option value="#16803c">Green</option><option value="#111111">Black</option><option value="#fffce4">White</option></select><button type="button" data-clear title="Erase all notes in this view" aria-label="Erase all notes in this view">⌫</button>';const tray=document.createElement('div');tray.className='pane-ink-tray';while(toolbar.firstChild)tray.append(toolbar.firstChild);tray.setAttribute('popover','auto');toolbar.append(tray);const toggle=document.createElement('button');toggle.type='button';toggle.className='pane-ink-toggle';toggle.innerHTML='<svg viewBox="0 0 28 28" width="25" height="25" aria-hidden="true"><path d="M4 24 7 14 21 2l5 5L13 21z" fill="#173c38" stroke="#173c38"/><path d="m7 14 6 7M17 6l5 5M4 24l5-2" fill="none" stroke="#fffde6" stroke-width="1.3"/></svg>';toggle.dataset.tool='pen';toggle.title='Pen · click to write or return to interacting; right-click for more tools';toggle.setAttribute('aria-label','Writing tools');toggle.setAttribute('aria-expanded','false');toolbar.prepend(toggle);const quickEraser=document.createElement('button');quickEraser.type='button';quickEraser.dataset.tool='eraser';quickEraser.className='pane-ink-quick-eraser';quickEraser.title='Eraser · click again to interact';quickEraser.setAttribute('aria-label','Erase writing on this popout');quickEraser.innerHTML='<svg viewBox="0 0 28 28" width="24" height="24" aria-hidden="true"><path d="m4 18 12-14 9 8-12 14H10z" fill="#e5eceb" stroke="#173c38" stroke-width="1.8"/><path d="m9 12 9 8M12 26h13" stroke="#173c38" stroke-width="1.8"/></svg>';toolbar.append(quickEraser);const moreInk=document.createElement('button');moreInk.type='button';moreInk.textContent='⋯';moreInk.title='Open writing tools';moreInk.setAttribute('aria-label',moreInk.title);toolbar.append(moreInk);moreInk.onclick=()=>toggle.oncontextmenu({preventDefault(){}});toggle.oncontextmenu=e=>{e.preventDefault();if(tray.matches(':popover-open')){tray.hidePopover();return;}const r=toggle.getBoundingClientRect();tray.style.left=Math.max(8,Math.min(innerWidth-250,r.right-235))+'px';tray.style.top=Math.min(innerHeight-48,r.bottom+5)+'px';tray.showPopover();};tray.addEventListener('toggle',()=>toggle.setAttribute('aria-expanded',String(tray.matches(':popover-open'))));tray.addEventListener('click',e=>{if(e.target.closest('button[data-tool],button[data-clear]')&&tray.matches(':popover-open'))tray.hidePopover();});document.body.append(toolbar);let focusStyle;
 const clearWriting=tray.querySelector('[data-clear]');
+const colorPicker=tray.querySelector('select[aria-label="Ink color"]');
+let color=colorPicker.value;
 const quickClear=doc.createElement('button');
 quickClear.type='button';
 quickClear.className='pane-ink-focus-clear';
@@ -33,10 +35,14 @@ if(focus){
   [data-nexus-focus-card] .nexus-focus-titlebar > .focus-ink-tools {
    display:inline-flex;position:static;align-items:center;order:2;flex:none;gap:4px;margin:0;padding:0;
   }
-  .focus-ink-tools > button {
+  .focus-ink-tools > :is(button,select) {
    display:inline-grid;place-items:center;width:44px;height:44px;box-sizing:border-box;padding:5px;
    border:1px solid var(--site-border,#91b7c0);border-radius:6px;
    background:var(--site-tint,#e2f4f3);color:var(--site-ink,#173451);cursor:pointer;
+  }
+  .focus-ink-tools > select {
+   display:inline-block;width:auto;min-width:4em;flex:none;
+   font:600 14px Arial,sans-serif;color:var(--pen-color,#174ba0);
   }
   .focus-ink-tools > button[aria-pressed="true"] {background:#fff1a8;outline:2px solid var(--site-accent,#377fa9);outline-offset:-2px}
   .focus-ink-tools > button[hidden],.focus-ink-tools[hidden] {display:none!important}
@@ -52,10 +58,13 @@ if(focus){
  clearWriting.setAttribute('aria-label',clearWriting.title);
  clearWriting.style.width='auto';
  clearWriting.style.minWidth='44px';
+ // Keep pen color within reach on a touch board.
+ while(colorPicker.options.length>2)colorPicker.remove(2);
+ toolbar.insertBefore(colorPicker,quickEraser);
  toolbar.append(clearWriting);
  moreInk.hidden=true;
 }
-let touches=new Map(),gesture=false,baseline=null,history=[],redo=[],mode='hand',color='#d82532',active=null,W=1,H=1,canvasOffset=0,ctx,selected=-1,drag=null,auto=true;
+let touches=new Map(),gesture=false,baseline=null,history=[],redo=[],mode='hand',active=null,W=1,H=1,canvasOffset=0,ctx,selected=-1,drag=null,auto=true;
 const extra=(label,title,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.title=title;b.onclick=fn;tray.append(b);return b;};const hi=extra('▰','Highlighter',()=>setMode('highlight'));hi.dataset.tool='highlight';extra('↶','Undo',()=>{if(history.length){redo.push(structuredClone(strokes));strokes=history.pop();save();draw();}});extra('↷','Redo',()=>{if(redo.length){history.push(structuredClone(strokes));strokes=redo.pop();save();draw();}});for(const [v,l] of [['#facc15','Yellow'],['#ec4899','Pink'],['#f97316','Orange']]){const o=document.createElement('option');o.value=v;o.textContent=l;toolbar.querySelector('select').append(o);}const selectButton=document.createElement('button');selectButton.type='button';selectButton.dataset.tool='select';selectButton.className='pane-ink-move-resize';selectButton.innerHTML='<svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v15M3 10h15M7 6l3-3 3 3M7 15l3 3 3-3M6 7l-3 3 3 3M15 7l3 3-3 3"/><rect x="15" y="15" width="10" height="10" rx="1"/><path d="m17 23 6-6m-4 0h4v4"/></svg>';selectButton.title='Move / resize: drag a shape or its bottom-right corner';selectButton.setAttribute('aria-label',selectButton.title);toolbar.insertBefore(selectButton,moreInk);if(focus)selectButton.hidden=true;
 const shapePicker=document.createElement('select');shapePicker.setAttribute('aria-label','Shapes');shapePicker.title='Choose a shape';shapePicker.innerHTML='<option value="">△</option><option value="line">╱ Line</option><option value="square">□ Square</option><option value="triangle">△ Triangle</option><option value="circle">○ Circle</option>';tray.insertBefore(shapePicker,tray.querySelector('select'));shapePicker.onchange=()=>{if(shapePicker.value)setMode(shapePicker.value);if(tray.matches(':popover-open'))tray.hidePopover();};
 const autoButton=document.createElement('button');autoButton.type='button';autoButton.textContent='✧';autoButton.title='Auto-shape';autoButton.setAttribute('aria-label','Auto-shape');autoButton.setAttribute('aria-pressed','true');autoButton.onclick=()=>{auto=!auto;autoButton.setAttribute('aria-pressed',String(auto));};tray.append(autoButton);
@@ -124,7 +133,14 @@ function position(){
  if(toolbar.parentElement!==controls)controls.insertBefore(toolbar,close);
  Object.assign(toolbar.style,{position:'static',left:'auto',top:'auto',boxShadow:'none',border:'0',background:'transparent'});
 }else{if((kind==='image'||kind==='popout')&&toolbar.parentElement!==root)root.append(toolbar);toolbar.style.position='fixed';toolbar.style.left=Math.max(8,Math.min(innerWidth-44,left+8))+'px';toolbar.style.top=Math.max(4,top+(kind==='popout'?inset+5:6))+'px';if(kind==='popout')toolbar.style.left=Math.max(8,Math.min(innerWidth-92,box.right-94))+'px';}}
-function toolCursor(value){if(value!=='pen'&&value!=='eraser')return value==='hand'?'auto':value==='select'?'move':'crosshair';const pen='<path d="M4 24 7 14 21 2l5 5L13 21z" fill="#173c38" stroke="#173c38"/><path d="m7 14 6 7M17 6l5 5M4 24l5-2" fill="none" stroke="#fffde6" stroke-width="1.3"/>',eraser='<path d="m4 18 12-14 9 8-12 14H10z" fill="#e5eceb" stroke="#173c38" stroke-width="1.8"/><path d="m9 12 9 8M12 26h13" stroke="#173c38" stroke-width="1.8"/>';const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width="32" height="32">'+(value==='pen'?pen:eraser)+'</svg>';return 'url("data:image/svg+xml,'+encodeURIComponent(svg)+'") '+(value==='pen'?'4 28':'12 24')+', auto';}
+function updatePenColor(){
+ colorPicker.style.setProperty('--pen-color',color);
+ const icon=toggle.querySelector('path');
+ icon.setAttribute('fill',color);
+ icon.setAttribute('stroke',color);
+ canvas.style.setProperty('cursor',toolCursor(mode),'important');
+}
+function toolCursor(value){if(value!=='pen'&&value!=='eraser')return value==='hand'?'auto':value==='select'?'move':'crosshair';const pen='<path d="M4 24 7 14 21 2l5 5L13 21z" fill="'+color+'" stroke="'+color+'"/><path d="m7 14 6 7M17 6l5 5M4 24l5-2" fill="none" stroke="#fffde6" stroke-width="1.3"/>',eraser='<path d="m4 18 12-14 9 8-12 14H10z" fill="#e5eceb" stroke="#173c38" stroke-width="1.8"/><path d="m9 12 9 8M12 26h13" stroke="#173c38" stroke-width="1.8"/>';const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width="32" height="32">'+(value==='pen'?pen:eraser)+'</svg>';return 'url("data:image/svg+xml,'+encodeURIComponent(svg)+'") '+(value==='pen'?'4 28':'12 24')+', auto';}
 function clearSelectionOverInk(){
  const selection=doc.getSelection();
  if(!selection||selection.isCollapsed)return;
@@ -152,6 +168,7 @@ function setMode(value){
  canvas.style.setProperty('cursor',toolCursor(mode),'important');
  toolbar.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===mode)));
 }
+updatePenColor();
 function dispose(){
  finishStroke();
  inkListeners.abort();
@@ -164,7 +181,7 @@ function dispose(){
  toolbar.remove();
  canvas.remove();
 }
-toolbar.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setMode(!b.closest('.pane-ink-tray')&&mode===b.dataset.tool?'hand':b.dataset.tool));toolbar.querySelector('select[aria-label="Ink color"]').onchange=e=>color=e.target.value;toolbar.querySelector('[data-clear]').onclick=()=>{
+toolbar.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setMode(!b.closest('.pane-ink-tray')&&mode===b.dataset.tool?'hand':b.dataset.tool));colorPicker.onchange=()=>{color=colorPicker.value;updatePenColor();};toolbar.querySelector('[data-clear]').onclick=()=>{
  finishStroke();
  if(focus)document.getElementById('pane-ink-clear')?.click();
  if(!strokes.length)return;
