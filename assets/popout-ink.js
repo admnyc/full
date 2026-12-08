@@ -231,7 +231,7 @@ for(const root of document.querySelectorAll('[data-nexus-focus-window]:not([data
  if(targets.some(([target])=>target===root)||!root.querySelector('.nexus-focus-titlebar'))continue;
  targets.push([root,'popout','k478-pane-ink|'+lesson()+'|popout|'+root.id]);
 }
-const live=new Set();for(const [root,kind,key]of targets){let record=records.get(root);if(record&&(record.key!==key||!record.canvas.isConnected)){record.dispose();records.delete(root);record=null;}if(!record){record=create(root,kind,key);records.set(root,record);}live.add(root);record.position();}for(const [root,record]of records)if(!live.has(root)){record.dispose();records.delete(root);}}
+const live=new Set();for(const [root,kind,viewKey]of targets){const key=root.hasAttribute('data-focus-book')?viewKey+'|book':viewKey;let record=records.get(root);if(record&&(record.key!==key||!record.canvas.isConnected)){record.dispose();records.delete(root);record=null;}if(!record){record=create(root,kind,key);records.set(root,record);}live.add(root);record.position();}for(const [root,record]of records)if(!live.has(root)){record.dispose();records.delete(root);}}
 // Writing on a preview must not trigger outside-click dismissal.
 
 setInterval(sync,450);frame.addEventListener('load',sync);window.addEventListener('resize',sync);sync();})();
