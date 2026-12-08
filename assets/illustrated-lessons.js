@@ -15,6 +15,17 @@
   ];
   const visualRoot = new URL('../', document.currentScript.src);
   const investmentLesson = 'Algebra 2|3|11';
+  const clareSavingsLesson = 'Algebra 1|4|3';
+  const clareSavingsScaffold = `
+    <details class="nexus-inequality-structure">
+      <summary>Three Parts of the Inequality</summary>
+      <dl>
+        <div><dt>Fixed Amount</dt><dd><strong>$48</strong>What Clare already has.</dd></div>
+        <div><dt>Variable Amount</dt><dd><strong>$5 × w</strong>What Clare saves over <em>w</em> weeks.</dd></div>
+        <div><dt>Target Amount</dt><dd><strong>$130</strong>What Clare needs for the system.</dd></div>
+      </dl>
+      <p>What symbol shows that Clare’s total savings must be at least $130?</p>
+    </details>`;
   const applyQuestions = {
     [investmentLesson]: 'Both banks get the same $200 each year. Before you calculate, which bank will reach $10,000 first? Which deposits will contribute most to the difference, and why?',
     'Algebra 2|3|10': 'Views rise by 15% each day. How could you find the week’s total without adding each day separately? What would your first term represent?'
@@ -163,9 +174,13 @@
     }
     context = {id, key: next.key, source: next.source, section: next.section};
     if (lessonChanged || phaseChanged) {
-      // Prompt visibility is session-local; every lesson or phase starts open.
+      // Reset prompt visibility and close the scaffold when the lesson or phase changes.
       revealed.clear();
-      for (const id of availableCards()) if (id !== 'goal') revealed.add(id);
+      const overviewScaffold = context.id === clareSavingsLesson && context.section === 'summary';
+      for (const id of availableCards()) {
+        if (id !== 'goal' && !(overviewScaffold && id === 'understanding')) revealed.add(id);
+      }
+      framing?.querySelector('.nexus-inequality-structure')?.removeAttribute('open');
     }
     mountActions(document.querySelector('#overview-heading-controls .heading-controls-panel'));
     syncMenus();
@@ -177,7 +192,11 @@
   }
 
   function availableCards() {
-    return framingByLesson?.[context?.id] ? phaseCards[context.section] || [] : [];
+    if (!framingByLesson?.[context?.id]) return [];
+    if (context.id === clareSavingsLesson && context.section === 'summary') {
+      return [...phaseCards.summary, 'understanding'];
+    }
+    return phaseCards[context.section] || [];
   }
 
   function mountRevealControls(rail, materialsMenu) {
@@ -272,6 +291,9 @@
         const explanation = document.createElement('p');
         explanation.textContent = cards.understanding;
         takeaway.replaceChildren(explanation);
+        if (context.id === clareSavingsLesson) {
+          takeaway.insertAdjacentHTML('beforeend', clareSavingsScaffold);
+        }
       }
       displayedFraming = cards;
     }
