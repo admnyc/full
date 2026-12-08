@@ -6116,4 +6116,26 @@ html body [data-nexus-focus-window] {
              0 18px 44px 10px rgb(15 42 60 / 38%)!important;
 }
 </style>
+<style id="focus-answer-column">
+html body #materials-dialog #material-content-viewport#material-content-viewport[data-nexus-material-focus]:has(> #nexus-overview-framing > .nexus-solution-popout:not([hidden])) > #material-frame {
+ width:57%!important;
+}
+html body #materials-dialog #material-content-viewport#material-content-viewport[data-nexus-material-focus] > #nexus-overview-framing#nexus-overview-framing:has(> .nexus-solution-popout:not([hidden])) {
+ display:grid!important;position:absolute!important;inset:0 0 0 auto!important;
+ width:43%!important;height:auto!important;min-height:0!important;max-height:none!important;
+ overflow:auto!important;border-inline-start:1px solid var(--site-border,#91b7c0);
+}
+html body #material-content-viewport[data-nexus-material-focus] > #nexus-overview-framing:has(> .nexus-solution-popout:not([hidden])) > :not(.nexus-solution-popout,[data-focus-companion],.lesson-column-scroll-runway) {
+ display:none!important;
+}
+@media(max-width:760px) {
+ html body #materials-dialog #material-content-viewport#material-content-viewport[data-nexus-material-focus]:has(> #nexus-overview-framing > .nexus-solution-popout:not([hidden])) > #material-frame {
+  width:100%!important;height:55%!important;flex:none!important;
+ }
+ html body #materials-dialog #material-content-viewport#material-content-viewport[data-nexus-material-focus] > #nexus-overview-framing#nexus-overview-framing:has(> .nexus-solution-popout:not([hidden])) {
+  inset:55% 0 0!important;width:100%!important;border-inline-start:0;
+  border-block-start:1px solid var(--site-border,#91b7c0);
+ }
+}
+</style>
 </body></html>
