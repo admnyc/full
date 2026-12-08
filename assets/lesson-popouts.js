@@ -1297,6 +1297,8 @@
     let currentItem;
     let sentenceMode = false, currentSentence;
     const sentenceCache = new WeakMap();
+    const sentenceEquations = new WeakMap();
+    const highlightedEquations = new Set();
     const readSentences = new Map();
     let nextReadColor = 0;
     const highlights = view.CSS?.highlights;
@@ -1308,38 +1310,71 @@
     sentenceButton.setAttribute('aria-pressed','false');
     const segmenter = highlights && view.Highlight && view.Intl.Segmenter
       ? new view.Intl.Segmenter('en',{granularity:'sentence'}) : null;
+    function clearSentenceEquations() {
+      for (const equation of highlightedEquations) equation.removeAttribute('data-focus-sentence-math');
+      highlightedEquations.clear();
+    }
+    function paintSentenceEquations(sentence, color) {
+      for (const equation of sentenceEquations.get(sentence) || []) {
+        equation.dataset.focusSentenceMath = color;
+        highlightedEquations.add(equation);
+      }
+    }
     function paintSentences() {
+      clearSentenceEquations();
       highlights.delete('nexus-focus-sentence');
       const readGroups = [[],[]];
-      for (const [sentence,color] of readSentences) readGroups[color].push(sentence);
+      for (const [sentence,color] of readSentences) {
+        readGroups[color].push(sentence);
+        paintSentenceEquations(sentence,color ? 'blue' : 'green');
+      }
       for (const [color,ranges] of readGroups.entries()) {
         const name = color ? 'nexus-focus-sentence-read-blue' : 'nexus-focus-sentence-read';
         if (ranges.length) highlights.set(name,new view.Highlight(...ranges));
         else highlights.delete(name);
       }
-      if (currentSentence) highlights.set('nexus-focus-sentence',new view.Highlight(currentSentence));
+      if (currentSentence) {
+        highlights.set('nexus-focus-sentence',new view.Highlight(currentSentence));
+        paintSentenceEquations(currentSentence,'current');
+      }
     }
     function sentenceRanges(item) {
       if (sentenceCache.has(item)) return sentenceCache.get(item);
-      const walker = doc.createTreeWalker(item,view.NodeFilter.SHOW_TEXT);
+      const {SHOW_ELEMENT,SHOW_TEXT,FILTER_ACCEPT,FILTER_SKIP,FILTER_REJECT} = view.NodeFilter;
+      const listItem = item.closest('li');
+      const walker = doc.createTreeWalker(item,SHOW_ELEMENT | SHOW_TEXT,{
+        acceptNode(node) {
+          if (node.nodeType === 1) {
+            if (node.matches('[hidden]') || (node.matches('li') && node !== listItem)) return FILTER_REJECT;
+            if (node.matches(equations)) return FILTER_ACCEPT;
+            return node.matches('button,svg') ? FILTER_REJECT : FILTER_SKIP;
+          }
+          return node.data && !node.parentElement.closest(equations) ? FILTER_ACCEPT : FILTER_REJECT;
+        }
+      });
       const parts = [];
       let text = '';
       while (walker.nextNode()) {
         const node = walker.currentNode;
-        if (node.parentElement.closest('button,svg,math,mjx-container,[hidden]') ||
-            node.parentElement.closest('li') !== item.closest('li')) continue;
-        parts.push({node,start:text.length});
-        text += node.data;
+        if (node.nodeType === 1 && node.parentElement.closest(equations)) continue;
+        const math = node.nodeType === 1;
+        const value = math ? '\uFFFC' : node.data;
+        parts.push({node,math,start:text.length,end:text.length+value.length});
+        text += value;
       }
       const sentences = [...segmenter.segment(text)].flatMap(({index,segment}) => {
         const start = index + segment.length - segment.trimStart().length;
         const end = index + segment.trimEnd().length;
         if (end <= start) return [];
-        const first = parts.find(part => start < part.start + part.node.length);
-        const last = parts.find(part => end <= part.start + part.node.length);
+        const first = parts.find(part => start < part.end);
+        const last = parts.find(part => end <= part.end);
         const range = doc.createRange();
-        range.setStart(first.node,start-first.start);
-        range.setEnd(last.node,end-last.start);
+        if (first.math) range.setStartBefore(first.node);
+        else range.setStart(first.node,start-first.start);
+        if (last.math) range.setEndAfter(last.node);
+        else range.setEnd(last.node,end-last.start);
+        sentenceEquations.set(range,parts.filter(part => part.math && start <= part.start && part.start < end)
+          .map(part => part.node));
         return [range];
       });
       sentenceCache.set(item,sentences);
@@ -1369,7 +1404,10 @@
     if (segmenter) {
       style.textContent += '::highlight(nexus-focus-sentence){background:#fff1a8;color:#132e42}' +
         '::highlight(nexus-focus-sentence-read){background:#d6efd9;color:#132e42}' +
-        '::highlight(nexus-focus-sentence-read-blue){background:#d8eaff;color:#132e42}';
+        '::highlight(nexus-focus-sentence-read-blue){background:#d8eaff;color:#132e42}' +
+        '[data-focus-sentence-math="current"]{background-color:#fff1a8!important}' +
+        '[data-focus-sentence-math="green"]{background-color:#d6efd9!important}' +
+        '[data-focus-sentence-math="blue"]{background-color:#d8eaff!important}';
       material.bar.append(sentenceButton);
       sentenceButton.addEventListener('click',() => {
         sentenceMode = !sentenceMode;
@@ -1428,6 +1466,7 @@
       highlights?.delete('nexus-focus-sentence');
       highlights?.delete('nexus-focus-sentence-read');
       highlights?.delete('nexus-focus-sentence-read-blue');
+      clearSentenceEquations();
       view.removeEventListener('keydown',toggleHighlight,true);
       for (const item of highlightTargets) item.removeAttribute('data-focus-highlighted');
       for (const item of keyboardTargets) {
