@@ -661,8 +661,7 @@
       '#learning-header .header-objective-copy,#objective-side-slot .header-objective-copy,' +
       '#announcement-bar,#objective-phase-progress'
     );
-    const bottom = Math.max(0,...[...chrome].filter(visible).map(node=>node.getBoundingClientRect().bottom));
-    return Math.min(bottom,Math.max(0,innerHeight - 48));
+    return Math.max(0,...[...chrome].filter(visible).map(node=>node.getBoundingClientRect().bottom));
   }
 
   function focusPageBounds() {
@@ -711,6 +710,17 @@
     return {left,right,maxWidth,minWidth,width};
   }
 
+  function focusViewportBounds() {
+    const viewport = window.visualViewport;
+    const layoutHeight = document.documentElement.clientHeight || innerHeight;
+    const offset = viewport?.offsetTop ?? 0;
+    const top = Math.max(0,Math.min(Math.ceil(offset),layoutHeight - 1));
+    const visibleBottom = Math.min(layoutHeight,Math.floor(offset + (viewport?.height ?? layoutHeight)));
+    // Leave room below the frame for its border and resize grip.
+    const bottom = Math.max(top + 1,visibleBottom - 8);
+    return {top,bottom};
+  }
+
   function position(state, top) {
     const slot = state.pane3Slot?.getBoundingClientRect();
     const bounds = slot || focusPageBounds();
@@ -721,9 +731,12 @@
     const center = (left + right - width) / 2;
     const x = slot ? left : Math.max(left,Math.min(state.manualLeft ?? center,right - width));
     const anchorTop = state.regentsFocus ? regentsFocusTop() : objectiveBottom();
-    const y = slot ? 0 : state.regentsFocus ? anchorTop :
-      Math.max(0,Math.min(top ?? (state.alignBelowObjective ? anchorTop : 0),innerHeight - Math.min(180,innerHeight)));
-    const availableHeight = innerHeight - y;
+    const viewport = focusViewportBounds();
+    const minimumHeight = Math.min(180,viewport.bottom - viewport.top);
+    const requestedTop = slot ? viewport.top : state.regentsFocus ? anchorTop :
+      top ?? (state.alignBelowObjective ? anchorTop : viewport.top);
+    const y = Math.max(viewport.top,Math.min(requestedTop,viewport.bottom - minimumHeight));
+    const availableHeight = viewport.bottom - y;
     const height = slot ? availableHeight : Math.min(state.preferredHeight ?? availableHeight,availableHeight);
     const backdrop = {
       '--focus-backdrop-top':Math.max(0,anchorTop)+'px',
@@ -733,12 +746,12 @@
     for (const [name,value] of Object.entries(backdrop)) document.documentElement.style.setProperty(name,value);
     apply(state,{position:'fixed',left:x+'px',top:y+'px',right:'auto',bottom:'auto',margin:'0',transform:'none',
       width:width+'px',height:height+'px',
-      'min-width':minWidth+'px','max-width':maxWidth+'px','max-height':availableHeight+'px',
-      ...(state.regentsFocus ? {'min-height':Math.min(180,availableHeight)+'px'} : {}),
+      'min-width':minWidth+'px','max-width':maxWidth+'px',
+      'min-height':minimumHeight+'px','max-height':availableHeight+'px',
       ...backdrop});
     state.resizeHandle.style.left = (x + width) + 'px';
     state.resizeHandle.style.top = (y + height) + 'px';
-    const stretched = height === availableHeight && (state.regentsFocus || y === 0);
+    const stretched = height === availableHeight && (state.regentsFocus || y === viewport.top);
     state.stretch.setAttribute('aria-pressed',String(stretched));
     state.stretch.title = state.regentsFocus ? 'Fit Focus window below objective' :
       stretched ? 'Align below objective' : 'Stretch to top of screen';
@@ -756,7 +769,7 @@
     let drag;
     function resize(width,height) {
       state.preferredWidth = width;
-      state.preferredHeight = Math.max(Math.min(180,innerHeight),height);
+      state.preferredHeight = Math.max(180,height);
       position(state,state.manualTop ? panel.getBoundingClientRect().top : undefined);
     }
     handle.addEventListener('pointerdown',event => {
@@ -1057,7 +1070,7 @@
     }
     installResizeHandle(state);
     apply(state,{'box-sizing':'border-box',resize:'none',background:'var(--popout-paper)',
-      '--popout-paper':'var(--lesson-popout-surface,#fff)','min-height':'min(180px,100vh)'});
+      '--popout-paper':'var(--lesson-popout-surface,#fff)'});
     if (resume?.docked) setPane3Dock(state,true);
     position(state,resume?.manualTop ? resume.top : undefined);
     observeWindowSize(state);
@@ -1241,8 +1254,11 @@
     position(active,active.manualTop ? bounds.top : undefined);
   }
   window.addEventListener('resize',recenter);
+  window.visualViewport?.addEventListener('resize',recenter);
+  window.visualViewport?.addEventListener('scroll',recenter);
   document.addEventListener('toggle',schedule,true);
   document.addEventListener('fullscreenchange',schedule);
+  document.addEventListener('fullscreenchange',recenter);
   const materialSections = {summary:'Lesson Overview',activity:'Activity',practice:'Application',cooldown:'Learning Check'};
   const questionCards = '.problem-question-card,.section-question-card';
   const lessonCards = '.im-c-card--lesson,.native-cooldown,.im-c-card--problem';
