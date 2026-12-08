@@ -6092,10 +6092,16 @@ html body[data-progress-position="top"] #objective-phase-progress#objective-phas
  background:color-mix(in srgb,var(--site-tint,#e1f3fa) 73%,var(--site-accent,#377fa9))!important;
 }
 </style>
-<style id="lesson-focus-window-shadow">
-html body [data-nexus-focus-window]:not(:modal),
-html body #material-content-viewport[data-nexus-focus-window] {
- box-shadow:0 0 0 1px rgb(15 42 60 / 24%),0 0 24px 5px rgb(15 42 60 / 32%)!important;
+<style id="lesson-phase-height-and-focus-shadow">
+html body[data-progress-position=top]:not(.nexus-assessment-child)
+  #objective-phase-progress#objective-phase-progress > :is(.objective-phase-segment,.lesson-starts-in,.school-passing-time) {
+  height:auto!important;min-height:0!important;max-height:none!important;
+  padding-block:2px!important;align-self:stretch!important;
+}
+html body [data-nexus-focus-window] {
+  box-shadow:0 0 0 1px rgb(15 42 60 / 42%),
+             0 0 18px 5px rgb(15 42 60 / 48%),
+             0 18px 44px 10px rgb(15 42 60 / 38%)!important;
 }
 </style>
 </body></html>
