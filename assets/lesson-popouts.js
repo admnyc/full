@@ -1218,6 +1218,19 @@
       branch.push(node);
     }
     card.setAttribute('data-nexus-focus-card','');
+    const pageIndex = Object.keys(materialSections).indexOf(material.section);
+    const pageLabel = document.querySelector(
+      `#floating-workbook-pages [data-objective-page="${pageIndex}"] .objective-phase-page-text`
+    )?.textContent.trim();
+    let pageBadge;
+    if (pageLabel && /\d/.test(pageLabel)) {
+      pageBadge = doc.createElement('span');
+      pageBadge.className = 'nexus-focus-workbook-page';
+      pageBadge.setAttribute('data-reader-skip','');
+      pageBadge.textContent = pageLabel;
+      const heading = material.bar.querySelector(':scope>strong,:scope>h1,:scope>h2,:scope>h3') || material.bar;
+      heading.append(pageBadge);
+    }
     const style = doc.createElement('style');
     style.textContent = `
       [data-nexus-focus-branch]:not([data-nexus-focus-card]) > :not([data-nexus-focus-branch],svg,style,script) {
@@ -1264,6 +1277,12 @@
         cursor:grab!important;touch-action:none;user-select:none;
         background:#fff;flex-wrap:wrap!important;border-radius:0!important;
         align-items:center!important;justify-content:flex-end!important;
+      }
+      .nexus-focus-workbook-page {
+        display:inline-block;margin-inline-start:.5em;padding:.15em .4em;
+        border:1px solid var(--site-border,#91b7c0);border-radius:3px;
+        background:var(--site-surface,#fff);font:600 .62em/1.2 Arial,sans-serif;
+        vertical-align:middle;white-space:nowrap;
       }
       html body [data-nexus-focus-card] .nexus-focus-titlebar>button {
         display:inline-grid!important;place-items:center;flex:none;
@@ -1466,6 +1485,7 @@
     state.restoreMaterial = () => {
       view.removeEventListener('click',toggleHighlight,true);
       sentenceButton.remove();
+      pageBadge?.remove();
       highlights?.delete('nexus-focus-sentence');
       for (const color of readColors) highlights?.delete(readHighlightName(color));
       clearSentenceEquations();
