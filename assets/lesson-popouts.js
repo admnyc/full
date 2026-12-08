@@ -470,24 +470,9 @@
     }
     .nexus-focus-resize svg {width:100%;height:100%;pointer-events:none}
     html body [data-nexus-focus-window] > .floating-resize-grip {display:none!important}
-    html body :is(#learning-header#learning-header,#objective-side-slot#objective-side-slot)
-      .header-objective-copy[data-focus-objective-footer] {
-      position:fixed!important;inset:auto var(--focus-controls-right) var(--focus-controls-bottom) var(--focus-controls-left)!important;
-      width:auto!important;max-width:none!important;margin:0!important;z-index:2202!important;
-    }
-    html[data-focus-lesson-controls] body :is(
-      #objective-phase-progress#objective-phase-progress#objective-phase-progress,
-      #announcement-bar#announcement-bar#announcement-bar
-    ) {
-      position:fixed!important;inset:auto var(--focus-controls-right) var(--focus-controls-bottom) var(--focus-controls-left)!important;
-      width:auto!important;max-width:none!important;margin:0!important;z-index:2201!important;
-    }
-    html[data-focus-lesson-controls] body #objective-phase-progress#objective-phase-progress#objective-phase-progress {
-      bottom:calc(var(--focus-controls-bottom) + var(--focus-updates-height,0px))!important;
-    }
     html body [data-nexus-focus-window]::backdrop {
       background:var(--site-tint,#e1f5ef)!important;touch-action:none;
-      inset:var(--focus-backdrop-top,0px) var(--focus-backdrop-right,0px) var(--focus-backdrop-bottom,0px) var(--focus-backdrop-left,0px);
+      inset:var(--focus-backdrop-top,0px) var(--focus-backdrop-right,0px) 0 var(--focus-backdrop-left,0px);
     }
     html body [data-nexus-focus-window]:not(:modal)::backdrop,
     html body #student-tools-pane[data-focus-companion]::backdrop {
@@ -679,9 +664,9 @@
 
   window.focusNexusLessonAnimation = (panel,doc) => {
     if (active?.material?.doc !== doc || !panel.matches(animationPanels) || panel.hidden) return;
-    const {preferredWidth,preferredHeight,manualTop,manualLeft,verticalPlacement,pane3Slot} = active;
+    const {preferredWidth,preferredHeight,manualTop,manualLeft,alignBelowObjective,pane3Slot} = active;
     const view = doc.defaultView;
-    focused.resume = {preferredWidth,preferredHeight,manualTop,manualLeft,verticalPlacement,docked:Boolean(pane3Slot),
+    focused.resume = {preferredWidth,preferredHeight,manualTop,manualLeft,alignBelowObjective,docked:Boolean(pane3Slot),
       top:active.panel.getBoundingClientRect().top,scroll:[view.scrollX,view.scrollY]};
     focused = {panel,returnTo:focused};
     sync();
@@ -699,26 +684,14 @@
     }
   }
 
-  const focusPlacements = [
-    {id:'objective',label:'Align below objective',icon:'M4 5h16M12 9v10m-5-5 5 5 5-5'},
-    {id:'top',label:'Stretch to top of screen',icon:'M4 4h16M12 20V8m-5 5 5-5 5 5'},
-    {id:'standards',label:'Align below standards',icon:'M4 4h16M4 8h16M12 11v9m-5-5 5 5 5-5'}
-  ];
-
-  function nextFocusPlacement(state) {
-    const current = focusPlacements.findIndex(item => item.id === state.verticalPlacement);
-    return focusPlacements[(current+1)%focusPlacements.length];
-  }
-
-  const objectiveCards = '#learning-header .header-objective-copy,#objective-side-slot .header-objective-copy';
-
   function objectiveBottom() {
-    const cards = document.querySelectorAll(objectiveCards);
+    const cards = document.querySelectorAll('#learning-header .header-objective-copy,#objective-side-slot .header-objective-copy');
     for (const card of cards) {
       if (!visible(card)) continue;
       const bounds = card.getBoundingClientRect();
       if (bounds.bottom <= 0 || bounds.top >= innerHeight / 2) continue;
-      return bounds.bottom;
+      const headlines = document.querySelector('html[data-headlines-placement="below"] main.shell > #announcement-bar');
+      return headlines && visible(headlines) ? Math.max(bounds.bottom,headlines.getBoundingClientRect().bottom) : bounds.bottom;
     }
     return 0;
   }
@@ -728,9 +701,12 @@
     return rail && visible(rail) ? rail : null;
   }
 
-  function standardsBottom() {
-    const chrome = document.querySelectorAll('#announcement-bar,#objective-phase-progress');
-    return Math.max(objectiveBottom(),...[...chrome].filter(visible).map(node=>node.getBoundingClientRect().bottom));
+  function regentsFocusTop() {
+    const chrome = document.querySelectorAll(
+      '#learning-header .header-objective-copy,#objective-side-slot .header-objective-copy,' +
+      '#announcement-bar,#objective-phase-progress'
+    );
+    return Math.max(0,...[...chrome].filter(visible).map(node=>node.getBoundingClientRect().bottom));
   }
 
   function focusPageBounds() {
@@ -790,34 +766,6 @@
     return {top,bottom};
   }
 
-  function positionLessonControls(state,viewport,bounds) {
-    const root = document.documentElement;
-    const available = !state.native && !state.minimized;
-    const objectiveAtBottom = available && (state.maximized || state.pane3Slot);
-    if (objectiveAtBottom) {
-      state.footerObjective ||= [...document.querySelectorAll(objectiveCards)].find(visible);
-      state.footerObjective?.setAttribute('data-focus-objective-footer','');
-    } else {
-      state.footerObjective?.removeAttribute('data-focus-objective-footer');
-      state.footerObjective = undefined;
-    }
-    const controlsAtBottom = available && !objectiveAtBottom && !state.regentsFocus &&
-      state.verticalPlacement !== 'standards';
-    root.toggleAttribute('data-focus-lesson-controls',controlsAtBottom);
-    if (!controlsAtBottom && !objectiveAtBottom) return 0;
-    const viewportBounds = state.pane3Slot ? focusPageBounds() : bounds;
-    const visibleHeight = node => node && visible(node) ? Math.ceil(node.getBoundingClientRect().height) : 0;
-    root.style.setProperty('--focus-controls-left',viewportBounds.left+'px');
-    root.style.setProperty('--focus-controls-right',(innerWidth-viewportBounds.right)+'px');
-    root.style.setProperty('--focus-controls-bottom',Math.max(0,innerHeight-viewport.bottom-8)+'px');
-    if (objectiveAtBottom) return visibleHeight(state.footerObjective);
-    const progress = document.getElementById('objective-phase-progress');
-    const updates = document.getElementById('announcement-bar');
-    const updatesHeight = visibleHeight(updates);
-    root.style.setProperty('--focus-updates-height',updatesHeight+'px');
-    return updatesHeight + visibleHeight(progress);
-  }
-
   function position(state, top) {
     const viewport = focusViewportBounds();
     const slot = !state.maximized && !state.minimized ? state.pane3Slot?.getBoundingClientRect() : null;
@@ -830,14 +778,13 @@
     const center = (left + right - width) / 2;
     const x = state.maximized || state.minimized ? center :
       slot ? left : Math.max(left,Math.min(state.manualLeft ?? center,right - width));
-    const controlsHeight = positionLessonControls(state,viewport,bounds);
-    viewport.bottom = Math.max(viewport.top + 1,viewport.bottom - controlsHeight);
-    const anchorTop = state.regentsFocus || state.verticalPlacement === 'standards' ? standardsBottom() : objectiveBottom();
+    const anchorTop = state.regentsFocus ? regentsFocusTop() : objectiveBottom();
     const minimumHeight = Math.min(state.minimized ? 54 : 180,viewport.bottom - viewport.top);
     const barHeight = state.bar === state.panel ? 0 : state.bar.getBoundingClientRect().height;
     const compactHeight = Math.min(viewport.bottom - viewport.top,Math.max(54,Math.ceil(barHeight)+4));
     const requestedTop = state.minimized ? viewport.bottom - compactHeight :
-      slot || state.maximized ? viewport.top : top ?? anchorTop;
+      slot || state.maximized ? viewport.top : state.regentsFocus ? anchorTop :
+      top ?? (state.alignBelowObjective ? anchorTop : viewport.top);
     const y = Math.max(viewport.top,Math.min(requestedTop,viewport.bottom - minimumHeight));
     const availableHeight = viewport.bottom - y;
     const height = slot || state.maximized || state.minimized ? availableHeight :
@@ -845,8 +792,7 @@
     const backdrop = {
       '--focus-backdrop-top':Math.max(0,anchorTop)+'px',
       '--focus-backdrop-left':bounds.left+'px',
-      '--focus-backdrop-right':(innerWidth - bounds.right)+'px',
-      '--focus-backdrop-bottom':controlsHeight+'px'
+      '--focus-backdrop-right':(innerWidth - bounds.right)+'px'
     };
     for (const [name,value] of Object.entries(backdrop)) document.documentElement.style.setProperty(name,value);
     apply(state,{position:'fixed',left:x+'px',top:y+'px',right:'auto',bottom:'auto',margin:'0',transform:'none',
@@ -856,14 +802,11 @@
       ...backdrop});
     state.resizeHandle.style.left = (x + width) + 'px';
     state.resizeHandle.style.top = (y + height) + 'px';
-    if (state.regentsFocus) {
-      state.stretch.setAttribute('aria-pressed',String(Boolean(state.fitRegentsQuestion)));
-      state.stretch.title = state.fitRegentsQuestion ? 'Restore Regents question size' : 'Fit Regents question to Focus window';
-    } else {
-      const next = nextFocusPlacement(state);
-      state.stretch.title = next.label;
-      state.stretch.querySelector('path').setAttribute('d',next.icon);
-    }
+    const stretched = height === availableHeight && (state.regentsFocus || y === viewport.top);
+    state.stretch.setAttribute('aria-pressed',String(state.regentsFocus ? Boolean(state.fitRegentsQuestion) : stretched));
+    state.stretch.title = state.regentsFocus ?
+      (state.fitRegentsQuestion ? 'Restore Regents question size' : 'Fit Regents question to Focus window') :
+      stretched ? 'Align below objective' : 'Stretch to top of screen';
     state.stretch.setAttribute('aria-label',state.stretch.title);
   }
 
@@ -1078,20 +1021,11 @@
     bar.insertBefore(button,state.material?.button || firstControl);
     state.stretch = button;
     button.addEventListener('click',() => {
+      if (state.regentsFocus) state.fitRegentsQuestion = !state.fitRegentsQuestion;
+      else state.alignBelowObjective = button.getAttribute('aria-pressed') === 'true';
       state.preferredHeight = undefined;
       state.manualTop = false;
-      if (state.regentsFocus) {
-        state.fitRegentsQuestion = !state.fitRegentsQuestion;
-      } else {
-        state.verticalPlacement = nextFocusPlacement(state).id;
-        setPane3Dock(state,false);
-        if (state.maximized) {
-          setFocusWindowSize(state,false,false);
-          return;
-        }
-      }
       position(state);
-      lockBackground(state);
       state.updateRegentsSize?.();
     });
   }
@@ -1147,16 +1081,14 @@
     }
     document.documentElement.classList.add('nexus-popout-page-locked');
     if (state.native) return;
-    const panels = [state.panel,...document.querySelectorAll('#presentation-toolbar,#nexus-unified-menu'),...document.querySelectorAll(objectiveCards)];
+    const panels = [state.panel,...document.querySelectorAll('#presentation-toolbar,#nexus-unified-menu')];
     const studentPane = document.getElementById('student-tools-pane');
     if (studentPane && !studentPane.hidden && !panels.includes(studentPane)) panels.push(studentPane);
-    if (!state.maximized) {
+    if (state.regentsFocus) {
       const rail = visiblePhaseRail();
       const phaseProgress = document.getElementById('objective-phase-progress');
-      const updates = document.getElementById('announcement-bar');
       if (rail) panels.push(rail);
       if (phaseProgress) panels.push(phaseProgress);
-      if (updates) panels.push(updates);
     }
     if (state.panel.id !== 'calculator-dialog') {
       for (const tool of document.querySelectorAll(calculatorControls)) {
@@ -1220,7 +1152,7 @@
     if (resume) delete request.resume;
     const state = {panel,native:nativeModal(panel),button:controls.get(panel),geometry:new Map(),drag:null,material,
       regentsFocus:panel.id === 'nysed-regents-resources'};
-    state.verticalPlacement = resume?.verticalPlacement ?? 'objective';
+    state.alignBelowObjective = resume?.alignBelowObjective ?? state.native;
     active = state;
     const {display,overflow} = getComputedStyle(panel);
     if (resume) {
@@ -1345,13 +1277,7 @@
     restoreAttribute(panel,'role',state.role);
     restoreAttribute(panel,'tabindex',state.tabindex);
     unlockBackground();
-    const root = document.documentElement;
-    state.footerObjective?.removeAttribute('data-focus-objective-footer');
-    root.removeAttribute('data-focus-lesson-controls');
-    for (const edge of ['top','left','right','bottom']) root.style.removeProperty('--focus-backdrop-'+edge);
-    for (const property of ['--focus-controls-left','--focus-controls-right','--focus-controls-bottom','--focus-updates-height']) {
-      root.style.removeProperty(property);
-    }
+    for (const edge of ['top','left','right']) document.documentElement.style.removeProperty('--focus-backdrop-'+edge);
   }
 
   function sync() {
@@ -1992,11 +1918,6 @@
         badge = heading.ownerDocument.createElement('span');
         badge.className = 'nexus-focus-workbook-page';
         badge.setAttribute('data-reader-skip','');
-        // Some lesson views copy the title without the original stylesheet.
-        badge.style.cssText = 'display:inline-block!important;margin-inline-start:.5em!important;' +
-          'padding:.15em .4em!important;border:1px solid var(--site-border,#91b7c0)!important;' +
-          'border-radius:3px!important;background:var(--site-surface,#fff)!important;' +
-          'font:inherit!important;vertical-align:middle!important;white-space:nowrap!important';
         heading.append(badge);
       }
       if (badge.textContent !== label) badge.textContent = label;
@@ -2076,6 +1997,12 @@
             }
             html body .lesson .compact-material-title.compact-material-title > .pane-ink-tools {
               flex:none!important;flex-wrap:nowrap!important;max-inline-size:none!important;
+            }
+            .nexus-focus-workbook-page {
+              display:inline-block;margin-inline-start:.5em;padding:.15em .4em;
+              border:1px solid var(--site-border,#91b7c0);border-radius:3px;
+              background:var(--site-surface,#fff);font:inherit;
+              vertical-align:middle;white-space:nowrap;
             }
             html body .lesson .nexus-worked-example-heading {
               margin:.6em 0 .25em;
