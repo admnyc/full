@@ -11,6 +11,39 @@
   const expanded = '[data-equation-maximized],[data-image-expanded],[data-regents-expanded],[data-visual-expanded],[data-lesson-popout-expanded]';
   const geometry = ['position', 'inset', 'left', 'right', 'top', 'bottom', 'width',
     'height', 'max-width', 'max-height', 'min-width', 'min-height', 'margin', 'transform'];
+  const bookStyles = `
+    .nexus-focus-titlebar > button.nexus-focus-book {
+      flex:none!important;white-space:nowrap!important;font:600 14px system-ui!important;
+    }
+    .nexus-focus-titlebar > button.nexus-focus-book[aria-pressed="true"] {
+      background:#d7eaf4!important;color:#153854!important;box-shadow:inset 0 0 0 1px #347091;
+    }
+    .nexus-focus-book-pages,
+    #nysed-regents-resources[data-focus-book] .regents-question-images {
+      box-sizing:border-box;
+      padding:clamp(16px,3vw,40px);
+      border:1px solid #d8d0c0;
+      background:#fffdf8;
+    }
+    [data-focus-book-spread] .nexus-focus-book-pages,
+    #nysed-regents-resources[data-focus-book-spread] .regents-question-images {
+      min-block-size:55vh;
+      column-count:2;
+      column-gap:clamp(34px,5.5vw,80px);
+      column-rule:1px solid #cdc2ae;
+      background:linear-gradient(90deg,#fffdf8 47%,#e9e1d4 49.9%,#f3ede1 50.1%,#fffdf8 53%);
+    }
+    .nexus-focus-book-pages :is(h2,h3,h4),
+    #nysed-regents-resources[data-focus-book] .regents-question-images :is(h2,h3,h4) {
+      break-after:avoid-column;
+    }
+    .nexus-focus-book-pages :is(figure,img,table),
+    #nysed-regents-resources[data-focus-book] .regents-question-images :is(figure,img,table) {
+      break-inside:avoid;
+      max-inline-size:100%;
+    }
+  `;
+
   const titlebars = new WeakMap();
   let order = 0;
   let pendingReveal;
@@ -441,6 +474,7 @@
     ${toolStyles}
     ${contentZoomStyles(scalablePanel)}
     ${windowSizeStyles}
+    ${bookStyles}
     html body [data-nexus-focus-window][data-nexus-focus-minimized] {overflow:hidden!important}
     [data-nexus-focus-minimized]:not([data-nexus-material-focus]) > :not(.nexus-focus-titlebar,:has(.nexus-focus-titlebar)),
     [data-nexus-focus-minimized]:not([data-nexus-material-focus]) :has(>.nexus-focus-titlebar) > :not(.nexus-focus-titlebar) {
@@ -751,7 +785,8 @@
     const right = innerWidth - inset;
     const maxWidth = Math.max(1,right-left);
     const minWidth = state.regentsFocus ? Math.min(340,maxWidth) : Math.min(300,halfWidth);
-    const width = Math.min(maxWidth,Math.max(minWidth,state.preferredWidth ?? halfWidth,state.toolbarFitWidth || 0));
+    const defaultWidth = state.bookView ? Math.max(halfWidth,1120) : halfWidth;
+    const width = Math.min(maxWidth,Math.max(minWidth,state.preferredWidth ?? defaultWidth,state.toolbarFitWidth || 0));
     return {left,right,maxWidth,minWidth,width};
   }
 
@@ -775,6 +810,8 @@
       : floatingFocusGeometry(state,bounds);
     state.maxWindowWidth = maxWidth;
     const width = state.minimized ? Math.min(560,maxWidth) : state.maximized ? maxWidth : normalWidth;
+    const bookRoot = state.material?.card || state.panel;
+    bookRoot.toggleAttribute('data-focus-book-spread',Boolean(state.bookView && width >= 680));
     const center = (left + right - width) / 2;
     const x = state.maximized || state.minimized ? center :
       slot ? left : Math.max(left,Math.min(state.manualLeft ?? center,right - width));
@@ -890,11 +927,13 @@
       const contentHeight = Math.max(0,height - (bar === panel ? 0 : bar.getBoundingClientRect().height));
       // The geometric mean gives width and height equal influence on the zoom.
       const zoom = Math.max(1,Math.sqrt((width / 480) * (contentHeight / 320)));
-      const value = state.fitRegentsQuestion ? '1' : zoom.toFixed(3);
+      const bookZoom = state.bookView ? Math.min(zoom,1.45) : zoom;
+      const value = state.fitRegentsQuestion ? '1' : bookZoom.toFixed(3);
       if (material) material.card.style.setProperty('--nexus-focus-content-zoom',value);
       else apply(state,{'--nexus-focus-content-zoom':value});
       if (regentsBody) fitRegentsQuestion(state,regentsBody);
     }
+    state.updateContentSize = updateContentSize;
     const observer = new ResizeObserver(updateContentSize);
     observer.observe(panel,{box:'border-box'});
     let questionObserver;
@@ -966,6 +1005,58 @@
       if (active !== state || state.minimized) return;
       for (const [node,x,y] of state.restoreScroll || []) node.scrollTo({left:x,top:y,behavior:'instant'});
     });
+  }
+
+  function installBookView(state) {
+    const {bar,material,panel} = state;
+    if (!material && !state.regentsFocus) return;
+    const root = material?.card || panel;
+    const doc = bar.ownerDocument;
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.className = 'nexus-focus-book';
+    button.textContent = 'Book';
+    button.title = 'Book View';
+    button.setAttribute('aria-label','Book View');
+    button.setAttribute('aria-pressed','false');
+    bar.insertBefore(button,state.stretch);
+
+    let pages;
+    const unwrap = () => {
+      if (pages) {
+        pages.before(...pages.childNodes);
+        pages.remove();
+        pages = undefined;
+      }
+    };
+    button.addEventListener('click',() => {
+      state.bookView = !state.bookView;
+      button.setAttribute('aria-pressed',String(state.bookView));
+      root.toggleAttribute('data-focus-book',state.bookView);
+      if (material && state.bookView) {
+        const heading = bar.closest('.nexus-focus-title-row') || bar;
+        const content = [...heading.parentNode.childNodes].filter(node =>
+          (heading.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
+          (node.nodeType === Node.TEXT_NODE ? node.textContent.trim() :
+            node.nodeType === Node.ELEMENT_NODE && !node.matches('canvas,script,style,.nexus-focus-writing-space,.pane-ink-tools')));
+        if (content.length) {
+          pages = doc.createElement('div');
+          pages.className = 'nexus-focus-book-pages';
+          heading.after(pages);
+          pages.append(...content);
+        }
+      } else {
+        unwrap();
+      }
+      recenter();
+      state.updateContentSize?.();
+    });
+    state.removeBookView = () => {
+      unwrap();
+      button.remove();
+      root.removeAttribute('data-focus-book');
+      root.removeAttribute('data-focus-book-spread');
+    };
   }
 
   function installWindowControls(state) {
@@ -1196,6 +1287,7 @@
       state.placeholderTitle?.classList.add('nexus-focus-image-label');
     }
     installWindowControls(state);
+    installBookView(state);
     if (!material) state.stopHighlighting = installFocusHighlighting(panel,state.bar);
     state.controlRestores = [];
     if (state.bar !== panel) {
@@ -1256,6 +1348,7 @@
     state.temporaryExit?.remove();
     state.restoreCloseControls.forEach(restore=>restore());
     state.temporaryTitle?.remove();
+    state.removeBookView?.();
     state.restoreMaterial?.();
     state.button?.setAttribute('aria-pressed','false');
     if (state.button) state.button.title = 'Enter Focus mode';
@@ -1460,6 +1553,7 @@
     style.textContent += `
       ${contentZoomStyles('[data-nexus-focus-card]')}
       ${windowSizeStyles}
+    ${bookStyles}
       html body [data-nexus-focus-card] .nexus-focus-titlebar > .practice-problem-minimize {
         display:none!important;
       }
