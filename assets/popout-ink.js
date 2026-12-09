@@ -86,12 +86,21 @@ function position(){
  const header=focusHeader||root.querySelector(':scope>.lesson-popout-titlebar,:scope>.zoom-surface>.zoom-controls')||
   (kind==='popout'?root.querySelector(':scope>header,:scope>.calculator-header,:scope>.student-tools-bar,:scope>.web-tool-header,:scope>.face-clock-header,:scope>.vocabulary-dialog-header,:scope>.objective-vocabulary-header,:scope>.standard-handle'):null);
  // Show the same pen controls on lesson and tool Focus title bars.
- if(focusHeader){
+ const more=focusHeader?.querySelector(':scope > .nexus-focus-more-panel');
+ if(more){
+  for(const control of [colorPicker,autoButton,focus?clearWriting:quickClear]){
+   if(control.parentElement!==more)more.append(control);
+  }
+ }else if(focusHeader){
   if(colorPicker.parentElement!==toolbar)toolbar.insertBefore(colorPicker,quickEraser);
   if(autoButton.parentElement!==toolbar)toolbar.insertBefore(autoButton,clearWriting.parentElement===toolbar?clearWriting:quickClear);
- }else if(colorPicker.parentElement!==tray){
-  tray.append(colorPicker,autoButton);
+  if(focus&&clearWriting.parentElement!==toolbar)toolbar.append(clearWriting);
+  if(!focus&&quickClear.parentElement!==toolbar)toolbar.append(quickClear);
+ }else{
+  if(colorPicker.parentElement!==tray)tray.append(colorPicker,autoButton);
+  if(!focus&&quickClear.parentElement!==toolbar)toolbar.append(quickClear);
  }
+
  quickClear.hidden=!focusHeader||focus;
  const inset=header?(focus?header.offsetHeight:Math.max(0,header.getBoundingClientRect().bottom-box.top)):0;
  const old=canvas.style.display;canvas.style.display='none';
@@ -183,12 +192,13 @@ function dispose(){
   if(root.style.position==='relative')root.style.position=positionBeforeInk;
  }
  root.removeAttribute('data-pane-inking');
+ for(const control of [colorPicker,autoButton,clearWriting,quickClear])control.remove();
  toolbar.remove();
  canvas.remove();
 }
 toolbar.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setMode(!b.closest('.pane-ink-tray')&&mode===b.dataset.tool?'hand':b.dataset.tool));colorPicker.onchange=()=>{color=colorPicker.value;updatePenColor();};toolbar.querySelector('[data-clear]').onclick=()=>{
  finishStroke();
- if(focus)document.getElementById('pane-ink-clear')?.click();
+ if(focus&&!root.hasAttribute('data-focus-book'))document.getElementById('pane-ink-clear')?.click();
  if(!strokes.length)return;
  history.push(structuredClone(strokes));if(history.length>30)history.shift();
  redo=[];selected=-1;strokes=[];save();draw();
@@ -231,7 +241,11 @@ for(const root of document.querySelectorAll('[data-nexus-focus-window]:not([data
  if(targets.some(([target])=>target===root)||!root.querySelector('.nexus-focus-titlebar'))continue;
  targets.push([root,'popout','k478-pane-ink|'+lesson()+'|popout|'+root.id]);
 }
-const live=new Set();for(const [root,kind,viewKey]of targets){const key=root.hasAttribute('data-focus-book')?viewKey+'|book':viewKey;let record=records.get(root);if(record&&(record.key!==key||!record.canvas.isConnected)){record.dispose();records.delete(root);record=null;}if(!record){record=create(root,kind,key);records.set(root,record);}live.add(root);record.position();}for(const [root,record]of records)if(!live.has(root)){record.dispose();records.delete(root);}}
+const live=new Set();for(const [root,kind,viewKey]of targets){const key=root.hasAttribute('data-focus-workspace')?viewKey+'|workspace':root.hasAttribute('data-focus-book')?viewKey+'|book':viewKey;let record=records.get(root);if(record&&(record.key!==key||!record.canvas.isConnected)){record.dispose();records.delete(root);record=null;}if(!record){record=create(root,kind,key);records.set(root,record);}live.add(root);record.position();}for(const [root,record]of records)if(!live.has(root)){record.dispose();records.delete(root);}}
 // Writing on a preview must not trigger outside-click dismissal.
 
-setInterval(sync,450);frame.addEventListener('load',sync);window.addEventListener('resize',sync);sync();})();
+setInterval(sync,450);
+frame.addEventListener('load',()=>frame.contentDocument?.addEventListener('nexus-focus-ink-layout',sync));
+frame.contentDocument?.addEventListener('nexus-focus-ink-layout',sync);
+document.addEventListener('nexus-focus-ink-layout',sync);
+frame.addEventListener('load',sync);window.addEventListener('resize',sync);sync();})();
