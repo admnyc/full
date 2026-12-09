@@ -291,7 +291,7 @@
       viewMonth.value = String(currentMonth);
       setDays(viewDay,viewMonth.value,currentDay);
       get('day-control').hidden = true;
-      selectTab(false);
+      selectTab(true);
     };
   };
 })();
