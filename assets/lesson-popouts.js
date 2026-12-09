@@ -1854,7 +1854,7 @@
         overflow:['flex','grid'].includes(display) && panel.querySelector('iframe') ? overflow : 'auto',
         'z-index':'2147483647'
       });
-      if (material) focusMaterialPassage(state,resume?.scroll);
+      if (material) focusMaterialPassage(state,resume);
       state.button?.setAttribute('aria-pressed','true');
       if (state.button) state.button.title = 'Exit Focus mode';
     }
@@ -2120,7 +2120,7 @@
     }
   }
 
-  function focusMaterialPassage(state,resumeScroll) {
+  function focusMaterialPassage(state,resume) {
     const {material,panel} = state;
     const {card,doc,title} = material;
     const view = doc.defaultView;
@@ -2225,7 +2225,7 @@
     const writingSpace = doc.createElement('div');
     writingSpace.className = 'nexus-focus-writing-space';
     writingSpace.setAttribute('aria-hidden','true');
-    writingSpace.style.height = view.innerHeight + 'px';
+    writingSpace.style.height = Math.max(view.innerHeight,resume?.writingHeight || 0) + 'px';
     card.append(writingSpace);
     const extendWritingSpace = () => {
       const viewport = view.innerHeight;
@@ -2241,7 +2241,7 @@
     updateMaterialButtons(material,true);
     apply(state,{display:'flex','flex-direction':'column',padding:'0',overflow:'hidden',
       border:'1px solid var(--site-border,#8bbdb5)'});
-    requestAnimationFrame(() => {if (active === state) view.scrollTo(...(resumeScroll ?? [0,0]));});
+    requestAnimationFrame(() => {if (active === state) view.scrollTo(...(resume?.scroll ?? [0,0]));});
     state.restoreMaterial = () => {
       stopHighlighting?.();
       view.removeEventListener('scroll',extendWritingSpace);
@@ -2631,6 +2631,7 @@
       const label = problem ? 'Practice · Problem ' + problem : material.title;
       const view = doc.defaultView;
       const resume = {preferredWidth,preferredHeight,manualTop,manualLeft,alignBelowObjective,docked:Boolean(pane3Slot),
+        writingHeight:card.querySelector(':scope > .nexus-focus-writing-space')?.offsetHeight,
         top:panel.getBoundingClientRect().top,scroll:[view.scrollX,view.scrollY]};
       let entry = parked.get(id);
       if (!entry) {
