@@ -61,7 +61,7 @@
     }
     #continuous-lesson:popover-open {
       position: fixed;
-      inset: var(--scroll-focus-top, 8px) auto auto var(--scroll-focus-left, 8px);
+      inset: var(--scroll-focus-top, 0px) auto auto var(--scroll-focus-left, 8px);
       width: var(--scroll-focus-width, calc(100vw - 16px));
       height: var(--scroll-focus-height, calc(100dvh - 16px));
       box-sizing: border-box;
@@ -328,15 +328,16 @@
       return rect.width && rect.height && rect.top < bottom && rect.width > rect.height &&
         getComputedStyle(node).visibility === 'visible' ? rect.bottom : top;
     }));
-    const focusTop = Math.max(top, Math.min(chromeBottom + 8, bottom - 100));
-    return {left: left + 8, top: focusTop, width: Math.max(1, width - 16),
-      height: Math.max(1, bottom - focusTop - 8)};
+    const floatingTop = Math.max(top, Math.min(chromeBottom + 8, bottom - 100));
+    return {left: left + 8, top, floatingTop, width: Math.max(1, width - 16),
+      bottom: Math.max(top + 1, bottom - 8)};
   }
 
   function floatingSize(bounds) {
+    const availableHeight = bounds.bottom - bounds.floatingTop;
     return {
       width: Math.min(bounds.width, 1080, Math.max(560, bounds.width * 0.82)),
-      height: Math.min(bounds.height, Math.max(300, bounds.height * 0.76))
+      height: Math.min(availableHeight, Math.max(300, availableHeight * 0.76))
     };
   }
 
@@ -345,13 +346,13 @@
     const bounds = focusBounds();
     const floating = floatingSize(bounds);
     const focusWidth = fitHeight && !floatingPosition ? Math.min(1280, bounds.width) : floating.width;
-    const focusHeight = fitHeight ? bounds.height : floating.height;
+    const focusHeight = fitHeight ? bounds.bottom - bounds.top : floating.height;
     const center = bounds.left + (bounds.width - focusWidth) / 2;
     const left = Math.max(bounds.left, Math.min(floatingPosition?.left ?? center,
       bounds.left + bounds.width - focusWidth));
-    const top = fitHeight ? bounds.top : Math.max(bounds.top, Math.min(
-      floatingPosition?.top ?? bounds.top + (bounds.height - focusHeight) / 2,
-      bounds.top + bounds.height - focusHeight));
+    const top = fitHeight ? bounds.top : Math.max(bounds.floatingTop, Math.min(
+      floatingPosition?.top ?? (bounds.floatingTop + bounds.bottom - focusHeight) / 2,
+      bounds.bottom - focusHeight));
     panel.style.setProperty('--scroll-focus-left', left + 'px');
     panel.style.setProperty('--scroll-focus-top', top + 'px');
     panel.style.setProperty('--scroll-focus-width', focusWidth + 'px');
@@ -375,7 +376,7 @@
 
   function updateFocusFit() {
     fitButton.textContent = fitHeight ? 'Restore size' : 'Fit height';
-    fitButton.title = fitHeight ? 'Restore floating Focus window' : 'Extend Focus from below the lesson header to the bottom';
+    fitButton.title = fitHeight ? 'Restore floating Focus window' : 'Extend Focus from the top of the page to the bottom';
     fitButton.setAttribute('aria-pressed', String(fitHeight));
     positionFocus();
   }
@@ -442,7 +443,7 @@
     const size = floatingSize(bounds);
     const rect = panel.getBoundingClientRect();
     const left = fitHeight && !floatingPosition ? bounds.left + (bounds.width - size.width) / 2 : rect.left;
-    const top = fitHeight ? floatingPosition?.top ?? bounds.top + (bounds.height - size.height) / 2 : rect.top;
+    const top = fitHeight ? floatingPosition?.top ?? (bounds.floatingTop + bounds.bottom - size.height) / 2 : rect.top;
     moveFocus(left + step[0], top + step[1]);
   });
   fitButton.addEventListener('click', () => preserveReadingPosition(() => {
