@@ -2133,6 +2133,10 @@ function hasOpenLessonSolutions(){
  return Boolean(document.querySelector('.nexus-solution-popout'));
 }
 
+window.nexusOpenMaterialAnswerInFocus=(card,trigger)=>showOrganizedPassageWork({
+ card:card.closest('.im-c-card--problem,.im-c-card--lesson,.native-cooldown')||card,
+ worked:false,trigger
+});
 function showOrganizedPassageWork({card,worked=true,trigger,currentTarget}={}){
  if(supplementalView==='houses'||supplementalView==='overviewAlt'){const id='nexus-alternative-answer';let p=$(id);if(p){p.remove();return;}p=document.createElement('section');p.id=id;p.className='nexus-solution-popout';p.innerHTML='<header><strong>Student Response — Alternative</strong><button type="button" data-close aria-label="Close solution">×</button></header><div class="organized-work-body"></div>';p.querySelector('[data-close]').onclick=()=>p.remove();p.querySelector('.organized-work-body').innerHTML=supplementalView==='houses'?housesAlternativeAnswers:'<ol><li>Approximately 1.</li><li>Approximately 2.</li></ol>';document.body.append(p);placePopout(p);window.revealNexusLessonPopout?.(p);return;}
  const doc=$('material-frame').contentDocument;
@@ -2146,6 +2150,9 @@ function showOrganizedPassageWork({card,worked=true,trigger,currentTarget}={}){
  const answer=card?.querySelector('details.teacher-answers');
  const expandedAnswer=answer?.querySelector('.teacher-answer-content[data-full-choice-answer]');
  const content=expandedAnswer||(worked&&answer?.querySelector('.problem-step-by-step'))||answer?.querySelector('.teacher-answer-content');
+ const lessonKey=source==='ilc'?(ILC_PUBLIC_MAP[key()]||key()):key();
+ const answers=content ? [] : supplementalMaterial(lessonKey,activeSection)?.answers || [];
+ if(window.nexusShowMaterialAnswerInFocus?.({card,content,answers}))return;
  const number=card?.querySelector('.im-c-problem__heading-title')?.textContent.match(/Problem\s+(\d+)/i)?.[1] || Math.max(1,candidates.indexOf(card)+1);
  const panelID='lesson-solution-'+activeSection+'-'+number;
  let panel=$(panelID);
@@ -2190,10 +2197,8 @@ function showOrganizedPassageWork({card,worked=true,trigger,currentTarget}={}){
   window.preserveLessonDiagramMath?.(copy,content.ownerDocument);
   body.append(copy);
  }else{
-  const lessonKey=source==='ilc'?(ILC_PUBLIC_MAP[key()]||key()):key();
-  const material=supplementalMaterial(lessonKey,activeSection);
-  if(material?.answers?.length){
-   for(const html of material.answers){
+  if(answers.length){
+   for(const html of answers){
     const response=document.createElement('section');
     response.className='answer-card';
     response.innerHTML=html;
