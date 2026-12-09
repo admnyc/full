@@ -9,11 +9,23 @@
     ['Cool Down & Closure', 'cooldown', 5, 'solve']
   ];
   const frame = document.getElementById('material-frame');
-  const launch = document.createElement('button');
+  const launch = document.createElement('section');
   launch.id = 'nexus-teach-launch';
-  launch.type = 'button';
-  launch.textContent = 'Teach Today';
-  launch.setAttribute('aria-controls','nexus-teach-today');
+  launch.setAttribute('aria-label','Teach Today');
+  launch.innerHTML = '<strong>Teach Today</strong><div data-courses></div><p data-launch-status role="status" hidden></p>';
+  const launchStatus = launch.querySelector('[data-launch-status]');
+  const courses = ['Algebra 1','Algebra 2','Geometry'];
+  const courseButtons = courses.map(course => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = course;
+    button.title = 'Teach ' + course + ' Today';
+    button.setAttribute('aria-label',button.title);
+    button.setAttribute('aria-controls','nexus-teach-today');
+    launch.querySelector('[data-courses]').append(button);
+    return button;
+  });
+  let lastLaunch;
 
   const panel = document.createElement('nav');
   panel.id = 'nexus-teach-today';
@@ -51,12 +63,22 @@
 
   const style = document.createElement('style');
   style.textContent = `
-    #nexus-teach-launch,#nexus-teach-today button,#nexus-teach-check button,#nexus-teach-today select {
+    #nexus-teach-launch button,#nexus-teach-today button,#nexus-teach-check button,#nexus-teach-today select {
       min-height:44px;padding:.45em .75em;border:1px solid #8aafc1;border-radius:6px;
       background:#edf7fb;color:#153854;font:600 15px/1.2 system-ui;cursor:pointer;
     }
-    #nexus-teach-launch {position:fixed;inset:auto var(--teach-right,12px) var(--teach-bottom,12px) auto;z-index:2100}
-    #nexus-teach-launch[hidden],#nexus-teach-today [hidden],#nexus-teach-check [hidden] {display:none!important}
+    #nexus-teach-launch {
+      position:fixed;inset:auto var(--teach-right,12px) var(--teach-bottom,12px) auto;z-index:2100;
+      box-sizing:border-box;max-width:var(--teach-width,calc(100vw - 24px));
+      max-height:var(--teach-height,calc(100dvh - 24px));overflow:auto;
+      padding:5px 6px;border:1px solid #8aafc1;border-radius:8px;background:#fff;color:#153854;
+      box-shadow:0 5px 20px #132e423b;font:14px/1.3 system-ui;
+    }
+    #nexus-teach-launch > strong {display:block;margin:0 0 4px}
+    #nexus-teach-launch [data-courses] {display:flex;flex-wrap:wrap;gap:4px}
+    #nexus-teach-launch p {margin:4px 0 0;max-width:30ch}
+    #nexus-teach-launch button:disabled {opacity:.6;cursor:wait}
+    #nexus-teach-launch[hidden],#nexus-teach-launch [hidden],#nexus-teach-today [hidden],#nexus-teach-check [hidden] {display:none!important}
     #nexus-teach-today:popover-open {
       position:fixed;inset:auto var(--teach-right,12px) var(--teach-bottom,12px) auto;margin:0;box-sizing:border-box;
       width:max-content;max-width:var(--teach-width,calc(100vw - 24px));
@@ -104,8 +126,10 @@
       control.style.setProperty('--teach-right',Math.ceil(clientWidth - edge) + 'px');
       control.style.setProperty('--teach-bottom',Math.ceil(clientHeight - bottom) + 12 + 'px');
     }
-    panel.style.setProperty('--teach-width',Math.max(1,Math.floor(edge - left - 12)) + 'px');
-    panel.style.setProperty('--teach-height',Math.max(1,Math.floor(bottom - top - 24)) + 'px');
+    for (const control of [launch,panel]) {
+      control.style.setProperty('--teach-width',Math.max(1,Math.floor(edge - left - 12)) + 'px');
+      control.style.setProperty('--teach-height',Math.max(1,Math.floor(bottom - top - 24)) + 'px');
+    }
   }
   if (rail) {
     new ResizeObserver(alignTeachControls).observe(rail);
@@ -176,18 +200,42 @@
     modePending = undefined;
     if (panel.matches(':popover-open')) panel.hidePopover();
     launch.hidden = false;
-    launch.focus({preventScroll:true});
+    lastLaunch?.focus({preventScroll:true});
   }
 
-  launch.addEventListener('click',() => {
-    if (!window.nexusOpenTeachingSection || window.nexusModeAPI?.get().mode !== 'regular') return;
-    const scheduled = window.NexusDailyGuide?.openToday?.();
-    status.textContent = scheduled ? 'Today’s Daily Guide lesson' : 'Teaching the selected lesson';
-    teaching = true;
-    launch.hidden = true;
-    panel.showPopover();
-    go(0);
-    select.focus({preventScroll:true});
+  courseButtons.forEach((button,index) => {
+    button.onclick = async () => {
+      if (!window.nexusOpenTeachingSection || window.nexusModeAPI?.get().mode !== 'regular') {
+        launchStatus.hidden = false;
+        launchStatus.textContent = 'Switch to Regular Lesson to use Teach Today.';
+        return;
+      }
+      const course = courses[index];
+      lastLaunch = button;
+      launchStatus.hidden = false;
+      launchStatus.textContent = 'Loading ' + course + '…';
+      for (const control of courseButtons) control.disabled = true;
+      let scheduled;
+      try {
+        scheduled = await window.NexusDailyGuide?.openToday?.(course);
+      } catch {
+        scheduled = false;
+      } finally {
+        for (const control of courseButtons) control.disabled = false;
+      }
+      if (!scheduled) {
+        launchStatus.textContent = 'Could not load a scheduled ' + course + ' lesson for today. Check the Daily Guide.';
+        return;
+      }
+      if (window.nexusModeAPI?.get().mode !== 'regular') return;
+      launchStatus.hidden = true;
+      status.textContent = course + ' · Today’s Daily Guide lesson';
+      teaching = true;
+      launch.hidden = true;
+      panel.showPopover();
+      go(0);
+      select.focus({preventScroll:true});
+    };
   });
   back.onclick = () => {if (step > 0) go(step - 1);};
   next.onclick = () => {if (step + 1 < phases.length) go(step + 1); else close();};
