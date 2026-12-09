@@ -17,7 +17,7 @@
       Teach Today <span aria-hidden="true">⌄</span>
     </button>
     <div id="nexus-teach-course-picker"><div>
-      <div data-courses></div><p data-launch-status role="status" hidden></p>
+      <div data-courses></div><button type="button" data-scroll-lesson>Scroll Lesson</button><p data-launch-status role="status" hidden></p>
     </div></div>`;
   const launchToggle = launch.querySelector('[data-launch-toggle]');
   const coursePicker = launch.querySelector('#nexus-teach-course-picker');
@@ -59,6 +59,7 @@
       <button type="button" data-next>Next</button>
       <button type="button" data-regents hidden>Regents</button>
       <button type="button" data-check>Quick Check</button>
+      <button type="button" data-scroll-lesson>Scroll Lesson</button>
       <button type="button" data-close aria-label="Exit Teach Today">Close</button>
     </div>`;
 
@@ -107,6 +108,7 @@
       #nexus-teach-course-picker {transition:none}
     }
     #nexus-teach-launch [data-courses] {display:flex;flex-wrap:wrap;gap:4px}
+    #nexus-teach-launch [data-scroll-lesson] {margin-top:4px;width:100%}
     #nexus-teach-launch p {margin:4px 0 0;max-width:30ch}
     #nexus-teach-launch button:disabled {opacity:.6;cursor:wait}
     #nexus-teach-launch[hidden],#nexus-teach-launch [hidden],#nexus-teach-today [hidden],#nexus-teach-check [hidden] {display:none!important}
@@ -237,12 +239,13 @@
 
   function go(index) {
     const [,section,,checkMode] = phases[index];
-    modePending = checkMode;
-    if (!window.nexusOpenTeachingSection?.(section)) {
+    const scrolling = window.nexusScrollLessonPhase?.(checkMode === 'preview' ? 'preview' : section);
+    modePending = scrolling ? undefined : checkMode;
+    if (!scrolling && !window.nexusOpenTeachingSection?.(section)) {
       modePending = undefined;
       return;
     }
-    if (checkMode) window.showNexusLearningCheck?.(checkMode);
+    if (checkMode && !scrolling) window.showNexusLearningCheck?.(checkMode);
     else window.hideNexusLearningCheck?.();
     step = index;
     select.value = String(index);
@@ -293,6 +296,16 @@
       select.focus({preventScroll:true});
     };
   });
+  for (const button of [launch,panel].map(container => container.querySelector('[data-scroll-lesson]'))) {
+    button.hidden = !window.openNexusScrollLesson;
+    button.onclick = () => {
+      const opened = window.openNexusScrollLesson(button);
+      if (!opened && !teaching) {
+        launchStatus.hidden = false;
+        launchStatus.textContent = 'Scroll Lesson is available in Regular Lesson mode.';
+      }
+    };
+  }
   back.onclick = () => {if (step > 0) go(step - 1);};
   next.onclick = () => {if (step + 1 < phases.length) go(step + 1); else close();};
   select.onchange = () => go(Number(select.value));

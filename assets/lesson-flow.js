@@ -363,7 +363,7 @@ function applyWebsiteTheme(){
   else root.style.removeProperty('--site-'+name);
  }
  if($('website-theme-picker'))$('website-theme-picker').value=websiteTheme;
- for(const frame of document.querySelectorAll('#material-frame[srcdoc]')){
+ for(const frame of document.querySelectorAll('#material-frame[srcdoc],#continuous-lesson-frame[srcdoc]')){
   syncMaterialWebsiteTheme(frame.contentDocument);
  }
 }
@@ -423,7 +423,7 @@ function installPopoutFontPicker(){
 }
 window.addEventListener('storage',event=>{if(event.key!==popoutFontPreferenceKey)return;popoutFontChoice=POPOUT_FONT_OPTIONS.some(([name])=>name===event.newValue)?event.newValue:'Book Antiqua';applyPopoutFontChoice();});
 const POPOUT_TEXT_CSS = NEXUS_LESSON_CONTENT.POPOUT_TEXT_CSS;
-function contentDocument(section,url){
+function bundledLessonMarkup(section){
  if(source==='ilc')return null;const contentKey=key();let markup=CONTENT_ONLY[contentKey]?.[section];if(!markup)return null;
  if(contentKey==='Algebra 1|4|3'&&section==='activity'){
   const activity=inequalitiesActivityTemplate();
@@ -438,6 +438,10 @@ function contentDocument(section,url){
    markup=activity.innerHTML;
   }
  }
+ return markup;
+}
+function contentDocument(section,url){
+ const markup=bundledLessonMarkup(section);if(!markup)return null;
  const safe=url.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
  const sourceLabel=section==='cooldown'?'Original teacher cool-down ↗':'Original AccessIM material ↗';
  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+CONTENT_CSS+CONTENT_FIX_CSS+popoutLessonCSS()+'.im-c-page-heading{display:none!important}.lesson h1,.lesson h2{font-size:22px!important;line-height:1.35!important;background:var(--site-tint,#dceeff)!important;color:var(--site-ink,#173c5b)!important;border-left:5px solid var(--site-accent,#377fa9)!important;border-radius:6px;padding:10px 14px!important;margin:16px 0 12px!important}.teacher-answer-content h1,.teacher-answer-content h2{font-size:18px!important}</style></head><body><main class="lesson">'+CONTENT_GLYPHS+TEACHER_GLYPHS+markup+'<footer class="credit">Student lesson content © Illustrative Mathematics®. <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. <a target="_blank" rel="noopener noreferrer" href="'+safe+'">'+sourceLabel+'</a>. Adapted layout: site navigation removed. Saved content copy; interactive tools may require the original page.</footer></main><\/body></html>';
@@ -3658,6 +3662,17 @@ window.nexusOpenTeachingSection=section=>{
 };
 window.openClassroomLearningCheck=()=>{openSection('cooldown');window.reopenNexusLearningCheck?.();};
 window.classroomRegentsContext=()=>({course:$('course-select').value,key:source==='ilc'?(ILC_PUBLIC_MAP[key()]||key()):key(),title:selectedLesson?.title||''});
+window.nexusScrollLessonContent=()=>{
+ if(!selectedLesson||source==='ilc'||classMode.mode!=='regular')return null;
+ const saved=settings();
+ return {key:key(),state:contentState,objective:lessonObjective(),teacherUrl:saved.preparation,
+  sections:Object.fromEntries(['summary','activity','practice','cooldown'].map(section=>{
+   const url=saved[section];
+   return [section,{url,markup:url===AUTO_SETTINGS[key()]?.[section]?bundledLessonMarkup(section):null}];
+  })),
+  css:CONTENT_CSS+CONTENT_FIX_CSS+popoutLessonCSS(),glyphs:CONTENT_GLYPHS+TEACHER_GLYPHS};
+};
+window.nexusStyleScrollLesson=syncMaterialWebsiteTheme;
 window.nexusIllustratedContext=()=>({
  source,key:key(),lessonKey:illustratedLessonKey(),section:activeSection,view:supplementalView
 });
@@ -3682,6 +3697,7 @@ function installUnit3AlternativeCards(){
 }
 $('material-frame').addEventListener('load',()=>{setTimeout(installUnit3AlternativeCards,150);setTimeout(installUnit3AlternativeCards,700);});setInterval(installUnit3AlternativeCards,500);
 function openSection(section,openExternal=false){
+ if(openExternal&&window.nexusScrollLessonPhase?.(section))return;
  document.getElementById('nexus-alternative-answer')?.remove();
  if(classMode.mode==='assessment'){window.dispatchEvent(new CustomEvent('nexus-assessment-section',{detail:section}));return;}
  $('overview-heading-controls')?.remove();$('merged-section-answer')?.remove();
