@@ -110,6 +110,7 @@
     #nexus-teach-launch p {margin:4px 0 0;max-width:30ch}
     #nexus-teach-launch button:disabled {opacity:.6;cursor:wait}
     #nexus-teach-launch[hidden],#nexus-teach-launch [hidden],#nexus-teach-today [hidden],#nexus-teach-check [hidden] {display:none!important}
+    :is(#nexus-teach-launch,#nexus-teach-today)[data-calculator-covers-view] {visibility:hidden}
     #nexus-teach-today:popover-open {
       position:fixed;inset:auto var(--teach-right,12px) var(--teach-bottom,12px) auto;margin:0;box-sizing:border-box;
       width:max-content;max-width:var(--teach-width,calc(100vw - 24px));
@@ -139,8 +140,24 @@
   document.body.append(launch,panel,check);
 
   const rail = document.getElementById('presentation-toolbar');
+  const calculator = document.getElementById('calculator-dialog');
   const viewport = window.visualViewport;
   let embedBounds;
+  function clearCalculator(area) {
+    if (!calculator?.open || calculator.hidden || getComputedStyle(calculator).visibility === 'hidden') return area;
+    const keypad = calculator.getBoundingClientRect();
+    if (!keypad.width || !keypad.height || keypad.right <= area.left || keypad.left >= area.right ||
+        keypad.bottom <= area.top || keypad.top >= area.bottom) return area;
+    // Prefer a lower corner. If the calculator fills the width, try above it.
+    const spaces = [
+      {...area,left:keypad.right + 8},
+      {...area,right:keypad.left - 8},
+      {...area,bottom:keypad.top - 8},
+      {...area,top:keypad.bottom + 8}
+    ];
+    const usable = (space,width,height) => space.right - space.left >= width && space.bottom - space.top >= height;
+    return spaces.find(space => usable(space,300,100)) || spaces.find(space => usable(space,140,64));
+  }
   function alignTeachControls() {
     const {clientWidth,clientHeight} = document.documentElement;
     const left = Math.max(viewport?.offsetLeft ?? 0,embedBounds?.left ?? 0);
@@ -153,13 +170,14 @@
     const visibleRail = tools && tools.width > 0 && tools.height > tools.width && tools.left > left &&
       tools.right > clientWidth / 2 && getComputedStyle(rail).visibility !== 'hidden';
     const edge = Math.min(right - 12,visibleRail ? tools.left - 8 : right);
+    const space = clearCalculator({left:left + 12,top:top + 12,right:edge,bottom:bottom - 12});
     for (const control of [launch,panel]) {
-      control.style.setProperty('--teach-right',Math.ceil(clientWidth - edge) + 'px');
-      control.style.setProperty('--teach-bottom',Math.ceil(clientHeight - bottom) + 12 + 'px');
-    }
-    for (const control of [launch,panel]) {
-      control.style.setProperty('--teach-width',Math.max(1,Math.floor(edge - left - 12)) + 'px');
-      control.style.setProperty('--teach-height',Math.max(1,Math.floor(bottom - top - 24)) + 'px');
+      control.toggleAttribute('data-calculator-covers-view',!space);
+      if (!space) continue;
+      control.style.setProperty('--teach-right',Math.ceil(clientWidth - space.right) + 'px');
+      control.style.setProperty('--teach-bottom',Math.ceil(clientHeight - space.bottom) + 'px');
+      control.style.setProperty('--teach-width',Math.max(1,Math.floor(space.right - space.left)) + 'px');
+      control.style.setProperty('--teach-height',Math.max(1,Math.floor(space.bottom - space.top)) + 'px');
     }
   }
   if (rail) {
@@ -167,6 +185,13 @@
     const observer = new MutationObserver(alignTeachControls);
     observer.observe(rail,{attributes:true,attributeFilter:['class','style','hidden']});
     observer.observe(document.body,{attributes:true,attributeFilter:['class']});
+  }
+  if (calculator) {
+    new ResizeObserver(alignTeachControls).observe(calculator);
+    new MutationObserver(alignTeachControls).observe(calculator,{
+      attributes:true,attributeFilter:['open','hidden','class','style']
+    });
+    document.addEventListener('scroll',() => {if (calculator.open) alignTeachControls();},{capture:true,passive:true});
   }
   if (window.self !== window.top && 'IntersectionObserver' in window) {
     // An embedding page can scroll past part of the Nexus frame on a Smartboard.
