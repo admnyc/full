@@ -52,18 +52,12 @@ if(focus){
   .focus-ink-tools > button[hidden],.focus-ink-tools[hidden] {display:none!important}
  `;
  doc.head.append(focusStyle);
- toggle.title='Pen · click again to stop writing';
- toggle.setAttribute('aria-label','Pen for Focus window');
- toggle.removeAttribute('aria-expanded');
- toggle.oncontextmenu=null;
  quickEraser.setAttribute('aria-label','Eraser for Focus window');
  clearWriting.textContent='Clear';
  clearWriting.title='Clear all writing and annotations in this lesson view';
  clearWriting.setAttribute('aria-label',clearWriting.title);
  clearWriting.style.width='auto';
  clearWriting.style.minWidth='44px';
- // Keep pen color within reach on a touch board.
- toolbar.insertBefore(colorPicker,quickEraser);
  toolbar.append(clearWriting);
  moreInk.hidden=true;
 }
@@ -79,6 +73,13 @@ const swatches=doc.createElement('div');
 swatches.className='nexus-focus-color-swatches';
 swatches.setAttribute('role','group');
 swatches.setAttribute('aria-label','Ink color');
+const colorMenu=doc.createElement('div');
+colorMenu.className='nexus-focus-pen-palette';
+colorMenu.setAttribute('popover','auto');
+colorMenu.setAttribute('role','group');
+colorMenu.setAttribute('aria-label','Pen colors');
+colorMenu.style.cssText='position:fixed;inset:auto;margin:0;display:none;gap:5px;padding:6px;border:1px solid #91b7c0;border-radius:8px;background:#fff;box-shadow:0 5px 20px #132e423b';
+toolbar.append(colorMenu);
 for(const option of colorPicker.options){
  const button=doc.createElement('button');
  button.type='button';
@@ -95,7 +96,87 @@ for(const option of colorPicker.options){
   colorPicker.dispatchEvent(new Event('change'));
  };
  swatches.append(button);
+ const choice=button.cloneNode(true);
+ delete choice.dataset.focusTool;
+ choice.style.cssText='display:grid;place-items:center;width:44px;height:44px;padding:4px;border:1px solid #91b7c0;border-radius:6px;background:#edf7fb;cursor:pointer';
+ choice.onclick=()=>{
+  button.click();
+  setMode('pen');
+  colorMenu.hidePopover();
+  toggle.focus({preventScroll:true});
+ };
+ colorMenu.append(choice);
 }
+let combinedPen=false,press=null,skipTap=false;
+const openWritingTools=toggle.oncontextmenu;
+function showPenColors(){
+ if(colorMenu.matches(':popover-open'))return;
+ const box=toggle.getBoundingClientRect();
+ colorMenu.style.left=Math.max(4,Math.min(box.left,view.innerWidth-160))+'px';
+ colorMenu.style.top=(box.bottom+62>view.innerHeight?Math.max(4,box.top-62):box.bottom+4)+'px';
+ colorMenu.style.display='flex';
+ colorMenu.showPopover();
+}
+colorMenu.addEventListener('toggle',()=>{
+ const open=colorMenu.matches(':popover-open');
+ if(!open)colorMenu.style.display='none';
+ if(combinedPen)toggle.setAttribute('aria-expanded',String(open));
+});
+function useCombinedPen(enabled){
+ if(combinedPen===enabled)return;
+ combinedPen=enabled;
+ if(!enabled&&colorMenu.matches(':popover-open'))colorMenu.hidePopover();
+ toggle.style.touchAction=enabled?'none':'';
+ toggle.style.userSelect=enabled?'none':'';
+ toggle.title=enabled?'Pen · tap to write, hold for colors':'Pen · click to write or return to interacting; right-click for more tools';
+ toggle.setAttribute('aria-label',enabled?'Pen for Focus window':'Writing tools');
+ toggle.setAttribute('aria-expanded','false');
+ if(enabled)toggle.setAttribute('aria-keyshortcuts','ArrowDown');
+ else toggle.removeAttribute('aria-keyshortcuts');
+}
+toggle.oncontextmenu=event=>{
+ if(!combinedPen){openWritingTools(event);return;}
+ event.preventDefault();
+ if(press){skipTap=true;press=null;}
+ showPenColors();
+};
+toggle.addEventListener('pointerdown',event=>{
+ skipTap=false;
+ if(combinedPen&&event.isPrimary&&event.button===0){
+  press={id:event.pointerId,x:event.clientX,y:event.clientY,start:event.timeStamp};
+ }
+});
+toggle.addEventListener('pointermove',event=>{
+ if(press?.id===event.pointerId&&Math.hypot(event.clientX-press.x,event.clientY-press.y)>10)press=null;
+});
+for(const type of ['pointercancel','pointerleave'])toggle.addEventListener(type,event=>{if(press?.id===event.pointerId)press=null;});
+toggle.addEventListener('pointerup',event=>{
+ if(!combinedPen||press?.id!==event.pointerId)return;
+ const held=event.timeStamp-press.start>=450;
+ press=null;
+ if(held){skipTap=true;showPenColors();}
+});
+toggle.addEventListener('click',event=>{
+ if(!skipTap||event.detail===0)return;
+ skipTap=false;
+ event.preventDefault();
+ event.stopImmediatePropagation();
+},true);
+toggle.addEventListener('keydown',event=>{
+ if(combinedPen&&event.key==='ArrowDown'){
+  event.preventDefault();
+  showPenColors();
+  colorMenu.querySelector('[aria-pressed="true"]')?.focus();
+ }
+});
+for(const control of [toggle,colorMenu])control.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&colorMenu.matches(':popover-open')){
+  event.preventDefault();
+  event.stopPropagation();
+  colorMenu.hidePopover();
+  toggle.focus({preventScroll:true});
+ }
+});
 function position(){
  const box=root.getBoundingClientRect();
  if(!root.isConnected||root.closest('[hidden]')||(root.tagName==='DIALOG'&&!root.open)||box.width<30||box.height<30){
@@ -108,6 +189,7 @@ function position(){
  }
  W=Math.max(1,root.clientWidth);
  const focusHeader=(focus||root.hasAttribute('data-nexus-focus-window'))?root.querySelector('.nexus-focus-titlebar'):null;
+ useCombinedPen(Boolean(focusHeader));
  const header=focusHeader||root.querySelector(':scope>.lesson-popout-titlebar,:scope>.zoom-surface>.zoom-controls')||
   (kind==='popout'?root.querySelector(':scope>header,:scope>.calculator-header,:scope>.student-tools-bar,:scope>.web-tool-header,:scope>.face-clock-header,:scope>.vocabulary-dialog-header,:scope>.objective-vocabulary-header,:scope>.standard-handle'):null);
  // Show the same pen controls on lesson and tool Focus title bars.
@@ -118,7 +200,7 @@ function position(){
    if(control.parentElement!==more)more.append(control);
   }
  }else if(focusHeader){
-  if(colorPicker.parentElement!==toolbar)toolbar.insertBefore(colorPicker,quickEraser);
+  if(colorPicker.parentElement!==tray)tray.append(colorPicker);
   if(autoButton.parentElement!==toolbar)toolbar.insertBefore(autoButton,clearWriting.parentElement===toolbar?clearWriting:quickClear);
   if(focus&&clearWriting.parentElement!==toolbar)toolbar.append(clearWriting);
   if(!focus&&quickClear.parentElement!==toolbar)toolbar.append(quickClear);
@@ -176,6 +258,11 @@ function position(){
 }else{if((kind==='image'||kind==='popout')&&toolbar.parentElement!==root)root.append(toolbar);toolbar.style.position='fixed';toolbar.style.left=Math.max(8,Math.min(innerWidth-44,left+8))+'px';toolbar.style.top=Math.max(4,top+(kind==='popout'?inset+5:6))+'px';if(kind==='popout')toolbar.style.left=Math.max(8,Math.min(innerWidth-92,box.right-94))+'px';}}
 function updatePenColor(){
  for(const button of swatches.children)button.setAttribute('aria-pressed',String(button.dataset.inkSwatch===color));
+ for(const choice of colorMenu.children){
+  const selected=choice.dataset.inkSwatch===color;
+  choice.setAttribute('aria-pressed',String(selected));
+  choice.style.background=selected?'#fff1a8':'#edf7fb';
+ }
  const icon=toggle.querySelector('path');
  icon.setAttribute('fill',color);
  icon.setAttribute('stroke',color);
@@ -213,6 +300,7 @@ updatePenColor();
 function dispose(){
  finishStroke();
  inkListeners.abort();
+ if(colorMenu.matches(':popover-open'))colorMenu.hidePopover();
  if(positionFrame)view.cancelAnimationFrame(positionFrame);
  if(focus){
   focusStyle.remove();
