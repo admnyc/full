@@ -104,6 +104,16 @@ function mount(){
    return true;
   }finally{applying=false;requested=false;}
  }
+ window.NexusDailyGuide.openToday=()=>{
+  if(mode==='manual')return false;
+  date.value=newYorkDate();
+  if(!selected()?.lessons.length){
+   render();
+   return false;
+  }
+  requested=false;
+  return Boolean(apply(true));
+ };
  function switchAtBell(){
   const clock=window.nexusMorningClock;
   if(!handoffsEnabled||mode!=='guide'||applying||clock?.lessonMode!=='regular'||

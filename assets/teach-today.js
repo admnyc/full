@@ -1,0 +1,194 @@
+(() => {
+  'use strict';
+
+  const phases = [
+    ['Preview Cool Down', 'cooldown', 2, 'preview'],
+    ['Lesson Overview', 'summary', 8],
+    ['Activity & Synthesis', 'activity', 15],
+    ['Practice & Regents', 'practice', 15],
+    ['Cool Down & Closure', 'cooldown', 5, 'solve']
+  ];
+  const frame = document.getElementById('material-frame');
+  const launch = document.createElement('button');
+  launch.id = 'nexus-teach-launch';
+  launch.type = 'button';
+  launch.textContent = 'Teach Today';
+  launch.setAttribute('aria-controls','nexus-teach-today');
+
+  const panel = document.createElement('nav');
+  panel.id = 'nexus-teach-today';
+  panel.setAttribute('aria-label','Teach Today lesson navigation');
+  panel.setAttribute('popover','manual');
+  panel.innerHTML = `
+    <p data-guide-status role="status"></p>
+    <div class="nexus-teach-actions">
+      <button type="button" data-previous aria-label="Previous lesson phase">Back</button>
+      <label>Phase <select aria-label="Jump to lesson phase"></select></label>
+      <button type="button" data-next>Next</button>
+      <button type="button" data-regents hidden>Regents</button>
+      <button type="button" data-check>Quick Check</button>
+      <button type="button" data-close aria-label="Exit Teach Today">Close</button>
+    </div>`;
+
+  const check = document.createElement('dialog');
+  check.id = 'nexus-teach-check';
+  check.setAttribute('aria-labelledby','nexus-teach-check-title');
+  check.innerHTML = `
+    <header><h2 id="nexus-teach-check-title">Quick Check</h2>
+      <button type="button" data-close>Close</button></header>
+    <p data-question></p>
+    <div data-revealed aria-live="polite" hidden>
+      <p><strong>Answer</strong> <span data-answer></span></p>
+      <p><strong>Reasoning</strong> <span data-reason></span></p>
+    </div>
+    <button type="button" data-reveal aria-expanded="false">Reveal answer</button>
+    <details><summary>Edit prompt and answer</summary>
+      <label>Prompt<textarea data-edit-question rows="2"></textarea></label>
+      <label>Answer<textarea data-edit-answer rows="2"></textarea></label>
+      <label>Reasoning<textarea data-edit-reason rows="2"></textarea></label>
+      <button type="button" data-apply>Show prompt</button>
+    </details>`;
+
+  const style = document.createElement('style');
+  style.textContent = `
+    #nexus-teach-launch,#nexus-teach-today button,#nexus-teach-check button,#nexus-teach-today select {
+      min-height:44px;padding:.45em .75em;border:1px solid #8aafc1;border-radius:6px;
+      background:#edf7fb;color:#153854;font:600 15px/1.2 system-ui;cursor:pointer;
+    }
+    #nexus-teach-launch {position:fixed;inset:auto auto 12px 12px;z-index:2100}
+    #nexus-teach-launch[hidden],#nexus-teach-today [hidden],#nexus-teach-check [hidden] {display:none!important}
+    #nexus-teach-today:popover-open {
+      position:fixed;inset:auto auto 12px 12px;margin:0;box-sizing:border-box;
+      width:max-content;max-width:calc(100vw - 24px);padding:8px;
+      border:1px solid #8aafc1;border-radius:8px;background:#fff;color:#153854;
+      box-shadow:0 5px 20px #132e423b;font:14px/1.3 system-ui;
+    }
+    .nexus-teach-actions {display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+    #nexus-teach-today p {margin:0 0 5px}
+    #nexus-teach-today :is([data-next],[data-check]),#nexus-teach-check [data-reveal] {background:#174b70;color:white}
+    #nexus-teach-today button:disabled {opacity:.5;cursor:default}
+    #nexus-teach-check {
+      width:min(800px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;
+      box-sizing:border-box;padding:clamp(16px,3vw,36px);border:1px solid #8aafc1;
+      border-radius:8px;background:white;color:#153854;font:clamp(20px,3vw,34px)/1.35 Georgia,serif;
+    }
+    #nexus-teach-check::backdrop {background:#132e4270}
+    #nexus-teach-check header {display:flex;align-items:center;justify-content:space-between;gap:12px}
+    #nexus-teach-check h2 {font-size:1em;margin:0}
+    #nexus-teach-check [data-revealed] {padding:1px 16px;margin:0 0 12px;border-radius:6px;background:#edf7fb}
+    #nexus-teach-check details {font:16px system-ui;margin-top:16px}
+    #nexus-teach-check label {display:grid;gap:4px;margin-top:8px}
+    #nexus-teach-check textarea {font:inherit;resize:vertical}
+    #nexus-teach-check [data-apply] {margin-top:8px}
+  `;
+  document.head.append(style);
+  document.body.append(launch,panel,check);
+
+  const select = panel.querySelector('select');
+  const back = panel.querySelector('[data-previous]');
+  const next = panel.querySelector('[data-next]');
+  const regents = panel.querySelector('[data-regents]');
+  const status = panel.querySelector('[data-guide-status]');
+  const reveal = check.querySelector('[data-reveal]');
+  const responses = check.querySelector('[data-revealed]');
+  const editor = check.querySelector('details');
+  const fields = ['question','answer','reason'];
+  const checks = new Map();
+  const starter = {
+    question:'Which part of the problem tells you what to find, and how would you represent it?',
+    answer:'Name the unknown and represent it with a variable, expression, equation, inequality, table, or graph.',
+    reason:'Explain how your representation matches the quantities and relationships in the problem.'
+  };
+  let step = 0;
+  let teaching = false;
+  let checkKey = '';
+  let modePending;
+
+  phases.forEach(([label,,minutes],index) => select.add(new Option(`${label} · ${minutes} min`,String(index))));
+
+  function go(index) {
+    const [,section,,checkMode] = phases[index];
+    modePending = checkMode;
+    if (!window.nexusOpenTeachingSection?.(section)) {
+      modePending = undefined;
+      return;
+    }
+    if (checkMode) window.showNexusLearningCheck?.(checkMode);
+    else window.hideNexusLearningCheck?.();
+    step = index;
+    select.value = String(index);
+    back.disabled = !index;
+    next.textContent = index === phases.length - 1 ? 'Finish' : 'Next';
+    regents.hidden = section !== 'practice';
+  }
+
+  function close() {
+    teaching = false;
+    modePending = undefined;
+    if (panel.matches(':popover-open')) panel.hidePopover();
+    launch.hidden = false;
+    launch.focus({preventScroll:true});
+  }
+
+  launch.addEventListener('click',() => {
+    if (!window.nexusOpenTeachingSection || window.nexusModeAPI?.get().mode !== 'regular') return;
+    const scheduled = window.NexusDailyGuide?.openToday?.();
+    status.textContent = scheduled ? 'Today’s Daily Guide lesson' : 'Teaching the selected lesson';
+    teaching = true;
+    launch.hidden = true;
+    panel.showPopover();
+    go(0);
+    select.focus({preventScroll:true});
+  });
+  back.onclick = () => {if (step > 0) go(step - 1);};
+  next.onclick = () => {if (step + 1 < phases.length) go(step + 1); else close();};
+  select.onchange = () => go(Number(select.value));
+  regents.onclick = () => document.getElementById('apply-extend-regents')?.click();
+  panel.querySelector('[data-close]').onclick = close;
+  frame.addEventListener('load',() => {
+    if (teaching && modePending && frame.dataset.lessonSection === 'cooldown') {
+      window.showNexusLearningCheck?.(modePending);
+    }
+  });
+  window.addEventListener('nexus-mode-change',() => {
+    if (window.nexusModeAPI?.get().mode === 'regular') return;
+    if (teaching) close();
+    if (check.open) check.close();
+  });
+
+  function setRevealed(visible) {
+    responses.hidden = !visible;
+    reveal.textContent = visible ? 'Hide answer' : 'Reveal answer';
+    reveal.setAttribute('aria-expanded',String(visible));
+  }
+  function renderCheck(item) {
+    for (const field of fields) {
+      check.querySelector(`[data-${field}]`).textContent = item[field];
+      check.querySelector(`[data-edit-${field}]`).value = item[field];
+    }
+    editor.open = false;
+    setRevealed(false);
+  }
+  panel.querySelector('[data-check]').onclick = () => {
+    checkKey = window.classroomRegentsContext?.().key || '';
+    renderCheck(checks.get(checkKey) || starter);
+    check.showModal();
+  };
+  check.querySelector('[data-close]').onclick = () => check.close();
+  reveal.onclick = () => setRevealed(responses.hidden);
+  check.querySelector('[data-apply]').onclick = () => {
+    const item = Object.fromEntries(fields.map(field =>
+      [field,check.querySelector(`[data-edit-${field}]`).value.trim() || starter[field]]));
+    checks.set(checkKey,item);
+    renderCheck(item);
+    reveal.focus();
+  };
+  document.addEventListener('toggle',event => {
+    if (teaching && event.newState === 'open' && event.target.hasAttribute?.('data-nexus-focus-window') &&
+      panel.matches(':popover-open')) {
+      // Keep the teaching controls above the newly opened Focus window.
+      panel.hidePopover();
+      panel.showPopover();
+    }
+  },true);
+})();

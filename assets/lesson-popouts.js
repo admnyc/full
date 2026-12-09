@@ -426,7 +426,7 @@
     [data-nexus-focus-minimized] .nexus-focus-titlebar > .nexus-focus-window-size {order:-1!important}
   `;
   const bookStyles = `
-    .nexus-focus-titlebar > button.nexus-focus-book {
+    .nexus-focus-titlebar > :is(button.nexus-focus-book,button.nexus-focus-more-button) {
       flex:none!important;white-space:nowrap!important;font:600 14px system-ui!important;
     }
     .nexus-focus-titlebar > button.nexus-focus-book[aria-pressed="true"] {
@@ -447,6 +447,30 @@
       column-rule:1px solid #cdc2ae;
       background:linear-gradient(90deg,#fffdf8 47%,#e9e1d4 49.9%,#f3ede1 50.1%,#fffdf8 53%);
     }
+    .nexus-focus-more-panel:popover-open {
+      position:fixed;inset:auto;margin:0;z-index:2;display:grid;gap:5px;
+      width:min(240px,calc(100vw - 8px));max-height:calc(100vh - 8px);overflow:auto;
+      padding:8px;box-sizing:border-box;border:1px solid var(--site-border,#91b7c0);
+      border-radius:8px;background:#fff;color:#173451;box-shadow:0 5px 20px #132e423b;
+    }
+    .nexus-focus-more-panel > :is(button,select) {
+      min-height:38px;padding:6px 10px;text-align:left;font:600 15px system-ui;
+      color:inherit;background:#eff7fb;border:1px solid #a0bdcd;border-radius:5px;
+    }
+    .nexus-focus-more-action svg {display:none}
+    .nexus-focus-more-action::after {content:attr(aria-label)}
+    [data-focus-workspace] .nexus-focus-book-pages {
+      display:grid;grid-template-columns:minmax(0,1fr);gap:20px;column-count:auto;align-items:stretch;
+    }
+    [data-focus-workspace][data-focus-book-spread] .nexus-focus-book-pages {
+      grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(34px,5.5vw,80px);
+    }
+    .nexus-focus-lesson-page {min-width:0}
+    .nexus-focus-workspace-page {
+      min-height:65vh;border:1px solid #dad1bf;background:#fffdf8;
+      padding:.65em;box-sizing:border-box;
+    }
+    .nexus-focus-workspace-page > span {font:600 14px system-ui;color:#516a7a}
     .nexus-focus-book-pages :is(h2,h3,h4),
     #nysed-regents-resources[data-focus-book] .regents-question-images :is(h2,h3,h4) {
       break-after:avoid-column;
@@ -1019,21 +1043,30 @@
     button.title = 'Book View';
     button.setAttribute('aria-label','Book View');
     button.setAttribute('aria-pressed','false');
-    bar.insertBefore(button,state.stretch);
+    bar.insertBefore(button,bar.querySelector(':scope > .nexus-focus-more-button') || state.stretch);
+
+    const workspaceOption = doc.createElement('button');
+    workspaceOption.type = 'button';
+    workspaceOption.textContent = 'Lesson + Workspace';
+    workspaceOption.setAttribute('aria-pressed','false');
+    if (material) state.more.append(workspaceOption);
 
     let pages;
+    let lessonPage;
     const unwrap = () => {
-      if (pages) {
-        pages.before(...pages.childNodes);
-        pages.remove();
-        pages = undefined;
-      }
+      if (!pages) return;
+      pages.before(...lessonPage.childNodes);
+      pages.remove();
+      pages = lessonPage = undefined;
     };
-    button.addEventListener('click',() => {
-      state.bookView = !state.bookView;
+    function show(layout) {
+      unwrap();
+      state.bookView = Boolean(layout);
       button.setAttribute('aria-pressed',String(state.bookView));
+      workspaceOption.setAttribute('aria-pressed',String(layout === 'workspace'));
       root.toggleAttribute('data-focus-book',state.bookView);
-      if (material && state.bookView) {
+      root.toggleAttribute('data-focus-workspace',layout === 'workspace');
+      if (material && layout) {
         const heading = bar.closest('.nexus-focus-title-row') || bar;
         const content = [...heading.parentNode.childNodes].filter(node =>
           (heading.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
@@ -1042,21 +1075,69 @@
         if (content.length) {
           pages = doc.createElement('div');
           pages.className = 'nexus-focus-book-pages';
+          lessonPage = pages;
+          if (layout === 'workspace') {
+            lessonPage = doc.createElement('div');
+            lessonPage.className = 'nexus-focus-lesson-page';
+            const writingPage = doc.createElement('section');
+            writingPage.className = 'nexus-focus-workspace-page';
+            writingPage.setAttribute('aria-label','Writing workspace');
+            const label = doc.createElement('span');
+            label.textContent = 'Workspace';
+            writingPage.append(label);
+            pages.append(lessonPage,writingPage);
+          }
           heading.after(pages);
-          pages.append(...content);
+          lessonPage.append(...content);
         }
-      } else {
-        unwrap();
       }
       recenter();
       state.updateContentSize?.();
+      doc.dispatchEvent(new Event('nexus-focus-ink-layout'));
+    }
+    button.addEventListener('click',() => show(state.bookView ? '' : 'book'));
+    workspaceOption.addEventListener('click',() => {
+      const workspaceOpen = root.hasAttribute('data-focus-workspace');
+      state.more.hidePopover();
+      show(workspaceOpen ? '' : 'workspace');
     });
     state.removeBookView = () => {
       unwrap();
       button.remove();
       root.removeAttribute('data-focus-book');
       root.removeAttribute('data-focus-book-spread');
+      root.removeAttribute('data-focus-workspace');
     };
+  }
+
+  function installMoreTools(state) {
+    if (!state.material && !state.regentsFocus) return;
+    const {bar,maximize,stretch} = state;
+    const doc = bar.ownerDocument;
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.className = 'nexus-focus-more-button';
+    button.textContent = 'More';
+    const menu = doc.createElement('div');
+    menu.className = 'nexus-focus-more-panel';
+    menu.setAttribute('aria-label','More Focus tools');
+    menu.setAttribute('popover','auto');
+    button.popoverTargetElement = menu;
+    bar.insertBefore(button,stretch);
+    bar.append(menu);
+    for (const control of [maximize,stretch]) {
+      control.classList.add('nexus-focus-more-action');
+      menu.append(control);
+      control.addEventListener('click',() => {if (menu.matches(':popover-open')) menu.hidePopover();});
+    }
+    button.addEventListener('click',() => {
+      const box = button.getBoundingClientRect();
+      const view = doc.defaultView;
+      menu.style.left = Math.max(4,Math.min(box.right - 240,view.innerWidth - 244)) + 'px';
+      menu.style.top = Math.min(box.bottom + 4,Math.max(4,view.innerHeight - 195)) + 'px';
+    });
+    state.more = menu;
+    state.removeMore = () => {button.remove();menu.remove();};
   }
 
   function installWindowControls(state) {
@@ -1172,7 +1253,7 @@
     }
     document.documentElement.classList.add('nexus-popout-page-locked');
     if (state.native) return;
-    const panels = [state.panel,...document.querySelectorAll('#presentation-toolbar,#nexus-unified-menu')];
+    const panels = [state.panel,...document.querySelectorAll('#presentation-toolbar,#nexus-unified-menu,#nexus-teach-today,#nexus-teach-launch,#nexus-teach-check')];
     const studentPane = document.getElementById('student-tools-pane');
     if (studentPane && !studentPane.hidden && !panels.includes(studentPane)) panels.push(studentPane);
     if (state.regentsFocus) {
@@ -1287,6 +1368,7 @@
       state.placeholderTitle?.classList.add('nexus-focus-image-label');
     }
     installWindowControls(state);
+    installMoreTools(state);
     installBookView(state);
     if (!material) state.stopHighlighting = installFocusHighlighting(panel,state.bar);
     state.controlRestores = [];
@@ -1349,6 +1431,7 @@
     state.restoreCloseControls.forEach(restore=>restore());
     state.temporaryTitle?.remove();
     state.removeBookView?.();
+    state.removeMore?.();
     state.restoreMaterial?.();
     state.button?.setAttribute('aria-pressed','false');
     if (state.button) state.button.title = 'Enter Focus mode';
@@ -1479,7 +1562,7 @@
   document.getElementById('presentation-toolbar')?.prepend(columnFocus);
 
   function onEscape(event) {
-    if (event.key !== 'Escape' || event.defaultPrevented || active?.native ||
+    if (event.key !== 'Escape' || event.defaultPrevented || active?.more?.matches(':popover-open') || active?.native ||
         (!active && document.querySelector('dialog:modal')) ||
         active?.panel.querySelector(':popover-open') || document.querySelector('#nexus-unified-menu:popover-open') ||
         event.target.ownerDocument?.querySelector('.heading-controls-panel:popover-open')) return;
