@@ -4,6 +4,11 @@ const SHEET='1Uskgy0_I3GAUL7F19PHQop_RygNncTtrvZZUeA6-nYs',GID='47554170';
 const sourceURL=`https://docs.google.com/spreadsheets/d/${SHEET}/edit#gid=${GID}`;
 const csvURL=`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&gid=${GID}&range=A1:D293`;
 const confirmed={
+ '2026-12-09':{
+  'Algebra 1':{label:'Unit 4: Linear Inequalities and Systems - Lesson 4: Graphing Linear Inequalities in Two Variables (Part 1)',lessons:[{unit:'4',lesson:'4',title:'Graphing Linear Inequalities in Two Variables (Part 1)'}]},
+  'Algebra 2':{label:'Unit 4: Complex Numbers and Rational Exponents - Lesson 5: Negative Rational Exponents',lessons:[{unit:'4',lesson:'5',title:'Negative Rational Exponents'}]},
+  'Geometry':{label:'Unit 3: Similarity - Lesson 2: Scale of the Solar System',lessons:[{unit:'3',lesson:'2',title:'Scale of the Solar System'}]}
+ },
  '2026-12-08':{
   'Geometry':{label:'Unit 3: Similarity - Lesson 1: Scale Drawings',lessons:[{unit:'3',lesson:'1',title:'Scale Drawings'}]}
  },
@@ -85,8 +90,8 @@ function mount(){
   choices.hidden=(item?.lessons.length||0)<2;if(prior&&Number(prior)<choices.options.length)choices.value=prior;
   status.textContent=item?.label?`Daily Guide: ${item.label}`:'No scheduled lesson in the guide for this date and course. Choose a lesson manually.';
  }
- function apply(force=false,index=0){
-  render();if(mode==='manual')return;const item=selected();if(!item?.lessons.length)return;
+ function apply(force=false,index=0,explicit=false){
+  render();if(mode==='manual'&&!explicit)return;const item=selected();if(!item?.lessons.length)return;
   const signature=item.lessons.map(l=>`${l.unit}|${l.lesson}`).join(','),key=`nexus-guide-applied-v1|${date.value}|${course.value}`;
   if(!force){try{if(localStorage.getItem(key)===signature)return;}catch{}}
   if(manual&&!force)return;
@@ -104,15 +109,31 @@ function mount(){
    return true;
   }finally{applying=false;requested=false;}
  }
- window.NexusDailyGuide.openToday=()=>{
-  if(mode==='manual')return false;
-  date.value=newYorkDate();
-  if(!selected()?.lessons.length){
-   render();
-   return false;
+ let pendingGuide;
+ window.NexusDailyGuide.openToday=async(courseName)=>{
+  const today=newYorkDate();
+  if(!entries[today]?.[courseName]?.lessons.length){
+   pendingGuide ||= refresh().finally(()=>{pendingGuide=undefined;});
+   await pendingGuide;
   }
+  const target=entries[today]?.[courseName]?.lessons[0];
+  const unitRecord=NEXUS_LESSON_CATALOG.PUBLIC_CATALOG[courseName]?.find(item=>String(item.number)===target?.unit);
+  if(!unitRecord?.lessons.some(item=>String(item.number)===target.lesson))return false;
+  date.value=today;
   requested=false;
-  return Boolean(apply(true));
+  applying=true;
+  try{
+   const source=document.getElementById('source-select');
+   if(source&&source.value!=='public'){
+    source.value='public';
+    source.dispatchEvent(new Event('change',{bubbles:true}));
+   }
+   if(course.value!==courseName){
+    course.value=courseName;
+    course.dispatchEvent(new Event('change',{bubbles:true}));
+   }
+  }finally{applying=false;}
+  return Boolean(apply(true,0,true));
  };
  function switchAtBell(){
   const clock=window.nexusMorningClock;
@@ -196,7 +217,8 @@ function mount(){
  installSettings();
  const wanted=query.get('course');if(['Algebra 1','Algebra 2','Geometry'].includes(wanted)&&course.value!==wanted){applying=true;course.value=wanted;course.dispatchEvent(new Event('change',{bubbles:true}));applying=false;}
  apply(query.get('guide')==='1');
- if(window.requestIdleCallback)requestIdleCallback(()=>refresh(false),{timeout:3000});else setTimeout(()=>refresh(false),750);
+ const initialRefresh=()=>{pendingGuide ||= refresh().finally(()=>{pendingGuide=undefined;});};
+ if(window.requestIdleCallback)requestIdleCallback(initialRefresh,{timeout:3000});else setTimeout(initialRefresh,750);
  setInterval(switchAtBell,1000);
  setInterval(()=>{if(!userDate&&!query.has('date')&&date.value!==newYorkDate()){date.value=newYorkDate();manual=false;apply(true);refresh(false);}},60000);
  return true;
