@@ -42,6 +42,10 @@
       <details>
         <summary>Manage student birthdays</summary>
         <p>Saved in this browser. Use first names or nicknames.</p>
+        <label>Import birthday CSV
+          <input type="file" data-import accept=".csv,text/csv">
+        </label>
+        <p data-import-status role="status"></p>
         <form class="birthday-form">
           <label>Display name <input data-name required maxlength="50" autocomplete="off"></label>
           <label>Month <select data-month required></select></label>
@@ -146,6 +150,66 @@
       try {localStorage.setItem(storageKey,JSON.stringify(records));return true;}
       catch {status.textContent='This browser could not save the birthday.';return false;}
     }
+    const importFile = get('import');
+    const importStatus = get('import-status');
+    const headerKey = value => value.trim().toLowerCase().replace(/[^a-z]/g,'');
+    const headings = ['firstname','classperiod','birthday'];
+    const recordKey = item => JSON.stringify([item.period,item.name.toLowerCase(),item.month,item.day]);
+    function parseBirthday(value) {
+      const named = /^([a-z]+)\s+(\d{1,2})$/i.exec(value);
+      const numeric = /^(\d{1,2})[/-](\d{1,2})$/.exec(value);
+      const month = named ? months.findIndex(label => label.toLowerCase() === named[1].toLowerCase() ||
+        label.slice(0,3).toLowerCase() === named[1].toLowerCase()) + 1 : Number(numeric?.[1]);
+      const day = Number(named?.[2] || numeric?.[2]);
+      return month >= 1 && month <= 12 && day >= 1 && day <= daysIn(month) ? {month,day} : null;
+    }
+    importFile.onchange = async () => {
+      const file = importFile.files[0];
+      if (!file) return;
+      importFile.disabled = true;
+      try {
+        const csv = await file.text();
+        const rows = window.NexusDailyGuide.parseCSV(csv.replace(/^\uFEFF/,''));
+        const headerRow = rows.findIndex(row => headings.every(key => row.some(cell => headerKey(cell) === key)));
+        if (headerRow < 0) throw Error('Use a CSV with First name, Class period, and Birthday columns.');
+        const columns = headings.map(key => rows[headerRow].findIndex(cell => headerKey(cell) === key));
+        const incoming = [];
+        const invalid = [];
+        for (const [index,row] of rows.entries()) {
+          if (index <= headerRow || !row.some(cell => cell.trim())) continue;
+          const [name,section,birthday] = columns.map(column => row[column]?.trim() || '');
+          const period = periodNames.find(label => label.toLowerCase() === section.toLowerCase() ||
+            label.replace(/^Period /i,'') === section);
+          const date = parseBirthday(birthday);
+          if (!name || name.length > 50 || !period || !date) invalid.push(index+1);
+          else incoming.push({name,period,...date});
+        }
+        if (invalid.length) throw Error('Check the name, period, and birthday on CSV row ' + invalid.slice(0,8).join(', ') + '.');
+        if (!incoming.length) throw Error('The CSV has headers but no birthday entries.');
+        const records = read();
+        const existing = new Map();
+        for (const item of records) {
+          const key = recordKey(item);
+          existing.set(key,(existing.get(key) || 0)+1);
+        }
+        let added = 0;
+        for (const item of incoming) {
+          const key = recordKey(item);
+          const count = existing.get(key) || 0;
+          if (count) existing.set(key,count-1);
+          else {records.push({id:crypto.randomUUID(),...item});added++;}
+        }
+        if (added && !write(records)) throw Error('This browser could not save the imported birthdays.');
+        render();
+        const kept = incoming.length - added;
+        importStatus.textContent = added + ' added. ' + kept + ' already saved in this browser.';
+      } catch (error) {
+        importStatus.textContent = error.message || 'Could not read the birthday CSV.';
+      } finally {
+        importFile.value = '';
+        importFile.disabled = false;
+      }
+    };
     function closeCard() {
       card.hidden = true;
       get('names').replaceChildren();
