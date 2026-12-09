@@ -215,6 +215,9 @@ function updateMaterialPeriodProgress(day,seconds){
   const emit=(kind,label)=>{const key='k478-phase-v3|'+phaseSession+'|'+announcementIndex+'|'+kind;window.k478PhaseEmitted ||= new Set();if(window.k478PhaseEmitted.has(key))return;if(!window.k478PhaseListenerReady)return;if(kind!=='start'&&window.getNexusAutomaticAnnouncements?.()===false)return;window.k478PhaseEmitted.add(key);window.dispatchEvent(new CustomEvent('k478-next-lesson-phase',{detail:{label,key,phaseSession,index:announcementIndex,kind,chimeUntil}}));};
   emit('start',preview?'Cool Down Preview':phaseNow.index===4?'Passing time.':names[phaseNow.index]||phaseNow.label);
   if(!assessment&&[1,2].includes(phaseNow.index)&&phaseNow.remaining<=300&&phaseNow.remaining>0)emit('reminder','Synthesis.');
+  if(classMode.mode==='regular'&&phaseNow.index===3&&value.remaining>0&&value.remaining<=120){
+   emit('reminder','Class concludes in two minutes.');
+  }
  }
 
 
