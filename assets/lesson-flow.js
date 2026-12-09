@@ -3659,7 +3659,7 @@ window.nexusOpenTeachingSection=section=>{
 window.openClassroomLearningCheck=()=>{openSection('cooldown');window.reopenNexusLearningCheck?.();};
 window.classroomRegentsContext=()=>({course:$('course-select').value,key:source==='ilc'?(ILC_PUBLIC_MAP[key()]||key()):key(),title:selectedLesson?.title||''});
 window.nexusIllustratedContext=()=>({
- source,key:key(),lessonKey:illustratedLessonKey(),section:activeSection
+ source,key:key(),lessonKey:illustratedLessonKey(),section:activeSection,view:supplementalView
 });
 function installUnit3AlternativeCards(){
  const frame=$('material-frame');let doc;try{doc=frame.contentDocument;}catch(e){return;}
