@@ -2303,6 +2303,7 @@
 
     const bookletDefaults = {'Algebra 1|4|3':13,'Algebra 1|4|4':14,'Algebra 2|4|5':20};
     const bookletStoragePrefix = 'nexus-cool-down-booklet-page-v1|';
+    const teacherWorkbookPrefix = 'nexus-teacher-workbook-page-v1|';
     function bookletPageNumber(lesson) {
       try {
         const saved = localStorage.getItem(bookletStoragePrefix + lesson);
@@ -2359,19 +2360,84 @@
       return start ? 'Page ' + start : (/^Page \d+$/.test(fallback) ? fallback : '');
     }
 
-    function practicePageLabel(card,starts,fallback) {
+    function practiceProblemNumber(card) {
       const heading = (card.querySelector('.im-c-problem__heading-title') || card.querySelector('.lesson-task-title'))?.cloneNode(true);
       heading?.querySelectorAll('[data-reader-skip],button,details').forEach(node => node.remove());
-      const problem = /^Problem\s+(\d+)(?=\s|For|$)/i.exec(heading?.textContent.trim() || '');
-      const page = problem && starts?.[Number(problem[1]) - 1];
+      return /^Problem\s+(\d+)(?=\s|For|$)/i.exec(heading?.textContent.trim() || '')?.[1];
+    }
+
+    function practicePageLabel(card,starts,fallback) {
+      const problem = practiceProblemNumber(card);
+      const page = problem && starts?.[Number(problem) - 1];
       return page ? 'Page ' + page : (/^Page \d+$/.test(fallback) ? fallback : '');
     }
 
-    function updatePageBadge(bar,label) {
+    function teacherWorkbookKey(lesson,section,card,doc) {
+      if (!/^(Algebra 2|Geometry)\|/.test(lesson || '')) return '';
+      let part = '';
+      if (section === 'activity' || section === 'practice') {
+        if (card.closest('[data-lesson-warm-up]')) part = 'warm-up';
+        else if (section === 'practice') part = practiceProblemNumber(card) || '';
+        else {
+          const title = card.querySelector('.lesson-task-title') || card.querySelector('.im-c-card__heading');
+          part = title?.textContent.trim().replace(/\s+/g,' ') || '';
+        }
+        if (!part) part = 'card-' + [...doc.querySelectorAll(questionCards + ',' + lessonCards)].indexOf(card);
+      }
+      return teacherWorkbookPrefix + JSON.stringify([lesson,section,part]);
+    }
+
+    const pageBadgeStyle = 'display:inline-block!important;margin-inline-start:.5em!important;' +
+      'padding:.15em .4em!important;border:1px solid var(--site-border,#91b7c0)!important;' +
+      'border-radius:3px!important;background:var(--site-surface,#fff)!important;' +
+      'font:inherit!important;vertical-align:middle!important;white-space:nowrap!important';
+
+    function updateTeacherWorkbookBadge(heading,printedBadge,storageKey) {
+      let button = heading.querySelector(':scope > [data-teacher-workbook-edit]');
+      if (!storageKey) {
+        button?.remove();
+        return;
+      }
+      if (!button) {
+        button = heading.ownerDocument.createElement('button');
+        button.type = 'button';
+        button.dataset.teacherWorkbookEdit = '';
+        button.setAttribute('data-reader-skip','');
+        button.style.cssText = pageBadgeStyle + ';color:inherit;cursor:pointer;width:auto!important;max-width:none!important';
+        heading.append(button);
+      }
+      if (printedBadge && button.previousElementSibling !== printedBadge) printedBadge.after(button);
+      let value = '';
+      try { value = localStorage.getItem(storageKey) || ''; } catch {}
+      const label = value ? 'WB# ' + value : 'WB#';
+      if (button.textContent !== label) button.textContent = label;
+      button.title = 'Edit teacher-made workbook page';
+      button.setAttribute('aria-label',label + ' — ' + button.title);
+      button.onclick = () => {
+        const raw = window.prompt('Teacher-made workbook page number (leave blank to clear)',value);
+        if (raw === null) return;
+        const next = raw.trim();
+        if (next && !/^[1-9]\d{0,3}$/.test(next)) {
+          window.alert('Enter a whole page number from 1 to 9999.');
+          return;
+        }
+        try {
+          if (next) localStorage.setItem(storageKey,next);
+          else localStorage.removeItem(storageKey);
+        } catch {
+          window.alert('This browser could not save the teacher-made workbook page.');
+          return;
+        }
+        mount();
+      };
+    }
+
+    function updatePageBadge(bar,label,teacherWorkbook) {
       const heading = bar.querySelector(':scope > :is(strong,h1,h2,h3,h4,.im-c-problem__heading-title,.im-c-card__heading-title)') || bar;
       let badge = heading.querySelector(':scope > .nexus-focus-workbook-page');
       if (!label) {
         badge?.remove();
+        updateTeacherWorkbookBadge(heading,null,teacherWorkbook);
         return;
       }
       if (!badge) {
@@ -2379,21 +2445,22 @@
         badge.className = 'nexus-focus-workbook-page';
         badge.setAttribute('data-reader-skip','');
         // Some lesson views copy the title without the original stylesheet.
-        badge.style.cssText = 'display:inline-block!important;margin-inline-start:.5em!important;' +
-          'padding:.15em .4em!important;border:1px solid var(--site-border,#91b7c0)!important;' +
-          'border-radius:3px!important;background:var(--site-surface,#fff)!important;' +
-          'font:inherit!important;vertical-align:middle!important;white-space:nowrap!important';
+        badge.style.cssText = pageBadgeStyle;
         heading.append(badge);
       }
       if (badge.textContent !== label) badge.textContent = label;
+      updateTeacherWorkbookBadge(heading,badge,teacherWorkbook);
     }
 
-    function install(actions,card,section,doc,pageLabel) {
+    function install(actions,card,section,doc,pageLabel,lesson) {
       const menu = actions.parentElement;
       const bar = menu.parentElement;
       const titleBar = card.querySelector('.compact-material-title');
-      if (titleBar) updatePageBadge(titleBar,pageLabel);
-      else if (bar.matches('header,.im-c-card-heading,.im-c-problem__heading,.im-c-problem__heading-title')) updatePageBadge(bar,pageLabel);
+      const teacherWorkbook = teacherWorkbookKey(lesson,section,card,doc);
+      if (titleBar) updatePageBadge(titleBar,pageLabel,teacherWorkbook);
+      else if (bar.matches('header,.im-c-card-heading,.im-c-problem__heading,.im-c-problem__heading-title')) {
+        updatePageBadge(bar,pageLabel,teacherWorkbook);
+      }
       const existing = menuButtons.get(menu);
       if (existing) {
         materialControlCards.set(existing,card);
@@ -2501,7 +2568,7 @@
         const overview = doc.getElementById('student-lesson-summary');
         const card = overview?.querySelector('.section-question-card') || overview;
         const actions = card?.querySelector('.heading-controls-panel');
-        if (actions) install(actions,card,section,doc,pageLabel);
+        if (actions) install(actions,card,section,doc,pageLabel,workbookLesson);
         // Book View moves the heading into its pages, which still belong to this card.
         if (card && !card.querySelector('.nexus-worked-example-heading')) {
           const title = actions?.parentElement.parentElement ||
@@ -2530,13 +2597,13 @@
         const label = section === 'activity' ? activityPageLabel(card,starts?.activity,pageLabel) :
           section === 'practice' ? practicePageLabel(card,starts?.practice,pageLabel) : pageLabel;
         if (section === 'cooldown') installBookletPageEdit(actions,workbookLesson);
-        install(actions,card,section,doc,label);
+        install(actions,card,section,doc,label,workbookLesson);
       }
       syncFloatingPage(doc);
     }
 
     window.addEventListener('storage',event => {
-      if (event.key?.startsWith(bookletStoragePrefix)) mount();
+      if (event.key?.startsWith(bookletStoragePrefix) || event.key?.startsWith(teacherWorkbookPrefix)) mount();
     });
     frame.addEventListener('load',mount);
     new MutationObserver(mount).observe(frame,{attributes:true,attributeFilter:['data-lesson-section','hidden','srcdoc']});
