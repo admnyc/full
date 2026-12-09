@@ -2006,7 +2006,7 @@
     if (event.key !== 'Escape' || event.defaultPrevented || active?.more?.matches(':popover-open') || active?.native ||
         (!active && document.querySelector('dialog:modal')) ||
         active?.panel.querySelector(':popover-open') || document.querySelector('#nexus-unified-menu:popover-open') ||
-        event.target.ownerDocument?.querySelector('.heading-controls-panel:popover-open')) return;
+        event.target.ownerDocument?.querySelector('.heading-controls-panel:popover-open, .nexus-workbook-page-editor:modal')) return;
     if (active?.closeMaterialAnswer?.() || active?.closeWorkspaceCalculator?.()) {
       event.preventDefault();
       event.stopPropagation();
@@ -2618,23 +2618,79 @@
       if (button.textContent !== label) button.textContent = label;
       button.title = 'Edit teacher-made workbook page';
       button.setAttribute('aria-label',label + ' — ' + button.title);
-      button.onclick = () => {
-        const raw = window.prompt('Teacher-made workbook page number (leave blank to clear)',value);
-        if (raw === null) return;
-        const next = raw.trim();
+      button.onclick = () => openTeacherWorkbookEditor(button,storageKey,value);
+    }
+
+    function openTeacherWorkbookEditor(button,storageKey,value) {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'nexus-workbook-page-editor';
+      dialog.setAttribute('aria-labelledby','nexus-workbook-page-title');
+      dialog.innerHTML = `
+        <style>
+          .nexus-workbook-page-editor {
+            box-sizing:border-box;width:min(420px,calc(100% - 32px));max-height:calc(100% - 32px);
+            margin:auto;padding:20px;border:1px solid #91b7c0;border-radius:10px;
+            background:#fff;color:#173451;box-shadow:0 10px 35px #17345155;font:16px/1.4 system-ui,sans-serif;
+          }
+          .nexus-workbook-page-editor::backdrop {background:#102b4566}
+          .nexus-workbook-page-editor h2 {margin:0 0 12px;font-size:1.2rem;color:inherit}
+          .nexus-workbook-page-editor label {display:block;margin-bottom:5px}
+          .nexus-workbook-page-editor input {
+            box-sizing:border-box;width:100%;min-height:44px;padding:8px;
+            border:1px solid #739da8;border-radius:5px;color:inherit;background:#fff;font:inherit;
+          }
+          .nexus-workbook-page-editor p {margin:8px 0 0}
+          .nexus-workbook-page-editor [role="alert"] {color:#a32727}
+          .nexus-workbook-page-editor footer {display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+          .nexus-workbook-page-editor button {
+            min-height:44px;padding:6px 14px;border:1px solid #739da8;border-radius:5px;
+            background:#eaf6fa;color:#173451;font:inherit;cursor:pointer;
+          }
+          .nexus-workbook-page-editor button[type="submit"] {background:#173451;color:white}
+        </style>
+        <form novalidate>
+          <h2 id="nexus-workbook-page-title">Teacher-made workbook</h2>
+          <label for="nexus-workbook-page-input">Page number</label>
+          <input id="nexus-workbook-page-input" inputmode="numeric" autocomplete="off"
+            aria-describedby="nexus-workbook-page-hint nexus-workbook-page-error" autofocus>
+          <p id="nexus-workbook-page-hint">Leave blank to clear the workbook page.</p>
+          <p id="nexus-workbook-page-error" role="alert" hidden></p>
+          <footer><button type="button">Cancel</button><button type="submit">Save</button></footer>
+        </form>`;
+      const form = dialog.querySelector('form');
+      const input = form.querySelector('input');
+      const error = form.querySelector('[role="alert"]');
+      input.value = value;
+      form.querySelector('button[type="button"]').onclick = () => dialog.close();
+      dialog.addEventListener('close',() => {
+        dialog.remove();
+        if (button.isConnected) button.focus({preventScroll:true});
+      });
+      form.addEventListener('submit',event => {
+        event.preventDefault();
+        const next = input.value.trim();
         if (next && !/^[1-9]\d{0,3}$/.test(next)) {
-          window.alert('Enter a whole page number from 1 to 9999.');
+          input.setAttribute('aria-invalid','true');
+          error.hidden = false;
+          error.textContent = 'Enter a whole page number from 1 to 9999.';
+          input.focus();
           return;
         }
+        input.removeAttribute('aria-invalid');
         try {
           if (next) localStorage.setItem(storageKey,next);
           else localStorage.removeItem(storageKey);
         } catch {
-          window.alert('This browser could not save the teacher-made workbook page.');
+          error.hidden = false;
+          error.textContent = 'This browser could not save the workbook page.';
           return;
         }
+        dialog.close();
         mount();
-      };
+      });
+      document.body.append(dialog);
+      dialog.showModal();
+      input.select();
     }
 
     function updatePageBadge(bar,label,teacherWorkbook) {
