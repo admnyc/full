@@ -4836,8 +4836,81 @@ function installClassShoutout(){
  const rail=$('presentation-toolbar');if(!rail||$('open-class-shoutout'))return;
  const style=document.createElement('style');style.textContent='#open-class-shoutout{font-size:28px!important;line-height:1!important;min-height:44px;cursor:pointer}#class-shoutout-pane{display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#fff;color:#173c4c}#class-shoutout-pane[hidden]{display:none!important}#class-shoutout-pane>.web-tool-header{flex-wrap:wrap}.class-shoutout-body{display:flex;flex:1;min-height:0;flex-direction:column;overflow:hidden;padding:0;background:#fff}.class-shoutout-page{display:block;flex:1;width:100%;height:100%;min-height:0;border:0}';document.head.append(style);
  const button=document.createElement('button');button.id='open-class-shoutout';button.type='button';button.textContent='📣';button.title='Class Shoutouts';button.setAttribute('aria-label','Class Shoutouts');button.setAttribute('aria-controls','class-shoutout-pane');button.setAttribute('aria-expanded','false');rail.appendChild(button);
+ button.setAttribute('aria-haspopup','dialog');
  let panel=null,resetBirthdays;
+ const lock=document.createElement('dialog');
+ lock.className='class-shoutout-lock';
+ lock.setAttribute('aria-labelledby','class-shoutout-lock-title');
+ lock.innerHTML=`
+  <style>
+   .class-shoutout-lock{box-sizing:border-box;width:min(22rem,calc(100% - 32px));max-height:calc(100% - 32px);margin:auto;padding:20px;border:1px solid #91b7c0;border-radius:10px;background:#fff;color:#173451;font:16px/1.4 system-ui,sans-serif}
+   .class-shoutout-lock::backdrop{background:#102b4566}
+   .class-shoutout-lock h2{margin:0 0 12px;font-size:1.2rem}
+   .class-shoutout-lock label{display:block;margin-bottom:5px}
+   .class-shoutout-lock input{box-sizing:border-box;width:100%;min-height:44px;padding:8px;border:1px solid #739da8;border-radius:5px;color:inherit;background:#fff;font:inherit}
+   .class-shoutout-lock [role="alert"]{margin:8px 0 0;color:#a32727}
+   .class-shoutout-lock footer{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+   .class-shoutout-lock button{min-height:44px;padding:6px 14px;border:1px solid #739da8;border-radius:5px;background:#eaf6fa;color:#173451;font:inherit;cursor:pointer}
+   .class-shoutout-lock button[type="submit"]{background:#173451;color:#fff}
+  </style>
+  <form>
+   <h2 id="class-shoutout-lock-title">Unlock Shout Out</h2>
+   <label for="class-shoutout-code">Access code</label>
+   <input id="class-shoutout-code" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-describedby="class-shoutout-code-error" autofocus>
+   <p id="class-shoutout-code-error" role="alert" hidden></p>
+   <footer><button type="button">Cancel</button><button type="submit">Unlock</button></footer>
+  </form>`;
+ const form=lock.querySelector('form');
+ const code=form.querySelector('input');
+ const error=form.querySelector('[role="alert"]');
+ const unlock=form.querySelector('button[type="submit"]');
+ form.querySelector('button[type="button"]').onclick=()=>lock.close();
+ lock.addEventListener('keydown',event=>{if(event.key==='Escape')event.stopPropagation();});
+ lock.addEventListener('close',()=>{
+  code.value='';
+  if(!panel||panel.hidden)button.focus({preventScroll:true});
+ });
  button.addEventListener('click',()=>{
+  if(panel&&!panel.hidden){panel.querySelector('[data-shoutout=close]').focus();return;}
+  if(lock.open)return;
+  error.hidden=true;
+  error.textContent='';
+  code.removeAttribute('aria-invalid');
+  lock.showModal();
+ });
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(unlock.disabled)return;
+  unlock.disabled=true;
+  let verified=false;
+  let message='Incorrect code. Try again.';
+  try{
+   if(/^\d{4}$/.test(code.value)){
+    // The static site uses this prompt as a classroom screen lock.
+    const bytes=new TextEncoder().encode('nexus-class-shoutouts|'+code.value);
+    const digest=await crypto.subtle.digest('SHA-256',bytes);
+    const hex=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+    verified=hex==='fddc3aaa3f8bd5cb41273b794ae66221a1435015c34a35501765ea523e764a55';
+   }
+  }catch{
+   message='The code check is unavailable. Reopen Shout Out on the secure site.';
+  }finally{
+   unlock.disabled=false;
+  }
+  if(!lock.open)return;
+  if(!verified){
+   code.value='';
+   code.setAttribute('aria-invalid','true');
+   error.textContent=message;
+   error.hidden=false;
+   code.focus();
+   return;
+  }
+  lock.close();
+  openShoutouts();
+ });
+ document.body.append(lock);
+ function openShoutouts(){
   if(!panel){
    panel=document.createElement('section');panel.id='class-shoutout-pane';panel.setAttribute('aria-label','Class shoutout');
    panel.innerHTML='<header class="web-tool-header"><strong style="flex:1">📣 Shoutout <small style="font-size:11px;font-weight:400">· Drag here to move</small></strong><a class="shoutout-pop-out" href="https://sites.google.com/view/14k478/Ryan" target="_blank" rel="noopener noreferrer" title="Open the live Ryan page separately" style="padding:7px 9px;border:2px solid #64d4c3;border-radius:5px;font:700 14px Arial;text-decoration:none">Pop Out ↗</a><button type="button" data-shoutout="close" aria-label="Close shoutout">×</button></header><div class="class-shoutout-body"><iframe class="class-shoutout-page" title="Ryan shoutout page" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"></iframe></div>';
@@ -4851,7 +4924,8 @@ function installClassShoutout(){
   const clock=window.nexusMorningClock;
   resetBirthdays?.(clock && state(clock.day,clock.seconds).current?.[0]);
   panel.hidden=false;placePopout(panel,false);button.setAttribute('aria-expanded','true');
- });
+  panel.querySelector('[data-shoutout=close]').focus({preventScroll:true});
+ }
 }
 
 
