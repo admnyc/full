@@ -744,6 +744,7 @@
   const madeInert = new Set();
   let focused;
   let active;
+  let focusSwitchBar;
   let studentCompanion;
   let queued = false;
 
@@ -1649,9 +1650,12 @@
       control.setAttribute('aria-label',label);
       control.setAttribute('aria-pressed','false');
       control.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">'+shape+'</svg>';
-      control.addEventListener('click',() => property === 'minimize'
-        ? setFocusWindowSize(state,!state.minimized,Boolean(state.maximized))
-        : setFocusWindowSize(state,false,state.minimized || !state.maximized));
+      control.addEventListener('click',() => {
+        if (property === 'maximize') setFocusWindowSize(state,false,state.minimized || !state.maximized);
+        else if (state.minimized || !state.material?.park(state)) {
+          setFocusWindowSize(state,!state.minimized,Boolean(state.maximized));
+        }
+      });
       state[property] = control;
       bar.insertBefore(control,firstControl);
     }
@@ -1747,7 +1751,7 @@
     }
     document.documentElement.classList.add('nexus-popout-page-locked');
     if (state.native) return;
-    const panels = [state.panel,...document.querySelectorAll('#presentation-toolbar,#nexus-unified-menu,#nexus-teach-today,#nexus-teach-launch,#nexus-teach-check')];
+    const panels = [state.panel,...document.querySelectorAll('#presentation-toolbar,#nexus-unified-menu,#nexus-teach-today,#nexus-teach-launch,#nexus-teach-check,#nexus-focus-switch-bar')];
     const studentPane = document.getElementById('student-tools-pane');
     if (studentPane && !studentPane.hidden && !panels.includes(studentPane)) panels.push(studentPane);
     if (state.regentsFocus) {
@@ -1895,6 +1899,10 @@
     position(state,resume?.manualTop ? resume.top : undefined);
     observeWindowSize(state);
     if (panel.matches(printSelector) && !state.label) panel.setAttribute('aria-label','Print Lesson Plan');
+    if (!state.native && focusSwitchBar?.matches(':popover-open')) {
+      focusSwitchBar.hidePopover();
+      focusSwitchBar.showPopover();
+    }
     lockBackground(state);
     if (resume && material.trigger?.isConnected) material.trigger.focus({preventScroll:true});
     if (!state.native && !panel.contains(document.activeElement)) {
@@ -1964,7 +1972,7 @@
     const requested = focused?.panel;
     const target = native?.matches(printSelector) ? native
       : !native || (requested && native.contains(requested)) ? requested : null;
-    if (active?.panel === target) {
+    if (active?.panel === target && (!focused?.material || active.material?.card === focused.material.card)) {
       if (active) lockBackground(active);
       syncStudentCompanion(active);
       return;
@@ -2560,6 +2568,122 @@
     let observedDoc;
     const contentObserver = new MutationObserver(mount);
     const menuButtons = new Map();
+    const parked = new Map();
+    let pending;
+    let pendingTimeout;
+    focusSwitchBar = document.createElement('div');
+    focusSwitchBar.id = 'nexus-focus-switch-bar';
+    focusSwitchBar.setAttribute('popover','manual');
+    focusSwitchBar.setAttribute('role','group');
+    focusSwitchBar.setAttribute('aria-label','Minimized Focus windows');
+    document.body.append(focusSwitchBar);
+    const barStyle = document.createElement('style');
+    barStyle.textContent = `
+      #nexus-focus-switch-bar:popover-open {
+        position:fixed;inset:auto auto 12px clamp(10px,5vw,70px);margin:0;box-sizing:border-box;
+        display:flex;gap:6px;max-width:min(58vw,620px);overflow:auto;padding:5px;
+        border:1px solid #91b7c0;border-radius:8px;background:#e4f3fc;color:#173451;box-shadow:0 4px 14px #132e423b;
+      }
+      #nexus-focus-switch-bar > div {display:flex;flex:none}
+      #nexus-focus-switch-bar button {
+        min-height:44px;padding:5px 10px;border:1px solid #91b7c0;background:#fff;color:#173451;
+        font:600 15px system-ui;cursor:pointer;white-space:nowrap;
+      }
+      #nexus-focus-switch-bar button:first-child {border-radius:5px 0 0 5px}
+      #nexus-focus-switch-bar button:last-child {border-left:0;border-radius:0 5px 5px 0;min-width:38px}
+    `;
+    document.head.append(barStyle);
+
+    function lessonIdentity(context) {
+      return context?.key ? JSON.stringify([context.source,context.key]) : '';
+    }
+    function focusCards() {
+      return [...new Set([...menuButtons.values()].map(button => materialControlCards.get(button))
+        .filter(card => card?.isConnected))];
+    }
+    function showParkedWindows() {
+      if (parked.size && !focusSwitchBar.matches(':popover-open')) focusSwitchBar.showPopover();
+      if (!parked.size && focusSwitchBar.matches(':popover-open')) focusSwitchBar.hidePopover();
+    }
+    function removeParked(entry) {
+      entry.tab.remove();
+      parked.delete(entry.id);
+      showParkedWindows();
+    }
+    function clearPending() {
+      if (!pending) return;
+      clearTimeout(pendingTimeout);
+      pending.open.disabled = false;
+      pending = undefined;
+    }
+    function parkMaterial(state) {
+      const context = window.nexusIllustratedContext?.();
+      const lesson = lessonIdentity(context);
+      const {material,preferredWidth,preferredHeight,manualTop,manualLeft,alignBelowObjective,pane3Slot} = state;
+      // Alternative material and external tools keep the existing minimize behavior.
+      if (!lesson || context.view !== 'original' || window.nexusModeAPI?.get().mode !== 'regular' ||
+          !materialIsCurrent(material)) return false;
+      const {card,section,doc} = material;
+      const index = focusCards().indexOf(card);
+      if (index < 0) return false;
+      const id = JSON.stringify([lesson,section,index]);
+      const problem = section === 'practice' && practiceProblemNumber(card);
+      const label = problem ? 'Practice · Problem ' + problem : material.title;
+      const view = doc.defaultView;
+      const resume = {preferredWidth,preferredHeight,manualTop,manualLeft,alignBelowObjective,docked:Boolean(pane3Slot),
+        top:panel.getBoundingClientRect().top,scroll:[view.scrollX,view.scrollY]};
+      let entry = parked.get(id);
+      if (!entry) {
+        const tab = document.createElement('div');
+        const open = document.createElement('button');
+        const dismiss = document.createElement('button');
+        open.type = dismiss.type = 'button';
+        open.textContent = label;
+        open.setAttribute('aria-label','Restore ' + label);
+        dismiss.textContent = '×';
+        dismiss.setAttribute('aria-label','Close minimized ' + label);
+        tab.append(open,dismiss);
+        focusSwitchBar.append(tab);
+        entry = {id,index,lesson,section,tab,open};
+        parked.set(id,entry);
+        open.onclick = () => restoreParked(entry);
+        dismiss.onclick = () => {
+          if (pending === entry) clearPending();
+          removeParked(entry);
+          parked.values().next().value?.open.focus({preventScroll:true});
+        };
+      }
+      entry.resume = resume;
+      leaveFocus();
+      showParkedWindows();
+      entry.open.focus({preventScroll:true});
+      return true;
+    }
+    function restoreParked(entry) {
+      const context = window.nexusIllustratedContext?.();
+      if (lessonIdentity(context) !== entry.lesson) return;
+      if (active?.material && !parkMaterial(active)) leaveFocus();
+      clearPending();
+      pending = entry;
+      entry.open.disabled = true;
+      pendingTimeout = setTimeout(clearPending,8000);
+      if (context.section === entry.section && context.view === 'original' && !frame.dataset.pendingMaterial) {
+        restoreInFrame();
+      } else if (!window.nexusOpenTeachingSection?.(entry.section)) clearPending();
+    }
+    function restoreInFrame() {
+      if (!pending || frame.hidden || frame.dataset.pendingMaterial ||
+          frame.dataset.lessonSection !== pending.section) return;
+      const card = focusCards()[pending.index];
+      const trigger = [...menuButtons.values()].find(button => materialControlCards.get(button) === card && card);
+      if (trigger) trigger.click();
+    }
+    window.addEventListener('nexus-illustrated-context',() => {
+      const lesson = lessonIdentity(window.nexusIllustratedContext?.());
+      if (pending && (pending.lesson !== lesson || pending.section !== frame.dataset.lessonSection)) clearPending();
+      for (const entry of parked.values()) if (entry.lesson !== lesson) removeParked(entry);
+    });
+    new MutationObserver(restoreInFrame).observe(frame,{attributes:true,attributeFilter:['data-pending-material']});
 
     const workbookPages = document.getElementById('floating-workbook-pages');
 
@@ -2813,13 +2937,17 @@
             .find(control => materialControlCards.get(control) === currentCard) || button;
         // Practice can expose two Focus controls, but only the inner title stays visible.
         const bar = cardButton.parentElement;
-        const material = {frame,card:currentCard,doc,section,trigger:button,button:cardButton,bar,title:materialTitle(currentCard,section)};
+        const material = {frame,card:currentCard,doc,section,trigger:button,button:cardButton,bar,
+          title:materialTitle(currentCard,section),park:parkMaterial};
         if (!materialIsCurrent(material)) return;
         if (actions.matches(':popover-open')) actions.hidePopover();
         menu.open = false;
         if (focused?.material?.card === currentCard) leaveFocus();
         else {
-          focused = {panel,material};
+          const entry = pending?.section === section && focusCards()[pending.index] === currentCard ? pending : null;
+          clearPending();
+          if (entry) removeParked(entry);
+          focused = {panel,material,resume:entry?.resume};
           sync();
         }
       });
