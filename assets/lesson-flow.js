@@ -3635,6 +3635,14 @@ function supplementalDocument(title,body,credit){
 for(const [view,id] of Object.entries(supplementalButtons)){
  $(id).addEventListener('click',()=>{supplementalView=view;openSection(activeSection);});
 }
+window.nexusOpenTeachingSection=section=>{
+ if(classMode.mode!=='regular'||!['summary','activity','practice','cooldown'].includes(section))return false;
+ if(activeSection!==section||supplementalView!=='original'){
+  supplementalView='original';
+  openSection(section);
+ }
+ return true;
+};
 window.openClassroomLearningCheck=()=>{openSection('cooldown');window.reopenNexusLearningCheck?.();};
 window.classroomRegentsContext=()=>({course:$('course-select').value,key:source==='ilc'?(ILC_PUBLIC_MAP[key()]||key()):key(),title:selectedLesson?.title||''});
 window.nexusIllustratedContext=()=>({
