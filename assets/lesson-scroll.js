@@ -21,6 +21,9 @@
       <button type="button" class="continuous-lesson-focus-tool" data-scroll-move
         aria-label="Move Focus window" title="Drag or use the arrow keys to move the Focus window">✥</button>
       <label>Jump to phase <select aria-label="Jump to phase in scroll view"></select></label>
+      <label class="continuous-lesson-focus-tool" data-scroll-width>Width
+        <input type="range" aria-label="Focus window width">
+      </label>
       <div class="continuous-lesson-actions">
         <button type="button" class="continuous-lesson-focus-tool" data-scroll-fit
           aria-label="Fit Focus window height" aria-pressed="true">Restore size</button>
@@ -37,6 +40,7 @@
   const focusButton = panel.querySelector('[data-scroll-focus]');
   const moveButton = panel.querySelector('[data-scroll-move]');
   const fitButton = panel.querySelector('[data-scroll-fit]');
+  const widthSlider = panel.querySelector('[data-scroll-width] input');
   const pageChrome = document.querySelectorAll(
     '#learning-header, #objective-side-slot, #objective-phase-progress, #announcement-bar'
   );
@@ -97,6 +101,18 @@
     #continuous-lesson:popover-open [data-scroll-move] {
       flex: 0 0 44px;
     }
+    #continuous-lesson:popover-open [data-scroll-width] {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #continuous-lesson [data-scroll-width] input {
+      width: 96px;
+      min-height: 44px;
+      margin: 0;
+      accent-color: var(--site-ink, #153854);
+      cursor: ew-resize;
+    }
     #continuous-lesson:popover-open .continuous-lesson-toolbar {
       justify-content: flex-start;
       touch-action: none;
@@ -133,6 +149,7 @@
   let generation = 0;
   let fitHeight = true;
   let floatingPosition;
+  let preferredWidth;
   let drag;
 
   function resourceLink(doc, url, label) {
@@ -333,30 +350,37 @@
       bottom: Math.max(top + 1, bottom - 8)};
   }
 
-  function floatingSize(bounds) {
-    const availableHeight = bounds.bottom - bounds.floatingTop;
-    return {
-      width: Math.min(bounds.width, 1080, Math.max(560, bounds.width * 0.82)),
-      height: Math.min(availableHeight, Math.max(300, availableHeight * 0.76))
-    };
+  function focusWidth(bounds, fitted) {
+    const defaultWidth = fitted && !floatingPosition ? 1280 :
+      Math.min(1080, Math.max(560, bounds.width * 0.82));
+    return Math.min(bounds.width, preferredWidth ?? defaultWidth);
+  }
+
+  function floatingHeight(bounds) {
+    const available = bounds.bottom - bounds.floatingTop;
+    return Math.min(available, Math.max(300, available * 0.76));
   }
 
   function positionFocus() {
     if (!panel.matches(':popover-open')) return;
     const bounds = focusBounds();
-    const floating = floatingSize(bounds);
-    const focusWidth = fitHeight && !floatingPosition ? Math.min(1280, bounds.width) : floating.width;
-    const focusHeight = fitHeight ? bounds.bottom - bounds.top : floating.height;
-    const center = bounds.left + (bounds.width - focusWidth) / 2;
+    const width = focusWidth(bounds, fitHeight);
+    const height = fitHeight ? bounds.bottom - bounds.top : floatingHeight(bounds);
+    const center = bounds.left + (bounds.width - width) / 2;
     const left = Math.max(bounds.left, Math.min(floatingPosition?.left ?? center,
-      bounds.left + bounds.width - focusWidth));
+      bounds.left + bounds.width - width));
     const top = fitHeight ? bounds.top : Math.max(bounds.floatingTop, Math.min(
-      floatingPosition?.top ?? (bounds.floatingTop + bounds.bottom - focusHeight) / 2,
-      bounds.bottom - focusHeight));
+      floatingPosition?.top ?? (bounds.floatingTop + bounds.bottom - height) / 2,
+      bounds.bottom - height));
     panel.style.setProperty('--scroll-focus-left', left + 'px');
     panel.style.setProperty('--scroll-focus-top', top + 'px');
-    panel.style.setProperty('--scroll-focus-width', focusWidth + 'px');
-    panel.style.setProperty('--scroll-focus-height', focusHeight + 'px');
+    panel.style.setProperty('--scroll-focus-width', width + 'px');
+    panel.style.setProperty('--scroll-focus-height', height + 'px');
+    const maximumWidth = Math.floor(bounds.width);
+    widthSlider.max = maximumWidth;
+    widthSlider.min = Math.min(560, maximumWidth);
+    widthSlider.value = Math.round(width);
+    widthSlider.disabled = widthSlider.min === widthSlider.max;
   }
 
   function preserveReadingPosition(update) {
@@ -425,7 +449,7 @@
     if (!drag.moved) {
       if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 4) return;
       drag.moved = true;
-      if (fitHeight) drag.dx *= floatingSize(focusBounds()).width / drag.width;
+      if (fitHeight) drag.dx *= focusWidth(focusBounds(), false) / drag.width;
       panel.setAttribute('data-scroll-dragging', '');
     }
     moveFocus(event.clientX - drag.dx, event.clientY - drag.dy);
@@ -440,15 +464,19 @@
     if (!step) return;
     event.preventDefault();
     const bounds = focusBounds();
-    const size = floatingSize(bounds);
     const rect = panel.getBoundingClientRect();
-    const left = fitHeight && !floatingPosition ? bounds.left + (bounds.width - size.width) / 2 : rect.left;
-    const top = fitHeight ? floatingPosition?.top ?? (bounds.floatingTop + bounds.bottom - size.height) / 2 : rect.top;
+    const left = fitHeight && !floatingPosition ? bounds.left + (bounds.width - focusWidth(bounds, false)) / 2 : rect.left;
+    const top = fitHeight ?
+      floatingPosition?.top ?? (bounds.floatingTop + bounds.bottom - floatingHeight(bounds)) / 2 : rect.top;
     moveFocus(left + step[0], top + step[1]);
   });
   fitButton.addEventListener('click', () => preserveReadingPosition(() => {
     fitHeight = !fitHeight;
     updateFocusFit();
+  }));
+  widthSlider.addEventListener('change', () => preserveReadingPosition(() => {
+    preferredWidth = widthSlider.valueAsNumber;
+    positionFocus();
   }));
 
   function dismiss() {
@@ -490,6 +518,10 @@
       panel.hidden = false;
       viewport.setAttribute('data-continuous-lesson', '');
       refresh();
+    }
+    if (!panel.matches(':popover-open')) {
+      fitHeight = true;
+      setFocus(true);
     }
     picker.focus({preventScroll: true});
     return true;
