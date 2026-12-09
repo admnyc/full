@@ -447,18 +447,31 @@
       column-rule:1px solid #cdc2ae;
       background:linear-gradient(90deg,#fffdf8 47%,#e9e1d4 49.9%,#f3ede1 50.1%,#fffdf8 53%);
     }
-    .nexus-focus-more-panel:popover-open {
-      position:fixed;inset:auto;margin:0;z-index:2;display:grid;gap:5px;
-      width:min(240px,calc(100vw - 8px));max-height:calc(100vh - 8px);overflow:auto;
+    html body .nexus-focus-more-panel:popover-open {
+      position:fixed;inset:auto;margin:0;z-index:2;display:grid;
+      grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;
+      width:min(224px,calc(100vw - 8px));max-height:calc(100vh - 8px);overflow:auto;
       padding:8px;box-sizing:border-box;border:1px solid var(--site-border,#91b7c0);
       border-radius:8px;background:#fff;color:#173451;box-shadow:0 5px 20px #132e423b;
     }
-    .nexus-focus-more-panel > :is(button,select) {
-      min-height:38px;padding:6px 10px;text-align:left;font:600 15px system-ui;
-      color:inherit;background:#eff7fb;border:1px solid #a0bdcd;border-radius:5px;
+    html body .nexus-focus-more-panel .nexus-focus-color-swatches {display:contents}
+    html body .nexus-focus-more-panel :is(button,button.nexus-focus-more-action) {
+      display:grid!important;place-items:center;box-sizing:border-box;
+      width:100%!important;min-width:0!important;height:44px!important;margin:0!important;
+      padding:4px!important;font:600 22px/1 system-ui!important;
+      color:#173451;background:#eff7fb;border:1px solid #a0bdcd;border-radius:5px;cursor:pointer;
     }
-    .nexus-focus-more-action svg {display:none}
-    .nexus-focus-more-action::after {content:attr(aria-label)}
+    html body .nexus-focus-more-panel button:focus-visible {outline:2px solid #347091;outline-offset:-3px}
+    html body .nexus-focus-more-panel button[aria-pressed="true"] {box-shadow:inset 0 0 0 2px #347091}
+    html body .nexus-focus-more-panel button svg {display:block;width:22px;height:22px;pointer-events:none}
+    html body .nexus-focus-more-panel button:is([data-clear],.pane-ink-focus-clear) {font-size:0!important}
+    html body .nexus-focus-more-panel button:is([data-clear],.pane-ink-focus-clear)::before {
+      content:"🗑";font:20px/1 system-ui;
+    }
+    .nexus-focus-ink-swatch {
+      width:20px;height:20px;border-radius:50%;border:1px solid #415d70;
+      background:var(--ink-swatch);pointer-events:none;
+    }
     [data-focus-workspace] .nexus-focus-book-pages {
       display:grid;grid-template-columns:minmax(0,1fr);gap:20px;column-count:auto;align-items:stretch;
     }
@@ -1047,7 +1060,9 @@
 
     const workspaceOption = doc.createElement('button');
     workspaceOption.type = 'button';
-    workspaceOption.textContent = 'Lesson + Workspace';
+    workspaceOption.textContent = '◫';
+    workspaceOption.title = 'Lesson + Workspace';
+    workspaceOption.setAttribute('aria-label',workspaceOption.title);
     workspaceOption.setAttribute('aria-pressed','false');
     if (material) state.more.append(workspaceOption);
 
@@ -1117,7 +1132,9 @@
     const button = doc.createElement('button');
     button.type = 'button';
     button.className = 'nexus-focus-more-button';
-    button.textContent = 'More';
+    button.textContent = '⋯';
+    button.title = 'More Focus tools';
+    button.setAttribute('aria-label','More');
     const menu = doc.createElement('div');
     menu.className = 'nexus-focus-more-panel';
     menu.setAttribute('aria-label','More Focus tools');
@@ -1133,8 +1150,8 @@
     button.addEventListener('click',() => {
       const box = button.getBoundingClientRect();
       const view = doc.defaultView;
-      menu.style.left = Math.max(4,Math.min(box.right - 240,view.innerWidth - 244)) + 'px';
-      menu.style.top = Math.min(box.bottom + 4,Math.max(4,view.innerHeight - 195)) + 'px';
+      menu.style.left = Math.max(4,Math.min(box.right - 224,view.innerWidth - 228)) + 'px';
+      menu.style.top = Math.min(box.bottom + 4,Math.max(4,view.innerHeight - 116)) + 'px';
     });
     state.more = menu;
     state.removeMore = () => {button.remove();menu.remove();};
