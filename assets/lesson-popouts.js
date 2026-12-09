@@ -2183,7 +2183,7 @@
       }
       html body [data-nexus-focus-branch],
       html body [data-nexus-focus-card] :has(>.nexus-focus-titlebar) {overflow:visible!important}
-      html:has([data-nexus-focus-card]) {overscroll-behavior-y:contain}
+      html:has([data-nexus-focus-card]) {overscroll-behavior-y:contain;overflow-anchor:none}
       html body [data-nexus-focus-card] :is(.nexus-focus-titlebar,.nexus-focus-title-row) {
         position:sticky!important;top:0!important;z-index:206;
       }
@@ -2241,7 +2241,12 @@
     updateMaterialButtons(material,true);
     apply(state,{display:'flex','flex-direction':'column',padding:'0',overflow:'hidden',
       border:'1px solid var(--site-border,#8bbdb5)'});
-    requestAnimationFrame(() => {if (active === state) view.scrollTo(...(resume?.scroll ?? [0,0]));});
+    const [left,top] = resume?.scroll ?? [0,0];
+    // Let the focused layout settle before scrolling. Lesson CSS uses smooth
+    // scrolling, which can be interrupted by title-bar and ink layout changes.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (active === state) view.scrollTo({left,top,behavior:'instant'});
+    }));
     state.restoreMaterial = () => {
       stopHighlighting?.();
       view.removeEventListener('scroll',extendWritingSpace);
