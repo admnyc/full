@@ -16,6 +16,7 @@
   }
 
   window.mountNexusBirthdayShoutouts = (panel,periodNames) => {
+    const availablePeriods = periodNames.filter(label => ['Period 3','Period 4','Period 5','Period 8'].includes(label));
     const body = panel.querySelector('.class-shoutout-body');
     const ryan = body.querySelector('iframe');
     const switcher = document.createElement('nav');
@@ -29,12 +30,13 @@
     section.innerHTML = `
       <div class="birthday-tools">
         <label>Class period <select data-period></select></label>
-        <label>Birthday view <select data-view><option value="day">Day</option><option value="month">Month</option></select></label>
+        <label>Birthday view <select data-view><option value="month">Month</option><option value="day">Day</option></select></label>
         <label>Birthday month <select data-view-month></select></label>
         <label data-day-control>Birthday day <select data-view-day></select></label>
         <button type="button" data-show>Show birthday shoutout</button>
       </div>
       <p data-status role="status"></p>
+      <ul data-preview aria-label="Birthdays for the selected period" hidden></ul>
       <div class="birthday-card" data-card tabindex="-1" hidden>
         <span aria-hidden="true">🎂</span>
         <strong data-card-title>Happy Birthday!</strong>
@@ -89,11 +91,12 @@
     const [ryanTab,birthdayTab] = switcher.querySelectorAll('button');
     const period = get('period'), card = get('card'), status = get('status');
     const view = get('view'), viewMonth = get('view-month'), viewDay = get('view-day');
+    const preview = get('preview');
     const form = section.querySelector('form'), manager = section.querySelector('details');
     const name = get('name'), month = get('month'), day = get('day'), saved = get('saved');
     let edit = null;
     period.add(new Option('Choose a period',''));
-    periodNames.forEach(label => period.add(new Option(label,label)));
+    availablePeriods.forEach(label => period.add(new Option(label,label)));
     for (const select of [month,viewMonth]) {
       months.forEach((label,index) => select.add(new Option(label,String(index+1))));
     }
@@ -123,6 +126,12 @@
         matches.length ? `${matches.length} birthday shoutout${matches.length===1?'':'s'} ready.` :
         (view.value === 'month' ? 'No birthdays for this period in the selected month.' :
           'No birthdays for this period on the selected day.');
+      preview.hidden = !matches.length;
+      preview.replaceChildren(...matches.map(item => {
+        const row = document.createElement('li');
+        row.textContent = item.name + ' — ' + months[item.month-1] + ' ' + item.day;
+        return row;
+      }));
       saved.replaceChildren();
       for(const item of records.filter(record => record.period===period.value)){
         const li = document.createElement('li');
@@ -185,7 +194,7 @@
         for (const [index,row] of rows.entries()) {
           if (index <= headerRow || !row.some(cell => cell.trim())) continue;
           const [name,section,birthday] = columns.map(column => row[column]?.trim() || '');
-          const period = periodNames.find(label => label.toLowerCase() === section.toLowerCase() ||
+          const period = availablePeriods.find(label => label.toLowerCase() === section.toLowerCase() ||
             label.replace(/^Period /i,'') === section);
           const date = parseBirthday(birthday);
           if (!name || name.length > 50 || !period || !date) invalid.push(index+1);
@@ -270,17 +279,18 @@
       manager.hidden = true;
       section.querySelector('.birthday-tools').hidden = true;
       status.hidden = true;
+      preview.hidden = true;
       card.hidden = false;
       card.focus();
     };
     get('back').onclick = () => {closeCard();render();get('show').focus();};
     return currentPeriod => {
-      period.value = periodNames.includes(currentPeriod) ? currentPeriod : '';
+      period.value = availablePeriods.includes(currentPeriod) ? currentPeriod : '';
       const [,currentMonth,currentDay] = todayNY().split('-').map(Number);
-      view.value = 'day';
+      view.value = 'month';
       viewMonth.value = String(currentMonth);
       setDays(viewDay,viewMonth.value,currentDay);
-      get('day-control').hidden = false;
+      get('day-control').hidden = true;
       selectTab(false);
     };
   };
