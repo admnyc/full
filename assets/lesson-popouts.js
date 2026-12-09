@@ -2301,6 +2301,48 @@
 
     const workbookPages = document.getElementById('floating-workbook-pages');
 
+    const bookletDefaults = {'Algebra 1|4|3':13,'Algebra 1|4|4':14,'Algebra 2|4|5':20};
+    const bookletStoragePrefix = 'nexus-cool-down-booklet-page-v1|';
+    function bookletPageNumber(lesson) {
+      try {
+        const saved = localStorage.getItem(bookletStoragePrefix + lesson);
+        if (saved && /^[1-9]\d{0,3}$/.test(saved)) return Number(saved);
+      } catch {}
+      return bookletDefaults[lesson];
+    }
+    function installBookletPageEdit(actions,lesson) {
+      if (!lesson) return;
+      let edit = actions.querySelector(':scope > [data-booklet-page-edit]');
+      if (!edit) {
+        edit = actions.ownerDocument.createElement('button');
+        edit.type = 'button';
+        edit.dataset.bookletPageEdit = '';
+        edit.dataset.controlIcon = 'P✎';
+        edit.title = 'Edit Cool Down booklet page';
+        edit.setAttribute('aria-label',edit.title);
+        actions.append(edit);
+      }
+      edit.onclick = () => {
+        const initial = String(bookletPageNumber(lesson) ?? '');
+        const raw = window.prompt('Cool Down booklet page number (leave blank to restore the default)',initial);
+        if (raw === null) return;
+        const value = raw.trim();
+        if (value && !/^[1-9]\d{0,3}$/.test(value)) {
+          window.alert('Enter a whole page number from 1 to 9999.');
+          return;
+        }
+        try {
+          if (value) localStorage.setItem(bookletStoragePrefix + lesson,value);
+          else localStorage.removeItem(bookletStoragePrefix + lesson);
+        } catch {
+          window.alert('This browser could not save the booklet page.');
+          return;
+        }
+        mount();
+      };
+    }
+
+
     function syncFloatingPage(doc) {
       document.documentElement.toggleAttribute('data-workbook-page-in-title',
         !frame.hidden && frame.hasAttribute('srcdoc') && Boolean(doc?.querySelector('.nexus-focus-workbook-page')));
@@ -2450,7 +2492,8 @@
         '[data-objective-page="' + pageIndex + '"] .objective-phase-page-text'
       )?.textContent.trim();
       const workbookLesson = workbookPages?.dataset.workbookLesson;
-      const bookletPage = workbookLesson === 'Algebra 1|4|3' ? 'Page 13 (Booklet)' : '(Booklet)';
+      const bookletNumber = section === 'cooldown' ? bookletPageNumber(workbookLesson) : undefined;
+      const bookletPage = bookletNumber ? 'Page ' + bookletNumber + ' (Booklet)' : '(Booklet)';
       const pageLabel = section === 'cooldown' ? bookletPage : (/\d/.test(pageText || '') ? pageText : '');
       const starts = window.nexusWorkbookStarts?.[workbookLesson];
 
@@ -2486,11 +2529,15 @@
         const card = owner.matches(questionCards) ? owner : owner.querySelector(questionCards) || owner;
         const label = section === 'activity' ? activityPageLabel(card,starts?.activity,pageLabel) :
           section === 'practice' ? practicePageLabel(card,starts?.practice,pageLabel) : pageLabel;
+        if (section === 'cooldown') installBookletPageEdit(actions,workbookLesson);
         install(actions,card,section,doc,label);
       }
       syncFloatingPage(doc);
     }
 
+    window.addEventListener('storage',event => {
+      if (event.key?.startsWith(bookletStoragePrefix)) mount();
+    });
     frame.addEventListener('load',mount);
     new MutationObserver(mount).observe(frame,{attributes:true,attributeFilter:['data-lesson-section','hidden','srcdoc']});
     if (workbookPages) new MutationObserver(mount).observe(workbookPages,{
