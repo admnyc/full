@@ -2635,6 +2635,8 @@
           .nexus-workbook-page-editor::backdrop {background:#102b4566}
           .nexus-workbook-page-editor h2 {margin:0 0 12px;font-size:1.2rem;color:inherit}
           .nexus-workbook-page-editor label {display:block;margin-bottom:5px}
+          .nexus-workbook-page-field {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+          .nexus-workbook-page-editor [data-insert-dash] {min-width:44px}
           .nexus-workbook-page-editor input {
             box-sizing:border-box;width:100%;min-height:44px;padding:8px;
             border:1px solid #739da8;border-radius:5px;color:inherit;background:#fff;font:inherit;
@@ -2650,29 +2652,38 @@
         </style>
         <form novalidate>
           <h2 id="nexus-workbook-page-title">Teacher-made workbook</h2>
-          <label for="nexus-workbook-page-input">Page number</label>
-          <input id="nexus-workbook-page-input" inputmode="numeric" autocomplete="off"
-            aria-describedby="nexus-workbook-page-hint nexus-workbook-page-error" autofocus>
-          <p id="nexus-workbook-page-hint">Leave blank to clear the workbook page.</p>
+          <label for="nexus-workbook-page-input">Page number or range</label>
+          <div class="nexus-workbook-page-field">
+            <input id="nexus-workbook-page-input" inputmode="numeric" autocomplete="off"
+              aria-describedby="nexus-workbook-page-hint nexus-workbook-page-error" autofocus>
+            <button type="button" data-insert-dash aria-label="Insert a dash for a page range">-</button>
+          </div>
+          <p id="nexus-workbook-page-hint">Enter a page like 70 or a range like 70-71. Leave blank to clear.</p>
           <p id="nexus-workbook-page-error" role="alert" hidden></p>
-          <footer><button type="button">Cancel</button><button type="submit">Save</button></footer>
+          <footer><button type="button" data-cancel>Cancel</button><button type="submit">Save</button></footer>
         </form>`;
       const form = dialog.querySelector('form');
       const input = form.querySelector('input');
       const error = form.querySelector('[role="alert"]');
       input.value = value;
-      form.querySelector('button[type="button"]').onclick = () => dialog.close();
+      form.querySelector('[data-insert-dash]').onclick = () => {
+        const {selectionStart,selectionEnd} = input;
+        input.setRangeText('-',selectionStart,selectionEnd,'end');
+        input.focus({preventScroll:true});
+      };
+      form.querySelector('[data-cancel]').onclick = () => dialog.close();
       dialog.addEventListener('close',() => {
         dialog.remove();
         if (button.isConnected) button.focus({preventScroll:true});
       });
       form.addEventListener('submit',event => {
         event.preventDefault();
-        const next = input.value.trim();
-        if (next && !/^[1-9]\d{0,3}$/.test(next)) {
+        const next = input.value.trim().replace(/\s*[-–—]\s*/g,'-');
+        const pages = /^([1-9]\d{0,3})(?:-([1-9]\d{0,3}))?$/.exec(next);
+        if (next && (!pages || (pages[2] && Number(pages[2]) < Number(pages[1])))) {
           input.setAttribute('aria-invalid','true');
           error.hidden = false;
-          error.textContent = 'Enter a whole page number from 1 to 9999.';
+          error.textContent = 'Enter a page from 1 to 9999 or a range in page order, like 70-71.';
           input.focus();
           return;
         }
