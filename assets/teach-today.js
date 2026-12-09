@@ -12,8 +12,28 @@
   const launch = document.createElement('section');
   launch.id = 'nexus-teach-launch';
   launch.setAttribute('aria-label','Teach Today');
-  launch.innerHTML = '<strong>Teach Today</strong><div data-courses></div><p data-launch-status role="status" hidden></p>';
+  launch.innerHTML = `
+    <button type="button" data-launch-toggle aria-expanded="true" aria-controls="nexus-teach-course-picker">
+      Teach Today <span aria-hidden="true">⌄</span>
+    </button>
+    <div id="nexus-teach-course-picker"><div>
+      <div data-courses></div><p data-launch-status role="status" hidden></p>
+    </div></div>`;
+  const launchToggle = launch.querySelector('[data-launch-toggle]');
+  const coursePicker = launch.querySelector('#nexus-teach-course-picker');
   const launchStatus = launch.querySelector('[data-launch-status]');
+  const collapseKey = 'nexus-teach-course-picker-collapsed';
+  function setCollapsed(collapsed) {
+    launch.toggleAttribute('data-collapsed',collapsed);
+    launchToggle.setAttribute('aria-expanded',String(!collapsed));
+    coursePicker.inert = collapsed;
+  }
+  try {setCollapsed(localStorage.getItem(collapseKey) === 'true');} catch {}
+  launchToggle.onclick = () => {
+    const collapsed = !launch.hasAttribute('data-collapsed');
+    setCollapsed(collapsed);
+    try {localStorage.setItem(collapseKey,String(collapsed));} catch {}
+  };
   const courses = ['Algebra 1','Algebra 2','Geometry'];
   const courseButtons = courses.map(course => {
     const button = document.createElement('button');
@@ -74,7 +94,18 @@
       padding:5px 6px;border:1px solid #8aafc1;border-radius:8px;background:#fff;color:#153854;
       box-shadow:0 5px 20px #132e423b;font:14px/1.3 system-ui;
     }
-    #nexus-teach-launch > strong {display:block;margin:0 0 4px}
+    #nexus-teach-launch [data-launch-toggle] {
+      display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
+      min-height:32px;padding:2px 5px;border:0;background:transparent;text-align:left;
+    }
+    #nexus-teach-launch [data-launch-toggle] span {font-size:20px;line-height:1}
+    #nexus-teach-launch[data-collapsed] [data-launch-toggle] span {transform:rotate(180deg)}
+    #nexus-teach-course-picker {display:grid;grid-template-rows:1fr;transition:grid-template-rows .2s ease}
+    #nexus-teach-course-picker > div {min-height:0;overflow:hidden}
+    #nexus-teach-launch[data-collapsed] #nexus-teach-course-picker {grid-template-rows:0fr}
+    @media (prefers-reduced-motion:reduce) {
+      #nexus-teach-course-picker {transition:none}
+    }
     #nexus-teach-launch [data-courses] {display:flex;flex-wrap:wrap;gap:4px}
     #nexus-teach-launch p {margin:4px 0 0;max-width:30ch}
     #nexus-teach-launch button:disabled {opacity:.6;cursor:wait}
