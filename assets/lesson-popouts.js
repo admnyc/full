@@ -2301,7 +2301,7 @@
 
     const workbookPages = document.getElementById('floating-workbook-pages');
 
-    const bookletDefaults = {'Algebra 1|4|3':13,'Algebra 1|4|4':14};
+    const bookletDefaults = {'Algebra 1|4|3':13,'Algebra 1|4|4':14,'Algebra 2|4|5':20};
     const bookletStoragePrefix = 'nexus-cool-down-booklet-page-v1|';
     function bookletPageNumber(lesson) {
       try {
