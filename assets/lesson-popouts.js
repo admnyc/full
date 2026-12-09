@@ -432,6 +432,32 @@
     .nexus-focus-titlebar > button.nexus-focus-book[aria-pressed="true"] {
       background:#d7eaf4!important;color:#153854!important;box-shadow:inset 0 0 0 1px #347091;
     }
+    html body .nexus-focus-titlebar > .nexus-workspace-calculator-launch {
+      display:inline-grid!important;place-items:center;flex:none!important;
+    }
+    html body .nexus-focus-titlebar > .nexus-workspace-calculator-launch[hidden] {display:none!important}
+    .nexus-workspace-calculator-launch svg {
+      width:22px;height:22px;pointer-events:none;
+    }
+    html body .nexus-workspace-calculator:popover-open {
+      position:fixed;inset:auto;margin:0;display:flex;flex-direction:column;gap:0;
+      width:min(460px,calc(100vw - 16px));height:min(500px,calc(100dvh - 16px));
+      box-sizing:border-box;padding:0;border:1px solid #6b9aad;border-radius:8px;
+      background:#fff;color:#173451;box-shadow:0 6px 24px #132e4245;overflow:hidden;
+    }
+    .nexus-workspace-calculator > .nexus-workspace-calculator-header {
+      display:flex;align-items:center;gap:4px;padding:4px;background:#eaf5fa;
+    }
+    .nexus-workspace-calculator-header > button {
+      min-height:40px;padding:5px 10px;border:1px solid #8eb1c0;border-radius:4px;
+      background:#fff;color:#173451;font:600 14px/1.2 system-ui;
+    }
+    .nexus-workspace-calculator-header > [data-move] {
+      flex:1;text-align:left;cursor:move;touch-action:none;
+    }
+    html body .nexus-workspace-calculator > iframe {
+      display:block;flex:1 1 auto;min-height:0!important;width:100%!important;max-height:none!important;border:0;
+    }
     .nexus-focus-book-pages,
     #nysed-regents-resources[data-focus-book] .regents-question-images {
       box-sizing:border-box;
@@ -1043,6 +1069,7 @@
         .filter(node => node && (node.scrollLeft || node.scrollTop || node.scrollX || node.scrollY))
         .map(node => [node,node.scrollLeft ?? node.scrollX,node.scrollTop ?? node.scrollY]);
     }
+    if (minimized) state.closeWorkspaceCalculator?.();
     state.minimized = minimized;
     state.maximized = maximized;
     panel.toggleAttribute('data-nexus-focus-minimized',minimized);
@@ -1067,6 +1094,87 @@
     });
   }
 
+  function installWorkspaceCalculator(state,anchor) {
+    const {bar} = state;
+    const doc = bar.ownerDocument;
+    const view = doc.defaultView;
+    const launcher = doc.createElement('button');
+    launcher.type = 'button';
+    launcher.className = 'nexus-workspace-calculator-launch';
+    launcher.title = 'Scientific calculator';
+    launcher.setAttribute('aria-label',launcher.title);
+    launcher.setAttribute('aria-expanded','false');
+    launcher.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 6h8v3H8zM8 13h2m4 0h2m-8 4h2m4 0h2"/></svg>';
+    launcher.hidden = true;
+    anchor.after(launcher);
+
+    const calculator = doc.createElement('section');
+    calculator.className = 'nexus-workspace-calculator';
+    calculator.setAttribute('role','dialog');
+    calculator.setAttribute('aria-label','Scientific calculator');
+    calculator.setAttribute('popover','manual');
+    calculator.innerHTML = '<div class="nexus-workspace-calculator-header"><button type="button" data-move aria-label="Move scientific calculator" title="Drag or use the arrow keys to move">⠿ Scientific calculator</button><button type="button" data-close aria-label="Close scientific calculator">×</button></div><iframe title="Desmos Scientific Calculator"></iframe>';
+    bar.append(calculator);
+
+    const handle = calculator.querySelector('[data-move]');
+    const frame = calculator.querySelector('iframe');
+    let position;
+    let dragging;
+    function move(x,y) {
+      const {width,height} = calculator.getBoundingClientRect();
+      const maxX = Math.max(8,doc.documentElement.clientWidth-width-8);
+      const maxY = Math.max(8,view.innerHeight-height-8);
+      position = {x:Math.min(maxX,Math.max(8,x)),y:Math.min(maxY,Math.max(8,y))};
+      calculator.style.left = position.x + 'px';
+      calculator.style.top = position.y + 'px';
+    }
+    function close() {
+      if (!calculator.matches(':popover-open')) return false;
+      calculator.hidePopover();
+      launcher.setAttribute('aria-expanded','false');
+      return true;
+    }
+    launcher.onclick = () => {
+      if (close()) return;
+      if (!frame.hasAttribute('src')) frame.src = 'https://www.desmos.com/scientific?embed';
+      calculator.showPopover();
+      const bounds = launcher.getBoundingClientRect();
+      move(position?.x ?? bounds.right-calculator.offsetWidth,position?.y ?? bounds.bottom+6);
+      launcher.setAttribute('aria-expanded','true');
+    };
+    calculator.querySelector('[data-close]').onclick = () => {close();launcher.focus();};
+    handle.addEventListener('pointerdown',event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      dragging = {id:event.pointerId,x:event.clientX-position.x,y:event.clientY-position.y};
+      handle.setPointerCapture(event.pointerId);
+    });
+    handle.addEventListener('pointermove',event => {
+      if (dragging?.id === event.pointerId) move(event.clientX-dragging.x,event.clientY-dragging.y);
+    });
+    handle.addEventListener('lostpointercapture',() => {dragging = undefined;});
+    handle.addEventListener('keydown',event => {
+      const delta = {ArrowLeft:[-24,0],ArrowRight:[24,0],ArrowUp:[0,-24],ArrowDown:[0,24]}[event.key];
+      if (!delta) return;
+      event.preventDefault();
+      move(position.x+delta[0],position.y+delta[1]);
+    });
+    const fit = () => {if (calculator.matches(':popover-open')) move(position.x,position.y);};
+    view.addEventListener('resize',fit);
+    state.closeWorkspaceCalculator = close;
+    return {
+      setAvailable(available) {
+        launcher.hidden = !available;
+        if (!available) close();
+      },
+      destroy() {
+        close();
+        view.removeEventListener('resize',fit);
+        launcher.remove();
+        calculator.remove();
+      }
+    };
+  }
+
   function installBookView(state) {
     const {bar,material,panel} = state;
     if (!material && !state.regentsFocus) return;
@@ -1089,6 +1197,7 @@
     workspaceOption.setAttribute('aria-label',workspaceOption.title);
     workspaceOption.setAttribute('aria-pressed','false');
     if (material) state.more.append(workspaceOption);
+    const calculator = material && installWorkspaceCalculator(state,button);
 
     let pages;
     let lessonPage;
@@ -1105,6 +1214,7 @@
       workspaceOption.setAttribute('aria-pressed',String(layout === 'workspace'));
       root.toggleAttribute('data-focus-book',state.bookView);
       root.toggleAttribute('data-focus-workspace',layout === 'workspace');
+      calculator?.setAvailable?.(layout === 'workspace');
       if (material && layout) {
         const heading = bar.closest('.nexus-focus-title-row') || bar;
         const content = [...heading.parentNode.childNodes].filter(node =>
@@ -1141,6 +1251,7 @@
       show(workspaceOpen ? '' : 'workspace');
     });
     state.removeBookView = () => {
+      calculator?.destroy?.();
       unwrap();
       button.remove();
       root.removeAttribute('data-focus-book');
@@ -1807,6 +1918,11 @@
         (!active && document.querySelector('dialog:modal')) ||
         active?.panel.querySelector(':popover-open') || document.querySelector('#nexus-unified-menu:popover-open') ||
         event.target.ownerDocument?.querySelector('.heading-controls-panel:popover-open')) return;
+    if (active?.closeWorkspaceCalculator?.()) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (!active && !document.body.hasAttribute('data-column-two-focus')) return;
     event.preventDefault();
     event.stopPropagation();
