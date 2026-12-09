@@ -4825,18 +4825,21 @@ const CLASS_SHOUTOUT_PAGE_DOC = NEXUS_LESSON_CONTENT.CLASS_SHOUTOUT_PAGE_DOC;
 function installClassShoutout(){
  const rail=$('presentation-toolbar');if(!rail||$('open-class-shoutout'))return;
  const style=document.createElement('style');style.textContent='#open-class-shoutout{font-size:28px!important;line-height:1!important;min-height:44px;cursor:pointer}#class-shoutout-pane{display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#fff;color:#173c4c}#class-shoutout-pane[hidden]{display:none!important}#class-shoutout-pane>.web-tool-header{flex-wrap:wrap}.class-shoutout-body{display:flex;flex:1;min-height:0;flex-direction:column;overflow:hidden;padding:0;background:#fff}.class-shoutout-page{display:block;flex:1;width:100%;height:100%;min-height:0;border:0}';document.head.append(style);
- const button=document.createElement('button');button.id='open-class-shoutout';button.type='button';button.textContent='📣';button.title='Shoutout · Ryan page';button.setAttribute('aria-label','Shoutout: open the Ryan page in Pane 3');button.setAttribute('aria-controls','class-shoutout-pane');button.setAttribute('aria-expanded','false');rail.appendChild(button);
- let panel=null;
+ const button=document.createElement('button');button.id='open-class-shoutout';button.type='button';button.textContent='📣';button.title='Class Shoutouts';button.setAttribute('aria-label','Class Shoutouts');button.setAttribute('aria-controls','class-shoutout-pane');button.setAttribute('aria-expanded','false');rail.appendChild(button);
+ let panel=null,resetBirthdays;
  button.addEventListener('click',()=>{
   if(!panel){
    panel=document.createElement('section');panel.id='class-shoutout-pane';panel.setAttribute('aria-label','Class shoutout');
    panel.innerHTML='<header class="web-tool-header"><strong style="flex:1">📣 Shoutout <small style="font-size:11px;font-weight:400">· Drag here to move</small></strong><a class="shoutout-pop-out" href="https://sites.google.com/view/14k478/Ryan" target="_blank" rel="noopener noreferrer" title="Open the live Ryan page separately" style="padding:7px 9px;border:2px solid #64d4c3;border-radius:5px;font:700 14px Arial;text-decoration:none">Pop Out ↗</a><button type="button" data-shoutout="close" aria-label="Close shoutout">×</button></header><div class="class-shoutout-body"><iframe class="class-shoutout-page" title="Ryan shoutout page" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"></iframe></div>';
    document.body.append(panel);panel.querySelector('iframe').srcdoc=CLASS_SHOUTOUT_PAGE_DOC;
+   resetBirthdays=window.mountNexusBirthdayShoutouts?.(panel,periods.map(period=>period[0]));
    panel.querySelector('[data-shoutout=close]').addEventListener('click',()=>{panel.hidden=true;button.setAttribute('aria-expanded','false');syncToolPane3();button.focus();});
    enableFloatingControls(panel,panel.querySelector('header'));
    const placement=panel.querySelector('.popout-placement-toggle');
    if(placement){placement.style.setProperty('background','#ffcf4b');placement.style.setProperty('font-weight','700');panel.querySelector('header').insertBefore(placement,panel.querySelector('[data-shoutout=close]'));}
   }
+  const clock=window.nexusMorningClock;
+  resetBirthdays?.(clock && state(clock.day,clock.seconds).current?.[0]);
   panel.hidden=false;placePopout(panel,false);button.setAttribute('aria-expanded','true');
  });
 }
