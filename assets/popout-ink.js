@@ -71,6 +71,26 @@ function bounds(s){const xs=s.points.map(p=>p.x),ys=s.points.map(p=>p.y);return{
 function shapePoints(type,a,z){let dx=z.x-a.x,dy=z.y-a.y;if(type==='circle'||type==='square'){const side=Math.max(Math.abs(dx*W),Math.abs(dy*H));dx=Math.sign(dx||1)*side/W;dy=Math.sign(dy||1)*side/H;}if(type==='line')return[a,{x:a.x+dx,y:a.y+dy}];if(type==='triangle')return[{x:a.x+dx/2,y:a.y},{x:a.x+dx,y:a.y+dy},{x:a.x,y:a.y+dy},{x:a.x+dx/2,y:a.y}];if(type==='square')return[a,{x:a.x+dx,y:a.y},{x:a.x+dx,y:a.y+dy},{x:a.x,y:a.y+dy},a];return Array.from({length:65},(_,i)=>({x:a.x+dx/2+dx/2*Math.cos(i*Math.PI/32),y:a.y+dy/2+dy/2*Math.sin(i*Math.PI/32)}));}
 function save(){try{localStorage.setItem(key,JSON.stringify(strokes));toolbar.title='Notes saved on this device';}catch(e){toolbar.title='Storage full: notes remain for this session';}}
 function draw(){ctx=canvas.getContext('2d');ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);ctx.clearRect(0,0,canvas.width/devicePixelRatio,canvas.height/devicePixelRatio);ctx.translate(0,-canvasOffset);for(const s of strokes){ctx.beginPath();ctx.strokeStyle=s.color;ctx.lineWidth=s.highlight?19:4;ctx.globalAlpha=s.highlight?.32:1;ctx.lineJoin='round';ctx.lineCap='round';s.points.forEach((p,i)=>i?ctx.lineTo(p.x*W,p.y*H):ctx.moveTo(p.x*W,p.y*H));ctx.stroke();}ctx.globalAlpha=1;if(selected>=0&&strokes[selected]){const b=bounds(strokes[selected]);ctx.strokeStyle='#d49a16';ctx.lineWidth=1;ctx.setLineDash([4,4]);ctx.strokeRect(b.x*W-3,b.y*H-3,b.w*W+6,b.h*H+6);ctx.setLineDash([]);ctx.fillStyle='#d49a16';ctx.fillRect((b.x+b.w)*W-5,(b.y+b.h)*H-5,10,10);}}
+const swatches=doc.createElement('div');
+swatches.className='nexus-focus-color-swatches';
+swatches.setAttribute('role','group');
+swatches.setAttribute('aria-label','Ink color');
+for(const option of colorPicker.options){
+ const button=doc.createElement('button');
+ button.type='button';
+ button.title=option.text;
+ button.setAttribute('aria-label',option.text+' ink');
+ button.dataset.inkSwatch=option.value;
+ const dot=doc.createElement('span');
+ dot.className='nexus-focus-ink-swatch';
+ dot.style.setProperty('--ink-swatch',option.value);
+ button.append(dot);
+ button.onclick=()=>{
+  colorPicker.value=option.value;
+  colorPicker.dispatchEvent(new Event('change'));
+ };
+ swatches.append(button);
+}
 function position(){
  const box=root.getBoundingClientRect();
  if(!root.isConnected||root.closest('[hidden]')||(root.tagName==='DIALOG'&&!root.open)||box.width<30||box.height<30){
@@ -88,7 +108,7 @@ function position(){
  // Show the same pen controls on lesson and tool Focus title bars.
  const more=focusHeader?.querySelector(':scope > .nexus-focus-more-panel');
  if(more){
-  for(const control of [colorPicker,autoButton,focus?clearWriting:quickClear]){
+  for(const control of [swatches,autoButton,focus?clearWriting:quickClear]){
    if(control.parentElement!==more)more.append(control);
   }
  }else if(focusHeader){
@@ -149,6 +169,7 @@ function position(){
  Object.assign(toolbar.style,{position:'static',left:'auto',top:'auto',boxShadow:'none',border:'0',background:'transparent'});
 }else{if((kind==='image'||kind==='popout')&&toolbar.parentElement!==root)root.append(toolbar);toolbar.style.position='fixed';toolbar.style.left=Math.max(8,Math.min(innerWidth-44,left+8))+'px';toolbar.style.top=Math.max(4,top+(kind==='popout'?inset+5:6))+'px';if(kind==='popout')toolbar.style.left=Math.max(8,Math.min(innerWidth-92,box.right-94))+'px';}}
 function updatePenColor(){
+ for(const button of swatches.children)button.setAttribute('aria-pressed',String(button.dataset.inkSwatch===color));
  const icon=toggle.querySelector('path');
  icon.setAttribute('fill',color);
  icon.setAttribute('stroke',color);
@@ -192,7 +213,7 @@ function dispose(){
   if(root.style.position==='relative')root.style.position=positionBeforeInk;
  }
  root.removeAttribute('data-pane-inking');
- for(const control of [colorPicker,autoButton,clearWriting,quickClear])control.remove();
+ for(const control of [colorPicker,autoButton,clearWriting,quickClear,swatches])control.remove();
  toolbar.remove();
  canvas.remove();
 }
