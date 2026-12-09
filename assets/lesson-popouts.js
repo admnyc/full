@@ -458,10 +458,10 @@
     html body .nexus-workspace-calculator > iframe {
       display:block;flex:1 1 auto;min-height:0!important;width:100%!important;max-height:none!important;border:0;
     }
-    html body .nexus-focus-titlebar > .nexus-focus-answer-toggle {
+    html body .nexus-focus-titlebar > :is(.nexus-focus-answer-toggle,.nexus-focus-clock-toggle) {
       display:inline-grid!important;place-items:center;flex:none!important;
     }
-    .nexus-focus-answer-toggle svg {width:22px;height:22px;pointer-events:none}
+    :is(.nexus-focus-answer-toggle,.nexus-focus-clock-toggle) svg {width:22px;height:22px;pointer-events:none}
     html body .nexus-focus-answer:popover-open {
       position:fixed;inset:58px 8px auto auto;margin:0;box-sizing:border-box;
       width:min(600px,calc(100vw - 16px));max-height:calc(100dvh - 66px);overflow:auto;
@@ -477,6 +477,9 @@
     }
     .nexus-focus-answer-body {padding:12px;overflow-wrap:anywhere}
     .nexus-focus-answer-body :is(img,svg) {max-inline-size:100%}
+    html body .nexus-focus-answer.nexus-focus-clock:popover-open {width:min(290px,calc(100vw - 16px))}
+    .nexus-focus-clock-body {display:grid;gap:4px;padding:12px;font:600 18px system-ui;text-align:center;font-variant-numeric:tabular-nums}
+    .nexus-focus-clock-body time {font-size:clamp(22px,4vw,34px)}
     .nexus-focus-book-pages,
     #nysed-regents-resources[data-focus-book] .regents-question-images {
       box-sizing:border-box;
@@ -1091,6 +1094,7 @@
     if (minimized) {
       state.closeWorkspaceCalculator?.();
       state.closeMaterialAnswer?.();
+      state.closeCoolDownClock?.();
     }
     state.minimized = minimized;
     state.maximized = maximized;
@@ -1149,6 +1153,7 @@
       if (!close()) window.nexusOpenMaterialAnswerInFocus?.(material.card,button);
     };
     state.showMaterialAnswer = (content,answers) => {
+      state.closeCoolDownClock?.();
       body.replaceChildren();
       if (content) {
         const copy = content.cloneNode(true);
@@ -1172,6 +1177,56 @@
     };
     state.closeMaterialAnswer = close;
     state.removeMaterialAnswer = () => {close();button.remove();answer.remove();};
+  }
+
+  function installCoolDownClock(state) {
+    const {bar,material} = state;
+    if (material?.section !== 'cooldown') return;
+    const doc = bar.ownerDocument;
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.className = 'nexus-focus-clock-toggle';
+    button.title = 'Cool Down clock';
+    button.setAttribute('aria-label',button.title);
+    button.setAttribute('aria-expanded','false');
+    button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>';
+    bar.insertBefore(button,bar.querySelector(':scope > .nexus-focus-answer-toggle'));
+
+    const clock = doc.createElement('section');
+    clock.className = 'nexus-focus-answer nexus-focus-clock';
+    clock.setAttribute('role','region');
+    clock.setAttribute('aria-label','Cool Down clock');
+    clock.setAttribute('popover','manual');
+    clock.innerHTML = '<div class="nexus-focus-answer-header"><strong>Cool Down clock</strong><button type="button" aria-label="Close Cool Down clock">×</button></div><div class="nexus-focus-clock-body"><time aria-label="New York time"></time><span data-remaining hidden></span></div>';
+    bar.append(clock);
+    const time = clock.querySelector('time');
+    const remaining = clock.querySelector('[data-remaining]');
+    let timer;
+    function update() {
+      time.textContent = document.getElementById('clock').textContent;
+      const countdown = window.nexusClosureActive &&
+        document.querySelector('#objective-phase-progress .objective-phase-segment.active .objective-phase-time')?.textContent;
+      remaining.hidden = !countdown;
+      remaining.textContent = countdown ? countdown + ' remaining' : '';
+    }
+    function close() {
+      if (!clock.matches(':popover-open')) return false;
+      clearInterval(timer);
+      clock.hidePopover();
+      button.setAttribute('aria-expanded','false');
+      return true;
+    }
+    clock.querySelector('button').onclick = () => {close();button.focus({preventScroll:true});};
+    button.onclick = () => {
+      if (close()) return;
+      state.closeMaterialAnswer?.();
+      update();
+      clock.showPopover();
+      button.setAttribute('aria-expanded','true');
+      timer = setInterval(update,1000);
+    };
+    state.closeCoolDownClock = close;
+    state.removeCoolDownClock = () => {close();button.remove();clock.remove();};
   }
 
   window.nexusShowMaterialAnswerInFocus = ({card,content,answers}) => {
@@ -1810,6 +1865,7 @@
     installMoreTools(state);
     installBookView(state);
     installMaterialAnswer(state);
+    installCoolDownClock(state);
     if (!material) state.stopHighlighting = installFocusHighlighting(panel,state.bar);
     state.controlRestores = [];
     if (state.bar !== panel) {
@@ -1871,6 +1927,7 @@
     state.restoreCloseControls.forEach(restore=>restore());
     state.temporaryTitle?.remove();
     state.removeMaterialAnswer?.();
+    state.removeCoolDownClock?.();
     state.removeBookView?.();
     state.removeMore?.();
     state.restoreMaterial?.();
@@ -2007,7 +2064,7 @@
         (!active && document.querySelector('dialog:modal')) ||
         active?.panel.querySelector(':popover-open') || document.querySelector('#nexus-unified-menu:popover-open') ||
         event.target.ownerDocument?.querySelector('.heading-controls-panel:popover-open, .nexus-workbook-page-editor:modal')) return;
-    if (active?.closeMaterialAnswer?.() || active?.closeWorkspaceCalculator?.()) {
+    if (active?.closeCoolDownClock?.() || active?.closeMaterialAnswer?.() || active?.closeWorkspaceCalculator?.()) {
       event.preventDefault();
       event.stopPropagation();
       return;
