@@ -55,11 +55,11 @@
       min-height:44px;padding:.45em .75em;border:1px solid #8aafc1;border-radius:6px;
       background:#edf7fb;color:#153854;font:600 15px/1.2 system-ui;cursor:pointer;
     }
-    #nexus-teach-launch {position:fixed;inset:auto 12px 12px auto;z-index:2100}
+    #nexus-teach-launch {position:fixed;inset:auto var(--teach-right,12px) 12px auto;z-index:2100}
     #nexus-teach-launch[hidden],#nexus-teach-today [hidden],#nexus-teach-check [hidden] {display:none!important}
     #nexus-teach-today:popover-open {
-      position:fixed;inset:auto 12px 12px auto;margin:0;box-sizing:border-box;
-      width:max-content;max-width:calc(100vw - 24px);padding:8px;
+      position:fixed;inset:auto var(--teach-right,12px) 12px auto;margin:0;box-sizing:border-box;
+      width:max-content;max-width:calc(100vw - var(--teach-right,12px) - 12px);padding:8px;
       border:1px solid #8aafc1;border-radius:8px;background:#fff;color:#153854;
       box-shadow:0 5px 20px #132e423b;font:14px/1.3 system-ui;
     }
@@ -83,6 +83,25 @@
   `;
   document.head.append(style);
   document.body.append(launch,panel,check);
+
+  const rail = document.getElementById('presentation-toolbar');
+  if (rail) {
+    function alignWithRail() {
+      const {left,right,width,height} = rail.getBoundingClientRect();
+      const viewportWidth = document.documentElement.clientWidth;
+      const rightRail = width > 0 && height > width && left > 0 && right > viewportWidth / 2 &&
+        getComputedStyle(rail).visibility !== 'hidden';
+      const inset = rightRail ? Math.max(12,Math.ceil(viewportWidth - left) + 8) : 12;
+      for (const control of [launch,panel]) control.style.setProperty('--teach-right',inset + 'px');
+    }
+    new ResizeObserver(alignWithRail).observe(rail);
+    const layoutObserver = new MutationObserver(alignWithRail);
+    layoutObserver.observe(rail,{attributes:true,attributeFilter:['class','style','hidden']});
+    layoutObserver.observe(document.body,{attributes:true,attributeFilter:['class']});
+    window.addEventListener('resize',alignWithRail);
+    alignWithRail();
+  }
+
 
   const select = panel.querySelector('select');
   const back = panel.querySelector('[data-previous]');
