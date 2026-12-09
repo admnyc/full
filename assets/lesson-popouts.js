@@ -472,6 +472,29 @@
       width:20px;height:20px;border-radius:50%;border:1px solid #415d70;
       background:var(--ink-swatch);pointer-events:none;
     }
+    .nexus-focus-titlebar [data-focus-merged-menu],
+    html body .nexus-focus-more-panel:not([data-customizing]) button[data-focus-pinned],
+    html body .nexus-focus-more-panel button[hidden] {display:none!important}
+    html body .nexus-focus-titlebar > .nexus-focus-shortcuts {
+      display:inline-flex;gap:4px;align-items:center;flex:none!important;
+    }
+    html body .nexus-focus-shortcuts > button {
+      display:inline-grid;place-items:center;box-sizing:border-box;flex:none;
+      width:44px;height:44px;padding:4px;border:1px solid #a0bdcd;border-radius:5px;
+      color:#173451;background:#eff7fb;font:600 22px/1 system-ui!important;
+    }
+    html body .nexus-focus-shortcuts > button svg {width:22px;height:22px;pointer-events:none}
+    html body .nexus-focus-shortcuts > button[aria-pressed="true"] {box-shadow:inset 0 0 0 2px #347091}
+    .nexus-focus-more-panel [data-focus-tool],.nexus-focus-shortcuts > button {touch-action:none}
+    html body .nexus-focus-more-panel[data-customizing] button[data-focus-pinned] {outline:2px solid #347091;outline-offset:-3px}
+    .nexus-focus-titlebar[data-focus-shortcut-drag] {box-shadow:inset 0 0 0 3px #347091}
+    .nexus-focus-more-panel .nexus-focus-shortcut-help {
+      grid-column:1/-1;margin:0;padding:4px;font:13px/1.35 system-ui;
+    }
+    .nexus-focus-more-panel .regents-menu-content {grid-column:1/-1;min-width:0}
+    html body .nexus-focus-more-panel .regents-menu-content button {
+      display:inline-flex!important;width:auto!important;font:600 13px system-ui!important;
+    }
     [data-focus-workspace] .nexus-focus-book-pages {
       display:grid;grid-template-columns:minmax(0,1fr);gap:20px;column-count:auto;align-items:stretch;
     }
@@ -1060,6 +1083,7 @@
 
     const workspaceOption = doc.createElement('button');
     workspaceOption.type = 'button';
+    workspaceOption.dataset.focusTool = 'workspace';
     workspaceOption.textContent = '◫';
     workspaceOption.title = 'Lesson + Workspace';
     workspaceOption.setAttribute('aria-label',workspaceOption.title);
@@ -1142,6 +1166,9 @@
     button.popoverTargetElement = menu;
     bar.insertBefore(button,stretch);
     bar.append(menu);
+    state.removeShortcuts = installFocusShortcuts(state,menu,button);
+    maximize.dataset.focusTool = 'maximize';
+    stretch.dataset.focusTool = 'fit';
     for (const control of [maximize,stretch]) {
       control.classList.add('nexus-focus-more-action');
       menu.append(control);
@@ -1151,10 +1178,207 @@
       const box = button.getBoundingClientRect();
       const view = doc.defaultView;
       menu.style.left = Math.max(4,Math.min(box.right - 224,view.innerWidth - 228)) + 'px';
-      menu.style.top = Math.min(box.bottom + 4,Math.max(4,view.innerHeight - 116)) + 'px';
+      menu.style.top = Math.min(box.bottom + 4,Math.max(4,view.innerHeight - 250)) + 'px';
     });
     state.more = menu;
-    state.removeMore = () => {button.remove();menu.remove();};
+    state.removeMore = () => {state.removeShortcuts();button.remove();menu.remove();};
+  }
+
+  function installFocusShortcuts(state,menu,trigger) {
+    const {bar,material} = state;
+    const doc = bar.ownerDocument;
+    const toolbar = doc.createElement('span');
+    toolbar.className = 'nexus-focus-shortcuts';
+    toolbar.setAttribute('role','group');
+    toolbar.setAttribute('aria-label','Pinned Focus shortcuts');
+    trigger.before(toolbar);
+
+    const customize = doc.createElement('button');
+    customize.type = 'button';
+    customize.textContent = '⚙';
+    customize.title = 'Customize shortcuts';
+    customize.setAttribute('aria-label',customize.title);
+    customize.setAttribute('aria-pressed','false');
+    const help = doc.createElement('p');
+    help.className = 'nexus-focus-shortcut-help';
+    help.textContent = 'Choose an icon to pin or unpin it. You can also drag icons to the title bar or back to this menu.';
+    help.hidden = true;
+    menu.append(customize,help);
+
+    const originalMenu = bar.querySelector('.heading-controls-menu,.regents-title-menu') ||
+      material?.trigger.nextElementSibling?.closest('.heading-controls-menu');
+    const regentsTools = originalMenu?.querySelector('.regents-menu-content');
+    const materialTools = originalMenu?.querySelector('.heading-controls-panel');
+    if (originalMenu) {
+      originalMenu.open = false;
+      originalMenu.setAttribute('data-focus-merged-menu','');
+    }
+    if (regentsTools) menu.append(regentsTools);
+    const aliases = new Map();
+    function syncMaterialTools() {
+      if (!materialTools) return;
+      const controls = [...materialTools.querySelectorAll('button')];
+      for (const [original,proxy] of aliases) {
+        if (controls.includes(original)) continue;
+        proxy.remove();
+        aliases.delete(original);
+      }
+      for (const original of controls) {
+        const label = original.getAttribute('aria-label') || original.title || original.textContent.trim();
+        let proxy = aliases.get(original);
+        if (!proxy) {
+          proxy = doc.createElement('button');
+          proxy.type = 'button';
+          proxy.dataset.focusTool = 'material-' + (original.dataset.controlIcon || '') + '-' + label;
+          proxy.onclick = () => {
+            if (menu.matches(':popover-open')) menu.hidePopover();
+            original.click();
+          };
+          aliases.set(original,proxy);
+          menu.append(proxy);
+        }
+        proxy.title = label;
+        proxy.setAttribute('aria-label',label);
+        proxy.hidden = original.hidden;
+        proxy.disabled = original.disabled;
+        const icon = original.dataset.controlIcon || '↗';
+        if (proxy.textContent !== icon) proxy.textContent = icon;
+      }
+    }
+
+    const storageKey = 'nexus-full-focus-shortcuts-v1';
+    let pinned = [];
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      if (Array.isArray(saved)) pinned = saved.filter(id => typeof id === 'string');
+    } catch {}
+    const quick = new Map();
+    const tool = id => [...menu.querySelectorAll('button[data-focus-tool]')].find(control => control.dataset.focusTool === id);
+    function refresh() {
+      for (const control of menu.querySelectorAll('button[data-focus-tool]')) {
+        control.toggleAttribute('data-focus-pinned',pinned.includes(control.dataset.focusTool));
+      }
+      for (const [id,proxy] of quick) {
+        if (pinned.includes(id) && tool(id) && !tool(id).hidden) continue;
+        proxy.remove();
+        quick.delete(id);
+      }
+      for (const id of pinned) {
+        const original = tool(id);
+        if (!original || original.hidden) continue;
+        let proxy = quick.get(id);
+        if (!proxy) {
+          proxy = doc.createElement('button');
+          proxy.type = 'button';
+          proxy.dataset.focusTool = id;
+          proxy.addEventListener('click',() => tool(id)?.click());
+          toolbar.append(proxy);
+          quick.set(id,proxy);
+        }
+        const label = original.getAttribute('aria-label') || original.title || original.textContent;
+        const mark = original.dataset.focusShortcutIcon;
+        const markup = mark || original.innerHTML;
+        if (proxy.innerHTML !== markup) proxy.innerHTML = markup;
+        proxy.title = label + ' · Drag back to More to unpin';
+        proxy.setAttribute('aria-label',label);
+        proxy.disabled = original.disabled;
+        for (const attr of ['aria-pressed','aria-expanded']) {
+          const value = original.getAttribute(attr);
+          if (value === null) proxy.removeAttribute(attr);
+          else proxy.setAttribute(attr,value);
+        }
+      }
+    }
+    function pin(id,value) {
+      if (pinned.includes(id) === value) return;
+      pinned = value ? [...pinned,id] : pinned.filter(item => item !== id);
+      try {localStorage.setItem(storageKey,JSON.stringify(pinned));} catch {}
+      refresh();
+    }
+
+    customize.onclick = () => {
+      const customizing = menu.toggleAttribute('data-customizing');
+      customize.setAttribute('aria-pressed',String(customizing));
+      help.hidden = !customizing;
+    };
+    menu.addEventListener('toggle',event => {
+      if (event.newState === 'open') {
+        syncMaterialTools();
+        const edge = trigger.getBoundingClientRect().bottom + 4;
+        menu.style.top = Math.max(4,Math.min(edge,doc.defaultView.innerHeight - menu.offsetHeight - 4)) + 'px';
+      } else {
+        menu.removeAttribute('data-customizing');
+        customize.setAttribute('aria-pressed','false');
+        help.hidden = true;
+      }
+    });
+    const menuObserver = new MutationObserver(refresh);
+    menuObserver.observe(menu,{childList:true,subtree:true,attributes:true,
+      attributeFilter:['aria-pressed','aria-label','aria-expanded','disabled','hidden']});
+    const materialObserver = new MutationObserver(syncMaterialTools);
+    if (materialTools) materialObserver.observe(materialTools,{childList:true,subtree:true,
+      attributes:true,attributeFilter:['aria-label','title','hidden','disabled']});
+    syncMaterialTools();
+    refresh();
+
+    let drag;
+    let suppressClick = false;
+    let clickReset;
+    const listeners = new AbortController();
+    const options = {capture:true,signal:listeners.signal};
+    doc.addEventListener('pointerdown',event => {
+      const source = event.target.closest?.('button[data-focus-tool]');
+      if (!source || (!menu.contains(source) && !toolbar.contains(source)) || !event.isPrimary || event.button !== 0) return;
+      drag = {source,id:event.pointerId,x:event.clientX,y:event.clientY,moved:false};
+      source.setPointerCapture(event.pointerId);
+    },options);
+    doc.addEventListener('pointermove',event => {
+      if (drag?.id !== event.pointerId || Math.hypot(event.clientX-drag.x,event.clientY-drag.y) < 6) return;
+      drag.moved = true;
+      bar.setAttribute('data-focus-shortcut-drag','');
+    },options);
+    function endDrag(event) {
+      if (drag?.id !== event.pointerId) return;
+      const {source,moved} = drag;
+      drag = undefined;
+      bar.removeAttribute('data-focus-shortcut-drag');
+      if (!moved || event.type !== 'pointerup') return;
+      suppressClick = true;
+      clickReset = setTimeout(() => {suppressClick = false;},0);
+      const over = element => {
+        const r = element.getBoundingClientRect();
+        return event.clientX >= r.left && event.clientX <= r.right &&
+          event.clientY >= r.top && event.clientY <= r.bottom;
+      };
+      if (toolbar.contains(source) && (over(menu) || over(trigger))) pin(source.dataset.focusTool,false);
+      else if (menu.contains(source) && over(bar) && !over(menu)) pin(source.dataset.focusTool,true);
+    }
+    doc.addEventListener('pointerup',endDrag,options);
+    doc.addEventListener('pointercancel',endDrag,options);
+    doc.addEventListener('click',event => {
+      const source = event.target.closest?.('button[data-focus-tool]');
+      if (suppressClick) {
+        suppressClick = false;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      } else if (source && menu.contains(source) && menu.hasAttribute('data-customizing')) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const id = source.dataset.focusTool;
+        // Keyboard users can pin or unpin without dragging.
+        if (event.isTrusted) pin(id,!pinned.includes(id));
+      }
+    },options);
+    return () => {
+      clearTimeout(clickReset);
+      listeners.abort();
+      menuObserver.disconnect();
+      materialObserver.disconnect();
+      if (regentsTools) originalMenu.append(regentsTools);
+      originalMenu?.removeAttribute('data-focus-merged-menu');
+      bar.removeAttribute('data-focus-shortcut-drag');
+      toolbar.remove();
+    };
   }
 
   function installWindowControls(state) {
