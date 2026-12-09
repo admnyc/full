@@ -2606,6 +2606,11 @@
       return [...new Set([...menuButtons.values()].map(button => materialControlCards.get(button))
         .filter(card => card?.isConnected))];
     }
+    function parkedCard(entry) {
+      const cards = focusCards();
+      if (entry.problem) return cards.find(card => practiceProblemNumber(card) === entry.problem);
+      return cards[entry.index];
+    }
     function showParkedWindows() {
       if (parked.size && !focusSwitchBar.matches(':popover-open')) focusSwitchBar.showPopover();
       if (!parked.size && focusSwitchBar.matches(':popover-open')) focusSwitchBar.hidePopover();
@@ -2631,8 +2636,8 @@
       const {card,section,doc} = material;
       const index = focusCards().indexOf(card);
       if (index < 0) return false;
-      const id = JSON.stringify([lesson,section,index]);
       const problem = section === 'practice' && practiceProblemNumber(card);
+      const id = JSON.stringify([lesson,section,problem ? 'problem-' + problem : index]);
       const label = problem ? 'Practice · Problem ' + problem : material.title;
       const view = doc.defaultView;
       const resume = {preferredWidth,preferredHeight,manualTop,manualLeft,alignBelowObjective,docked:Boolean(pane3Slot),
@@ -2650,7 +2655,7 @@
         dismiss.setAttribute('aria-label','Close minimized ' + label);
         tab.append(open,dismiss);
         focusSwitchBar.append(tab);
-        entry = {id,index,lesson,section,tab,open};
+        entry = {id,index,lesson,section,problem,tab,open};
         parked.set(id,entry);
         open.onclick = () => restoreParked(entry);
         dismiss.onclick = () => {
@@ -2680,7 +2685,7 @@
     function restoreInFrame() {
       if (!pending || frame.hidden || frame.dataset.pendingMaterial ||
           frame.dataset.lessonSection !== pending.section) return;
-      const card = focusCards()[pending.index];
+      const card = parkedCard(pending);
       const trigger = [...menuButtons.values()].find(button => materialControlCards.get(button) === card && card);
       if (trigger) trigger.click();
     }
@@ -2950,7 +2955,7 @@
         menu.open = false;
         if (focused?.material?.card === currentCard) leaveFocus();
         else {
-          const entry = pending?.section === section && focusCards()[pending.index] === currentCard ? pending : null;
+          const entry = pending?.section === section && parkedCard(pending) === currentCard ? pending : null;
           clearPending();
           if (entry) removeParked(entry);
           focused = {panel,material,resume:entry?.resume};
@@ -3049,6 +3054,7 @@
           }
         }
         syncFloatingPage(doc);
+        restoreInFrame();
         return;
       }
 
@@ -3063,6 +3069,7 @@
         install(actions,card,section,doc,label,workbookLesson);
       }
       syncFloatingPage(doc);
+      restoreInFrame();
     }
 
     window.addEventListener('storage',event => {
