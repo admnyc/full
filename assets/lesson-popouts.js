@@ -2135,7 +2135,8 @@
         const card = overview?.querySelector('.section-question-card') || overview;
         const actions = card?.querySelector('.heading-controls-panel');
         if (actions) install(actions,card,section,doc,pageLabel);
-        if (card && !card.querySelector(':scope > .nexus-worked-example-heading')) {
+        // Book View moves the heading into its pages, which still belong to this card.
+        if (card && !card.querySelector('.nexus-worked-example-heading')) {
           const title = actions?.parentElement.parentElement ||
             card.querySelector('.compact-material-title,.im-c-card-heading,header');
           if (title && title !== card && card.contains(title)) {
