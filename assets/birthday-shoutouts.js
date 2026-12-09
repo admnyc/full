@@ -120,9 +120,9 @@
     function render() {
       const records = read();
       const matches = matching(records);
-      get('show').disabled = !matches.length;
       get('save').disabled = !period.value;
-      status.textContent = !period.value ? 'Choose the period you want to show.' :
+      status.textContent = !records.length ? 'No birthday roster is saved in this browser. Use Import birthday CSV to get started.' :
+        !period.value ? 'Choose the period you want to show.' :
         matches.length ? `${matches.length} birthday shoutout${matches.length===1?'':'s'} ready.` :
         (view.value === 'month' ? 'No birthdays for this period in the selected month.' :
           'No birthdays for this period on the selected day.');
@@ -266,8 +266,21 @@
       if(write(records)){resetForm();render();}
     };
     get('show').onclick = () => {
-      const matches = matching(read());
-      if(!matches.length){render();return;}
+      const records = read();
+      const matches = matching(records);
+      if(!matches.length){
+        render();
+        if(!records.length){
+          manager.open = true;
+          importFile.focus();
+        }else if(!period.value){
+          period.focus();
+        }else{
+          status.tabIndex = -1;
+          status.focus();
+        }
+        return;
+      }
       get('card-title').textContent = view.value === 'month' ?
         months[Number(viewMonth.value)-1] + ' Birthdays' : 'Happy Birthday!';
       get('names').replaceChildren(...matches.map(item=>{
