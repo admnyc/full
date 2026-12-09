@@ -458,6 +458,25 @@
     html body .nexus-workspace-calculator > iframe {
       display:block;flex:1 1 auto;min-height:0!important;width:100%!important;max-height:none!important;border:0;
     }
+    html body .nexus-focus-titlebar > .nexus-focus-answer-toggle {
+      display:inline-grid!important;place-items:center;flex:none!important;
+    }
+    .nexus-focus-answer-toggle svg {width:22px;height:22px;pointer-events:none}
+    html body .nexus-focus-answer:popover-open {
+      position:fixed;inset:58px 8px auto auto;margin:0;box-sizing:border-box;
+      width:min(600px,calc(100vw - 16px));max-height:calc(100dvh - 66px);overflow:auto;
+      padding:0;border:1px solid #6b9aad;border-radius:8px;background:#fff;color:#173451;
+      box-shadow:0 6px 24px #132e4245;font-size:clamp(18px,3vw,30px);
+    }
+    .nexus-focus-answer-header {
+      position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;
+      padding:6px 10px;background:#eaf5fa;font:600 16px system-ui;
+    }
+    .nexus-focus-answer-header button {
+      min-width:42px;min-height:42px;background:white;color:#173451;border:1px solid #8eb1c0;border-radius:5px;
+    }
+    .nexus-focus-answer-body {padding:12px;overflow-wrap:anywhere}
+    .nexus-focus-answer-body :is(img,svg) {max-inline-size:100%}
     .nexus-focus-book-pages,
     #nysed-regents-resources[data-focus-book] .regents-question-images {
       box-sizing:border-box;
@@ -1069,7 +1088,10 @@
         .filter(node => node && (node.scrollLeft || node.scrollTop || node.scrollX || node.scrollY))
         .map(node => [node,node.scrollLeft ?? node.scrollX,node.scrollTop ?? node.scrollY]);
     }
-    if (minimized) state.closeWorkspaceCalculator?.();
+    if (minimized) {
+      state.closeWorkspaceCalculator?.();
+      state.closeMaterialAnswer?.();
+    }
     state.minimized = minimized;
     state.maximized = maximized;
     panel.toggleAttribute('data-nexus-focus-minimized',minimized);
@@ -1093,6 +1115,71 @@
       for (const [node,x,y] of state.restoreScroll || []) node.scrollTo({left:x,top:y,behavior:'instant'});
     });
   }
+
+  function installMaterialAnswer(state) {
+    const {bar,material} = state;
+    if (!material) return;
+    const doc = bar.ownerDocument;
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.className = 'nexus-focus-answer-toggle';
+    button.title = 'Show answer';
+    button.setAttribute('aria-label',button.title);
+    button.setAttribute('aria-expanded','false');
+    button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+    bar.insertBefore(button,bar.querySelector(':scope > .nexus-focus-more-button'));
+
+    const answer = doc.createElement('section');
+    answer.className = 'nexus-focus-answer';
+    answer.setAttribute('role','dialog');
+    answer.setAttribute('aria-label','Lesson answer');
+    answer.setAttribute('popover','manual');
+    answer.innerHTML = '<div class="nexus-focus-answer-header"><strong>Answer</strong><button type="button" aria-label="Close answer">×</button></div><div class="nexus-focus-answer-body"></div>';
+    bar.append(answer);
+    const body = answer.querySelector('.nexus-focus-answer-body');
+    function close() {
+      if (!answer.matches(':popover-open')) return false;
+      answer.hidePopover();
+      button.setAttribute('aria-expanded','false');
+      return true;
+    }
+    const closeButton = answer.querySelector('button');
+    closeButton.onclick = () => {close();button.focus({preventScroll:true});};
+    button.onclick = () => {
+      if (!close()) window.nexusOpenMaterialAnswerInFocus?.(material.card,button);
+    };
+    state.showMaterialAnswer = (content,answers) => {
+      body.replaceChildren();
+      if (content) {
+        const copy = content.cloneNode(true);
+        copy.hidden = false;
+        copy.removeAttribute('id');
+        copy.querySelectorAll('button,.box-read-aloud').forEach(control => control.remove());
+        window.preserveLessonDiagramMath?.(copy,content.ownerDocument);
+        body.append(copy);
+      } else {
+        for (const html of answers) {
+          const item = doc.createElement('section');
+          item.innerHTML = html;
+          body.append(item);
+        }
+        if (!answers.length) body.textContent = 'No saved answer is available for this lesson item.';
+      }
+      if (!answer.matches(':popover-open')) answer.showPopover();
+      answer.scrollTop = 0;
+      button.setAttribute('aria-expanded','true');
+      closeButton.focus({preventScroll:true});
+    };
+    state.closeMaterialAnswer = close;
+    state.removeMaterialAnswer = () => {close();button.remove();answer.remove();};
+  }
+
+  window.nexusShowMaterialAnswerInFocus = ({card,content,answers}) => {
+    const focusedCard = active?.material?.card;
+    if (!focusedCard || (card && !card.contains(focusedCard) && !focusedCard.contains(card))) return false;
+    active.showMaterialAnswer(content,answers);
+    return true;
+  };
 
   function installWorkspaceCalculator(state,anchor) {
     const {bar} = state;
@@ -1722,6 +1809,7 @@
     installWindowControls(state);
     installMoreTools(state);
     installBookView(state);
+    installMaterialAnswer(state);
     if (!material) state.stopHighlighting = installFocusHighlighting(panel,state.bar);
     state.controlRestores = [];
     if (state.bar !== panel) {
@@ -1782,6 +1870,7 @@
     state.temporaryExit?.remove();
     state.restoreCloseControls.forEach(restore=>restore());
     state.temporaryTitle?.remove();
+    state.removeMaterialAnswer?.();
     state.removeBookView?.();
     state.removeMore?.();
     state.restoreMaterial?.();
@@ -1918,7 +2007,7 @@
         (!active && document.querySelector('dialog:modal')) ||
         active?.panel.querySelector(':popover-open') || document.querySelector('#nexus-unified-menu:popover-open') ||
         event.target.ownerDocument?.querySelector('.heading-controls-panel:popover-open')) return;
-    if (active?.closeWorkspaceCalculator?.()) {
+    if (active?.closeMaterialAnswer?.() || active?.closeWorkspaceCalculator?.()) {
       event.preventDefault();
       event.stopPropagation();
       return;
