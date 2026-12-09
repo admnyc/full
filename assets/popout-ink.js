@@ -113,6 +113,7 @@ function position(){
  // Show the same pen controls on lesson and tool Focus title bars.
  const more=focusHeader?.querySelector(':scope > .nexus-focus-more-panel');
  if(more){
+  if(colorPicker.parentElement!==tray)tray.append(colorPicker);
   for(const control of [swatches,autoButton,focus?clearWriting:quickClear]){
    if(control.parentElement!==more)more.append(control);
   }
