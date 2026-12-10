@@ -37,17 +37,25 @@ const workbookStorageKey='k478-workbook-pages-v1';
 let workbookPageSettings={};
 try{const saved=JSON.parse(localStorage.getItem(workbookStorageKey)||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))workbookPageSettings=saved;}catch(e){}
 if(window.K478_POPUP_BOOT?.workbookPages)workbookPageSettings=window.K478_POPUP_BOOT.workbookPages;
+const sharedLessonPages=window.nexusSharedLessonPages;
+function workbookPhasePage(lesson,index){
+ return sharedLessonPages.get(lesson,'phase:'+index) ?? workbookPageSettings[lesson]?.[index] ?? '';
+}
 function refreshWorkbookPages(){
- const pages=workbookPageSettings[key()]||[];
- $('rows').querySelectorAll('.workbook-page-input').forEach((input,i)=>{input.value=typeof pages[i]==='string'?pages[i]:'';});
+ const lesson=key();
+ $('rows').querySelectorAll('.workbook-page-input').forEach((input,i)=>{
+  if(input!==document.activeElement)input.value=workbookPhasePage(lesson,i);
+ });
  updateObjectivePhasePages();
 }
-function saveWorkbookPage(index,value){
- const lessonKey=key();if(!Array.isArray(workbookPageSettings[lessonKey]))workbookPageSettings[lessonKey]=[];
- workbookPageSettings[lessonKey][index]=value.slice(0,60);
- try{localStorage.setItem(workbookStorageKey,JSON.stringify(workbookPageSettings));}catch(e){}
- updateObjectivePhasePages();
+async function saveWorkbookPage(index,input){
+ const lesson=key();
+ await sharedLessonPages.save(lesson,'phase:'+index,input.value.trim().slice(0,60));
+ if(key()===lesson)input.value=workbookPhasePage(lesson,index);
 }
+window.addEventListener('nexus-shared-pages-changed',event=>{
+ if(event.detail===key())refreshWorkbookPages();
+});
 window.addEventListener('storage',event=>{if(event.key!==workbookStorageKey)return;try{const data=JSON.parse(event.newValue||'{}');if(data&&typeof data==='object'&&!Array.isArray(data)){workbookPageSettings=data;refreshWorkbookPages();}}catch(e){}});
 
 const partFmt=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
@@ -99,7 +107,7 @@ const phaseSectionIcons=[
  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m4 16 12-13 5 5L8 20l-5 1Zm9-10 5 5M4 16l4 4"/></svg>',
  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5 22V3m0 0c5-4 9 4 15 0v11c-6 4-10-4-15 0"/></svg>'
 ];
-phases.forEach(p=>{const row=document.createElement('div');row.className='row';const left=document.createElement('div');const name=document.createElement('button');name.type='button';name.className='name phase-card-toggle';name.textContent=p[0];const phaseIcon=document.createElement('span');phaseIcon.className='phase-section-icon';phaseIcon.setAttribute('aria-hidden','true');phaseIcon.innerHTML=phaseSectionIcons[phases.indexOf(p)];name.prepend(phaseIcon);name.setAttribute('aria-expanded','false');name.setAttribute('aria-label','Expand '+p[0]);name.addEventListener('click',()=>togglePhaseCard(row));const badge=document.createElement('span');badge.className='badge';badge.textContent='NOW';badge.hidden=true;name.appendChild(badge);left.appendChild(name);const resourceKeys=['summary','activity','practice','cooldown'];const resourceLabels=['Lesson Summary','Activities','Practice','Cool - Down'];const resource=document.createElement('button');resource.type='button';resource.className='phase-link';resource.textContent=resourceLabels[phases.indexOf(p)]+' ↗';resource.addEventListener('click',()=>openSection(resourceKeys[phases.indexOf(p)],true));left.appendChild(resource);const pageLabel=document.createElement('label');pageLabel.className='workbook-page-label';pageLabel.textContent='Pages #';const pageInput=document.createElement('input');pageInput.className='workbook-page-input';pageInput.type='text';pageInput.maxLength=60;pageInput.placeholder='e.g. 12–14';pageInput.setAttribute('aria-label',p[0]+' workbook page or range');pageInput.addEventListener('input',()=>saveWorkbookPage(phases.indexOf(p),pageInput.value));pageLabel.appendChild(pageInput);left.appendChild(pageLabel);if(p[3]){const prompt=document.createElement('div');prompt.className='prompt';prompt.textContent=p[3];if(phases.indexOf(p)===0)left.insertBefore(prompt,name.nextSibling);else if(phases.indexOf(p)===3)left.insertBefore(prompt,resource);else left.appendChild(prompt);}const times=document.createElement('div');times.className='times';left.appendChild(times);const right=document.createElement('div');right.className='right';const remaining=document.createElement('div');remaining.className='remaining';const label=document.createElement('div');label.className='label';right.append(remaining,label);const track=document.createElement('div');track.className='track';const fill=document.createElement('div');fill.className='fill';track.appendChild(fill);row.append(left,right,track);row.addEventListener('click',event=>{if(event.target.closest('button,a,input,select,textarea,summary,label'))return;togglePhaseCard(row);});$('rows').appendChild(row);});
+phases.forEach(p=>{const row=document.createElement('div');row.className='row';const left=document.createElement('div');const name=document.createElement('button');name.type='button';name.className='name phase-card-toggle';name.textContent=p[0];const phaseIcon=document.createElement('span');phaseIcon.className='phase-section-icon';phaseIcon.setAttribute('aria-hidden','true');phaseIcon.innerHTML=phaseSectionIcons[phases.indexOf(p)];name.prepend(phaseIcon);name.setAttribute('aria-expanded','false');name.setAttribute('aria-label','Expand '+p[0]);name.addEventListener('click',()=>togglePhaseCard(row));const badge=document.createElement('span');badge.className='badge';badge.textContent='NOW';badge.hidden=true;name.appendChild(badge);left.appendChild(name);const resourceKeys=['summary','activity','practice','cooldown'];const resourceLabels=['Lesson Summary','Activities','Practice','Cool - Down'];const resource=document.createElement('button');resource.type='button';resource.className='phase-link';resource.textContent=resourceLabels[phases.indexOf(p)]+' ↗';resource.addEventListener('click',()=>openSection(resourceKeys[phases.indexOf(p)],true));left.appendChild(resource);const pageLabel=document.createElement('label');pageLabel.className='workbook-page-label';pageLabel.textContent='Pages #';const pageInput=document.createElement('input');pageInput.className='workbook-page-input';pageInput.type='text';pageInput.maxLength=60;pageInput.placeholder='e.g. 12–14';pageInput.setAttribute('aria-label',p[0]+' workbook page or range');pageInput.addEventListener('change',()=>saveWorkbookPage(phases.indexOf(p),pageInput));pageLabel.appendChild(pageInput);left.appendChild(pageLabel);if(p[3]){const prompt=document.createElement('div');prompt.className='prompt';prompt.textContent=p[3];if(phases.indexOf(p)===0)left.insertBefore(prompt,name.nextSibling);else if(phases.indexOf(p)===3)left.insertBefore(prompt,resource);else left.appendChild(prompt);}const times=document.createElement('div');times.className='times';left.appendChild(times);const right=document.createElement('div');right.className='right';const remaining=document.createElement('div');remaining.className='remaining';const label=document.createElement('div');label.className='label';right.append(remaining,label);const track=document.createElement('div');track.className='track';const fill=document.createElement('div');fill.className='fill';track.appendChild(fill);row.append(left,right,track);row.addEventListener('click',event=>{if(event.target.closest('button,a,input,select,textarea,summary,label'))return;togglePhaseCard(row);});$('rows').appendChild(row);});
 // Passing time follows the actual gap between consecutive school periods.
 function schoolPassingTime(day,seconds){
  if(day==='Sat'||day==='Sun')return null;
@@ -1578,14 +1586,15 @@ function updateObjectivePhasePages(){
  const warmup=workbook?.warmup?.pages||'';
  if(bar.dataset.warmupPages!==warmup)bar.dataset.warmupPages=warmup;
  const refs=record?[record.overview,record.activity,record.practice,null]:[];
- const custom=workbookPageSettings[key()]||[];
+ const lesson=key();
+ sharedLessonPages.show(workbookLesson || lesson);
  phases.forEach((phase,index)=>{
   let label=bar.querySelector('[data-objective-page="'+index+'"]');
   if(!label){
    label=document.createElement('div');label.className='objective-phase-page';label.dataset.objectivePage=String(index);label.style.gridColumn=String(index+1);
    const text=document.createElement('span');text.className='objective-phase-page-text';label.append(text);bar.append(label);
   }
-  const saved=typeof custom[index]==='string'?custom[index].trim():'';
+  const saved=workbookPhasePage(lesson,index).trim();
   label.firstElementChild.textContent=saved?(/^(?:pages?|p{1,2}\.)\s/i.test(saved)?saved:'Page '+saved):refs[index]?workbookReferenceText(refs[index]):index===3?'Booklet':'Page —';
   label.classList.toggle('green-book',index===3);
   label.setAttribute('aria-label',phase[0]+' · '+label.textContent);
