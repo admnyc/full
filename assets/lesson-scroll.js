@@ -89,6 +89,16 @@
       visibility: hidden !important;
       pointer-events: none !important;
     }
+    /* The Scroll Focus popover paints in the top layer above the lesson panes. */
+    html body:has(#continuous-lesson:popover-open) #lesson-panes {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+    #continuous-lesson:popover-open {
+      visibility: visible !important;
+      pointer-events: auto !important;
+    }
     #continuous-lesson:not([hidden]) {
       position: absolute;
       inset: 0;
