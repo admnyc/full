@@ -36,7 +36,7 @@
       <button type="button" class="continuous-lesson-focus-tool" data-scroll-move
         aria-label="Move Focus window" title="Drag or use the arrow keys to move the Focus window">✥</button>
       <button type="button" class="continuous-lesson-focus-tool" data-scroll-dock
-        aria-label="Dock below the Objective" title="Dock below the Objective"
+        aria-label="Below Objective" title="Below Objective"
         aria-pressed="false">${dockIcon}</button>
       <label>Jump to phase <select aria-label="Jump to phase in scroll view"></select></label>
       <div class="continuous-lesson-tools" role="group" aria-label="Scroll Lesson annotation tools">
@@ -81,6 +81,14 @@
   const annotationButtons = [...panel.querySelectorAll('[data-scroll-tool]')];
   const colorPalette = panel.querySelector('.continuous-lesson-colors');
   const colorButtons = [...colorPalette.querySelectorAll('[data-paragraph-color]')];
+  const objectiveHeader = document.getElementById('learning-header');
+  const progress = document.getElementById('objective-phase-progress');
+  const headlines = document.getElementById('announcement-bar');
+  const dockSpace = document.createElement('div');
+  dockSpace.id = 'scroll-lesson-dock-space';
+  dockSpace.hidden = true;
+  dockSpace.setAttribute('aria-hidden', 'true');
+  progress.before(dockSpace);
   const pageChrome = document.querySelectorAll(
     '#learning-header, #objective-side-slot, #objective-phase-progress, #announcement-bar'
   );
@@ -103,6 +111,30 @@
     #continuous-lesson:popover-open {
       visibility: visible !important;
       pointer-events: auto !important;
+    }
+    #scroll-lesson-dock-space:not([hidden]) {
+      grid-column: 1 / -1;
+      order: 2;
+      width: 100%;
+      flex: none;
+    }
+    html:has(#continuous-lesson:popover-open[data-scroll-placement="docked"]) {
+      overflow: hidden;
+    }
+    html body:has(#continuous-lesson:popover-open[data-scroll-placement="docked"])
+      #objective-phase-progress#objective-phase-progress {
+      display: grid !important;
+      visibility: visible !important;
+    }
+    body:has(#continuous-lesson:popover-open[data-scroll-placement="docked"])
+      :is(#lesson-progress-left, #nexus-teach-launch, #nexus-teach-today) {
+      display: none !important;
+    }
+    #continuous-lesson[data-scroll-placement="docked"] [data-scroll-move] {
+      display: none;
+    }
+    #continuous-lesson:popover-open[data-scroll-placement="docked"] .continuous-lesson-toolbar {
+      cursor: default;
     }
     #continuous-lesson:not([hidden]) {
       position: absolute;
@@ -204,6 +236,9 @@
       touch-action: none;
       user-select: none;
     }
+    #continuous-lesson[data-scroll-placement="docked"] [data-scroll-resize] {
+      cursor: ns-resize;
+    }
     #continuous-lesson:not(:popover-open) [data-scroll-resize],
     #continuous-lesson [data-scroll-resize]:disabled {display: none}
     #continuous-lesson [data-scroll-resize] svg {
@@ -282,6 +317,7 @@
   let placement = 'full-height';
   let floatingPosition;
   let preferredWidth;
+  let preferredDockHeight;
   let drag;
   let resize;
   let annotationMode = 'scroll';
@@ -822,8 +858,7 @@
         getComputedStyle(node).visibility === 'visible' ? rect.bottom : top;
     }));
     const floatingTop = Math.max(top, Math.min(chromeBottom + 8, bottom - 100));
-    const dockedTop = Math.max(top, Math.min(chromeBottom, bottom - 9));
-    return {left: left + 8, top, floatingTop, dockedTop, width: Math.max(1, right - left - 16),
+    return {left: left + 8, top, floatingTop, width: Math.max(1, right - left - 16),
       bottom: Math.max(top + 1, bottom - 8)};
   }
 
@@ -838,15 +873,35 @@
     return Math.min(available, Math.max(300, available * 0.76));
   }
 
+  function dockGeometry(bounds) {
+    const slot = dockSpace.getBoundingClientRect();
+    const headerBottom = objectiveHeader.getBoundingClientRect().bottom;
+    const updates = headlines.getBoundingClientRect();
+    // The spacer moves the progress row in place. Reserve the height of any
+    // header content after it, including the Updates row when it follows.
+    const trailingBottom = updates.height && updates.top >= slot.bottom - 1
+      ? Math.max(headerBottom, updates.bottom) : headerBottom;
+    const top = Math.max(bounds.top, slot.top);
+    const maximum = Math.max(1, Math.floor(bounds.bottom - top - Math.max(0, trailingBottom - slot.bottom)));
+    const minimum = Math.min(170, maximum);
+    const height = Math.max(minimum, Math.min(preferredDockHeight ?? maximum, maximum));
+    const spaceHeight = height + Math.max(0, top - slot.top);
+    if (dockSpace.style.height !== spaceHeight + 'px') dockSpace.style.height = spaceHeight + 'px';
+    const left = Math.max(bounds.left, slot.left);
+    const right = Math.min(bounds.left + bounds.width, slot.right);
+    return {left, top, width: Math.max(1, right - left), height, minimum, maximum};
+  }
+
   function positionFocus() {
     if (!panel.matches(':popover-open')) return;
     const bounds = focusBounds();
     const floating = placement === 'floating';
-    const width = focusWidth(bounds, !floating);
+    const dock = placement === 'docked' ? dockGeometry(bounds) : null;
+    const width = dock?.width ?? focusWidth(bounds, !floating);
     const center = bounds.left + (bounds.width - width) / 2;
-    let left = center;
-    let top = placement === 'docked' ? bounds.dockedTop : bounds.top;
-    let height = bounds.bottom - top;
+    let left = dock?.left ?? center;
+    let top = dock?.top ?? bounds.top;
+    let height = dock?.height ?? bounds.bottom - top;
     if (floating) {
       height = floatingHeight(bounds);
       left = Math.max(bounds.left, Math.min(floatingPosition?.left ?? center, bounds.left + bounds.width - width));
@@ -858,12 +913,12 @@
     panel.style.setProperty('--scroll-focus-top', top + 'px');
     panel.style.setProperty('--scroll-focus-width', width + 'px');
     panel.style.setProperty('--scroll-focus-height', height + 'px');
-    const maximumWidth = Math.floor(bounds.width);
-    const minimumWidth = Math.min(560, maximumWidth);
-    resizeGrip.setAttribute('aria-valuemin', minimumWidth);
-    resizeGrip.setAttribute('aria-valuemax', maximumWidth);
-    resizeGrip.setAttribute('aria-valuenow', Math.min(maximumWidth, Math.round(width)));
-    resizeGrip.disabled = minimumWidth === maximumWidth;
+    const maximum = dock?.maximum ?? Math.floor(bounds.width);
+    const minimum = dock?.minimum ?? Math.min(560, maximum);
+    resizeGrip.setAttribute('aria-valuemin', minimum);
+    resizeGrip.setAttribute('aria-valuemax', maximum);
+    resizeGrip.setAttribute('aria-valuenow', Math.min(maximum, Math.round(dock ? height : width)));
+    resizeGrip.disabled = minimum === maximum;
   }
 
   function preserveReadingPosition(update) {
@@ -888,7 +943,15 @@
     fitButton.title = label;
     fitButton.setAttribute('aria-label', label);
     fitButton.setAttribute('aria-pressed', String(fullHeight));
-    dockButton.setAttribute('aria-pressed', String(placement === 'docked'));
+    const docked = placement === 'docked';
+    dockButton.setAttribute('aria-pressed', String(docked));
+    panel.dataset.scrollPlacement = placement;
+    dockSpace.hidden = !docked;
+    resizeGrip.setAttribute('aria-label', docked ? 'Focus window height' : 'Focus window width');
+    resizeGrip.setAttribute('aria-orientation', docked ? 'vertical' : 'horizontal');
+    resizeGrip.title = docked ? 'Drag up or down to resize the Focus window' :
+      'Drag left or right to resize the Focus window';
+    if (docked && window.scrollY) window.scrollTo({top: 0, behavior: 'instant'});
     positionFocus();
   }
 
@@ -906,6 +969,7 @@
         panel.removeAttribute('data-scroll-dragging');
         panel.hidePopover();
         panel.removeAttribute('popover');
+        dockSpace.hidden = true;
       }
       frame.contentDocument?.documentElement.toggleAttribute('data-scroll-focus', expanded);
     });
@@ -929,7 +993,7 @@
   }
 
   toolbar.addEventListener('pointerdown', event => {
-    if (!panel.matches(':popover-open') || drag || !event.isPrimary || event.button !== 0) return;
+    if (!panel.matches(':popover-open') || placement === 'docked' || drag || !event.isPrimary || event.button !== 0) return;
     if (event.target !== moveButton && (event.pointerType === 'touch' || event.target.closest('label, select, button, a'))) return;
     const rect = panel.getBoundingClientRect();
     drag = {id: event.pointerId, x: event.clientX, y: event.clientY,
@@ -970,6 +1034,14 @@
     placement = placement === 'docked' ? 'full-height' : 'docked';
     updateFocusFit();
   }));
+  function resizeDock(height) {
+    const minimum = Number(resizeGrip.getAttribute('aria-valuemin'));
+    const maximum = Number(resizeGrip.getAttribute('aria-valuemax'));
+    preserveReadingPosition(() => {
+      preferredDockHeight = Math.max(minimum, Math.min(maximum, Math.round(height)));
+      positionFocus();
+    });
+  }
   function resizeFocus(width, left) {
     const maximum = focusBounds().width;
     const nextWidth = Math.max(Math.min(560, maximum), Math.min(maximum, width));
@@ -983,19 +1055,31 @@
 
   resizeGrip.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0 || drag || resize) return;
-    const {left, width} = panel.getBoundingClientRect();
-    resize = {id: event.pointerId, x: event.clientX, left, width};
+    const {left, width, height} = panel.getBoundingClientRect();
+    resize = {id: event.pointerId, x: event.clientX, y: event.clientY, left, width, height};
     resizeGrip.setPointerCapture(event.pointerId);
   });
   resizeGrip.addEventListener('pointermove', event => {
     if (resize?.id !== event.pointerId) return;
+    if (placement === 'docked') {
+      resizeDock(resize.height + event.clientY - resize.y);
+      return;
+    }
     const change = event.clientX - resize.x;
     // Centered windows resize at both edges.
     resizeFocus(resize.width + change * (placement === 'floating' ? 1 : 2), resize.left);
   });
   resizeGrip.addEventListener('lostpointercapture', () => { resize = undefined; });
   resizeGrip.addEventListener('keydown', event => {
-    const {left, width} = panel.getBoundingClientRect();
+    const {left, width, height} = panel.getBoundingClientRect();
+    if (placement === 'docked') {
+      const targets = {ArrowDown: height - 24, ArrowUp: height + 24,
+        Home: Number(resizeGrip.getAttribute('aria-valuemin')), End: Number(resizeGrip.getAttribute('aria-valuemax'))};
+      if (!(event.key in targets)) return;
+      event.preventDefault();
+      resizeDock(targets[event.key]);
+      return;
+    }
     const targets = {ArrowLeft: width - 16, ArrowRight: width + 16, Home: 560, End: focusBounds().width};
     if (!(event.key in targets)) return;
     event.preventDefault();
