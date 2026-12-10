@@ -9,6 +9,10 @@
     ['Cool Down & Closure', 'cooldown', 5, 'solve']
   ];
   const frame = document.getElementById('material-frame');
+  const scrollPresentationButton = `<button type="button" data-scroll-lesson
+    aria-label="Open Scroll Lesson presentation" title="Open Scroll Lesson presentation">
+    <span aria-hidden="true">🖥️</span>
+  </button>`;
   const launch = document.createElement('section');
   launch.id = 'nexus-teach-launch';
   launch.setAttribute('aria-label','Teach Today');
@@ -17,7 +21,7 @@
       Teach Today <span aria-hidden="true">⌄</span>
     </button>
     <div id="nexus-teach-course-picker"><div>
-      <div data-courses></div><button type="button" data-scroll-lesson>Scroll Lesson</button><p data-launch-status role="status" hidden></p>
+      <div data-courses></div>${scrollPresentationButton}<p data-launch-status role="status" hidden></p>
     </div></div>`;
   const launchToggle = launch.querySelector('[data-launch-toggle]');
   const coursePicker = launch.querySelector('#nexus-teach-course-picker');
@@ -59,7 +63,7 @@
       <button type="button" data-next>Next</button>
       <button type="button" data-regents hidden>Regents</button>
       <button type="button" data-check>Quick Check</button>
-      <button type="button" data-scroll-lesson>Scroll Lesson</button>
+      ${scrollPresentationButton}
       <button type="button" data-close aria-label="Exit Teach Today">Close</button>
     </div>`;
 
@@ -108,7 +112,15 @@
       #nexus-teach-course-picker {transition:none}
     }
     #nexus-teach-launch [data-courses] {display:flex;flex-wrap:wrap;gap:4px}
+    :is(#nexus-teach-launch,#nexus-teach-today) [data-scroll-lesson] {
+      display:inline-grid;place-items:center;width:44px;padding:4px;font-size:21px
+    }
     #nexus-teach-launch [data-scroll-lesson] {margin-top:4px;width:100%}
+    [data-scroll-lesson][data-presentation-icon] span {display:none}
+    [data-scroll-lesson][data-presentation-icon]::before {
+      content:'';width:26px;height:26px;
+      background:center / contain no-repeat var(--teach-presentation-icon)
+    }
     #nexus-teach-launch p {margin:4px 0 0;max-width:30ch}
     #nexus-teach-launch button:disabled {opacity:.6;cursor:wait}
     #nexus-teach-launch[hidden],#nexus-teach-launch [hidden],#nexus-teach-today [hidden],#nexus-teach-check [hidden] {display:none!important}
@@ -296,10 +308,17 @@
       select.focus({preventScroll:true});
     };
   });
+  const presentation = document.getElementById('open-workspace');
+  const artwork = presentation && getComputedStyle(presentation,'::before').backgroundImage;
   for (const button of [launch,panel].map(container => container.querySelector('[data-scroll-lesson]'))) {
-    button.hidden = !window.openNexusScrollLesson;
+    if (artwork && artwork !== 'none') {
+      button.style.setProperty('--teach-presentation-icon',artwork);
+      button.setAttribute('data-presentation-icon','');
+    }
+    const openPresentation = window.openNexusScrollPresentation || window.openNexusScrollLesson;
+    button.hidden = !openPresentation;
     button.onclick = () => {
-      const opened = window.openNexusScrollLesson(button);
+      const opened = openPresentation(button);
       if (!opened && !teaching) {
         launchStatus.hidden = false;
         launchStatus.textContent = 'Scroll Lesson is available in Regular Lesson mode.';
