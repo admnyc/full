@@ -4,6 +4,7 @@
   const viewport = document.getElementById('material-content-viewport');
   if (!viewport || !window.nexusScrollLessonContent) return;
 
+  const embedded = window.self !== window.top;
   const phases = [
     ['preview', 'Cool Down Preview'],
     ['summary', 'Lesson Overview'],
@@ -27,6 +28,7 @@
       <div class="continuous-lesson-actions">
         <button type="button" class="continuous-lesson-focus-tool" data-scroll-fit
           aria-label="Fit Focus window height" aria-pressed="true">Restore size</button>
+        ${embedded ? '<a data-scroll-full-page target="_blank" rel="noopener">Open full page ↗</a>' : ''}
         <button type="button" data-scroll-focus aria-controls="continuous-lesson-frame">Focus</button>
         <button type="button" data-scroll-tabs aria-label="Return to lesson tabs">Tabs</button>
       </div>
@@ -45,6 +47,7 @@
   const toolbar = panel.querySelector('.continuous-lesson-toolbar');
   const picker = panel.querySelector('select');
   const focusButton = panel.querySelector('[data-scroll-focus]');
+  const fullPage = panel.querySelector('[data-scroll-full-page]');
   const moveButton = panel.querySelector('[data-scroll-move]');
   const fitButton = panel.querySelector('[data-scroll-fit]');
   const widthSlider = panel.querySelector('[data-scroll-width] input');
@@ -132,7 +135,7 @@
     #continuous-lesson[data-scroll-dragging] :is(.continuous-lesson-toolbar, [data-scroll-move]) {
       cursor: grabbing;
     }
-    #continuous-lesson :is(select, button) {
+    #continuous-lesson :is(select, button, [data-scroll-full-page]) {
       min-height: 44px;
       max-width: 100%;
       padding: 4px 8px;
@@ -141,6 +144,12 @@
       background: var(--site-surface, #fff);
       color: inherit;
       font: inherit;
+    }
+    #continuous-lesson [data-scroll-full-page] {
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      text-decoration: none;
     }
     #continuous-lesson .continuous-lesson-tools {
       display: flex;
@@ -168,6 +177,7 @@
   let renderedKey;
   let desiredPhase = 'preview';
   let generation = 0;
+  let visibleEmbed;
   let fitHeight = true;
   let floatingPosition;
   let preferredWidth;
@@ -659,18 +669,20 @@
 
   function focusBounds() {
     const screen = window.visualViewport;
-    const left = screen?.offsetLeft ?? 0;
-    const top = screen?.offsetTop ?? 0;
-    const width = screen?.width ?? innerWidth;
-    const bottom = top + (screen?.height ?? innerHeight);
+    const screenLeft = screen?.offsetLeft ?? 0;
+    const screenTop = screen?.offsetTop ?? 0;
+    const left = Math.max(screenLeft, visibleEmbed?.left ?? 0);
+    const top = Math.max(screenTop, visibleEmbed?.top ?? 0);
+    const right = Math.min(screenLeft + (screen?.width ?? innerWidth), visibleEmbed?.right ?? Infinity);
+    const bottom = Math.min(screenTop + (screen?.height ?? innerHeight), visibleEmbed?.bottom ?? Infinity);
     const chromeBottom = Math.max(top, ...Array.from(pageChrome, node => {
       const rect = node.getBoundingClientRect();
       return rect.width && rect.height && rect.top < bottom && rect.width > rect.height &&
         getComputedStyle(node).visibility === 'visible' ? rect.bottom : top;
     }));
     const floatingTop = Math.max(top, Math.min(chromeBottom + 8, bottom - 100));
-    return {left: left + 8, top, floatingTop, width: Math.max(1, width - 16),
-      bottom: Math.max(top + 1, bottom - 8)};
+    return {left: left + 8, top, floatingTop, width: Math.max(1, right - left - 16),
+      bottom: Math.max(top + 1, bottom)};
   }
 
   function focusWidth(bounds, fitted) {
@@ -761,7 +773,7 @@
 
   toolbar.addEventListener('pointerdown', event => {
     if (!panel.matches(':popover-open') || drag || !event.isPrimary || event.button !== 0) return;
-    if (event.target !== moveButton && event.target.closest('label, select, button')) return;
+    if (event.target !== moveButton && event.target.closest('label, select, button, a')) return;
     const rect = panel.getBoundingClientRect();
     drag = {id: event.pointerId, x: event.clientX, y: event.clientY,
       dx: event.clientX - rect.left, dy: event.clientY - rect.top, width: rect.width};
@@ -813,6 +825,20 @@
   window.visualViewport?.addEventListener('scroll', positionFocus);
   const chromeObserver = new ResizeObserver(positionFocus);
   pageChrome.forEach(node => chromeObserver.observe(node));
+  if (embedded && 'IntersectionObserver' in window) {
+    // The school page can clip this frame as it scrolls. Observe the exposed
+    // rectangle in Nexus coordinates without reading the embedding page.
+    const marker = document.createElement('div');
+    marker.setAttribute('aria-hidden', 'true');
+    marker.style.cssText = 'position:fixed;inset:0;pointer-events:none;visibility:hidden';
+    document.body.append(marker);
+    const threshold = Array.from({length: 101}, (_, index) => index / 100);
+    new IntersectionObserver(([entry]) => {
+      if (!entry.intersectionRect.height || !entry.intersectionRect.width) return;
+      visibleEmbed = entry.intersectionRect;
+      positionFocus();
+    }, {threshold}).observe(marker);
+  }
 
   function close() {
     if (panel.hidden) return;
@@ -853,6 +879,21 @@
     return true;
   };
 
+  if (fullPage) {
+    const updateFullPageLink = () => {
+      const url = new URL(location.pathname, location.origin);
+      url.hash = location.hash;
+      url.searchParams.set('scrollLesson', desiredPhase);
+      fullPage.href = url.href;
+    };
+    updateFullPageLink();
+    fullPage.addEventListener('pointerdown', updateFullPageLink);
+    fullPage.addEventListener('focus', updateFullPageLink);
+    fullPage.addEventListener('click', updateFullPageLink);
+  } else {
+    const phase = new URLSearchParams(location.search).get('scrollLesson');
+    if (phases.some(([id]) => id === phase) && window.openNexusScrollLesson()) jump(phase);
+  }
   window.nexusScrollLessonPhase = jump;
   picker.addEventListener('change', () => jump(picker.value));
   focusButton.setAttribute('aria-expanded', 'false');
