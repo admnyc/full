@@ -9,8 +9,7 @@
   const schoolLaunchKey = 'k478-nexus-scroll-launch-v1';
   const icons = window.nexusAnnotationIcons;
   const paragraphPalette = {yellow: '#fff1a8', green: '#d6efd9', blue: '#d8eaff', purple: '#ebddfa'};
-  const tools = {scroll: 'Scroll', pen: 'Pen', eraser: 'Eraser',
-    paragraph: 'Highlight paragraph', sentence: 'Highlight sentence'};
+  const tools = {scroll: 'Scroll', pen: 'Pen', eraser: 'Eraser', sentence: 'Highlight sentence'};
   const actionIcon = path => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none"
     stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
     aria-hidden="true"><path d="${path}"/></svg>`;
@@ -54,7 +53,7 @@
         <button type="button" data-scroll-tool="${tool}" aria-label="${label}" title="${label}"
           aria-pressed="${tool === 'scroll'}"><span aria-hidden="true">${icons?.[tool] ?? label}</span></button>
       `).join('')}
-      <div role="group" class="continuous-lesson-colors" aria-label="Paragraph highlight colors" hidden>
+      <div role="group" class="continuous-lesson-colors" aria-label="Paragraph highlight colors">
         ${Object.entries(paragraphPalette).map(([color, background]) => `
           <button type="button" data-paragraph-color="${color}" style="--paragraph-swatch:${background}"
             aria-label="${color[0].toUpperCase() + color.slice(1)} paragraph highlight"
@@ -283,7 +282,7 @@
     for (const button of annotationButtons) {
       button.setAttribute('aria-pressed', String(button.dataset.scrollTool === annotationMode));
     }
-    colorPalette.hidden = annotationMode !== 'paragraph';
+    colorPalette.hidden = annotationMode !== 'scroll';
     const root = frame.contentDocument?.documentElement;
     if (root) root.dataset.scrollAnnotationMode = annotationMode;
   }
@@ -520,7 +519,7 @@
     function highlightText(event, block) {
       const id = ids.get(block);
       if (!id) return;
-      if (annotationMode === 'paragraph') {
+      if (annotationMode === 'scroll') {
         if (savedParagraphColor(notes.paragraphs[id]) === paragraphColor) delete notes.paragraphs[id];
         else notes.paragraphs[id] = paragraphColor;
       } else if (canHighlightSentence) {
@@ -613,7 +612,9 @@
     doc.addEventListener('wheel', finish, {passive: true});
     view.addEventListener('blur', finish);
     doc.addEventListener('click', event => {
-      if (!['paragraph', 'sentence'].includes(annotationMode) || event.target.closest(controls)) return;
+      if ((annotationMode !== 'scroll' && annotationMode !== 'sentence') ||
+          event.defaultPrevented || event.button !== 0 || event.target.closest(controls) ||
+          doc.getSelection()?.isCollapsed === false) return;
       const block = event.target.closest(textSelector);
       if (block) highlightText(event, block);
     });
