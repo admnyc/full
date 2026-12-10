@@ -623,6 +623,11 @@ html body #learning-header .header-objective-copy.header-objective-copy[data-com
   font-size:min(var(--objective-label-size,16px),var(--compact-objective-side-size))!important;
   line-height:1.15!important;
 }
+html body:where(:not(.nexus-dual-active,.nexus-assessment-child)) #learning-header .header-objective-copy.header-objective-copy[data-compact-objective]:has(#objective-actions-menu)>#objective-label#objective-label {
+  align-self:stretch!important;
+  align-content:center!important;
+  margin-block:0!important;
+}
 html body #learning-header .header-objective-copy.header-objective-copy[data-compact-objective]:has(#objective-actions-menu)>#objective-text#objective-text {
   grid-column:2!important;
   grid-row:2!important;
@@ -636,6 +641,11 @@ html body #learning-header .header-objective-copy[data-compact-objective]>#objec
   --weather-font:min(calc(var(--objective-label-size,16px) * .82),var(--compact-objective-side-size));
   --weather-line-height:1.2em;
   --weather-gear-size:var(--weather-line-height);
+}
+html body:where(:not(.nexus-dual-active,.nexus-assessment-child)) #learning-header .header-objective-copy>#objective-weather-box {
+  align-self:stretch;
+  grid-template-rows:max-content max-content;
+  align-content:center;
 }
 
 
@@ -687,9 +697,9 @@ html body :is(#lesson-graph-review,.lesson-graph-review):is(#lesson-graph-review
 }
 
 @media(min-width:651px) {
-  html body #learning-header .header-objective-copy.header-objective-copy>#objective-label#objective-label {
+  html body:where(:not(.nexus-dual-active,.nexus-assessment-child)) #learning-header .header-objective-copy.header-objective-copy:has(> #objective-text)>#objective-label#objective-label {
     align-self:stretch!important;
-    align-content:center;
+    align-content:center!important;
     margin-block:0!important;
   }
 }
