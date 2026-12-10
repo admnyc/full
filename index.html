@@ -2767,8 +2767,17 @@ try{
  }
 }catch{}
 
-let clockPrefs={enabled:false,hour:true,half:true,voice:'ryan'};
-function readClockPrefs(){try{const p=JSON.parse(localStorage.getItem(clockStorage)||'null');if(p){for(const k of ['enabled','hour','half'])clockPrefs[k]=p[k]!==false;if(['ryan','lessac','joe','amy','classic'].includes(p.voice))clockPrefs.voice=p.voice;}}catch(e){}}
+let clockPrefs;
+function readClockPrefs(){
+ let saved;
+ try{saved=JSON.parse(localStorage.getItem(clockStorage)||'null');}catch{}
+ clockPrefs={
+  enabled:saved?.enabled===true,
+  hour:saved?.hour!==false,
+  half:saved?.half!==false,
+  voice:['ryan','lessac','joe','amy','classic'].includes(saved?.voice)?saved.voice:'ryan'
+ };
+}
 readClockPrefs();
 window.addEventListener('storage',e=>{if(e.key===clockStorage)readClockPrefs();});
 const clockFormat=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',hour12:true});
