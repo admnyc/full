@@ -31,6 +31,13 @@
         <button type="button" data-scroll-tabs aria-label="Return to lesson tabs">Tabs</button>
       </div>
     </div>
+    <div class="continuous-lesson-tools" role="group" aria-label="Scroll Lesson annotation tools">
+      <button type="button" data-scroll-tool="scroll" aria-pressed="true">Scroll</button>
+      <button type="button" data-scroll-tool="pen" aria-pressed="false">Pen</button>
+      <button type="button" data-scroll-tool="eraser" aria-pressed="false">Eraser</button>
+      <button type="button" data-scroll-tool="paragraph" aria-pressed="false">Highlight paragraph</button>
+      <button type="button" data-scroll-tool="sentence" aria-pressed="false">Highlight sentence</button>
+    </div>
     <iframe id="continuous-lesson-frame" title="Continuous lesson" tabindex="0"
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
   `;
@@ -41,6 +48,7 @@
   const moveButton = panel.querySelector('[data-scroll-move]');
   const fitButton = panel.querySelector('[data-scroll-fit]');
   const widthSlider = panel.querySelector('[data-scroll-width] input');
+  const annotationButtons = [...panel.querySelectorAll('[data-scroll-tool]')];
   const pageChrome = document.querySelectorAll(
     '#learning-header, #objective-side-slot, #objective-phase-progress, #announcement-bar'
   );
@@ -59,7 +67,7 @@
       inset: 0;
       z-index: 3;
       display: grid;
-      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-rows: auto auto minmax(0, 1fr);
       background: var(--site-surface, #fff);
       color: var(--site-ink, #153854);
     }
@@ -134,6 +142,19 @@
       color: inherit;
       font: inherit;
     }
+    #continuous-lesson .continuous-lesson-tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px 8px;
+      background: var(--site-tint, #e2f3fc);
+      border-bottom: 1px solid var(--site-border, #91b7c0);
+      font: 600 14px/1.25 system-ui, sans-serif;
+    }
+    #continuous-lesson [data-scroll-tool][aria-pressed="true"] {
+      background: var(--site-ink, #153854);
+      color: var(--site-surface, #fff);
+    }
     #continuous-lesson-frame {
       width: 100%;
       height: 100%;
@@ -151,6 +172,23 @@
   let floatingPosition;
   let preferredWidth;
   let drag;
+  let annotationMode = 'scroll';
+  let finishAnnotation;
+  const lessonNotes = new Map();
+
+  function setAnnotationMode(mode) {
+    finishAnnotation?.();
+    annotationMode = annotationMode === mode ? 'scroll' : mode;
+    for (const button of annotationButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.scrollTool === annotationMode));
+    }
+    const root = frame.contentDocument?.documentElement;
+    if (root) root.dataset.scrollAnnotationMode = annotationMode;
+  }
+
+  for (const button of annotationButtons) {
+    button.addEventListener('click', () => setAnnotationMode(button.dataset.scrollTool));
+  }
 
   function resourceLink(doc, url, label) {
     if (!url) return null;
@@ -214,6 +252,262 @@
     section.append(content);
   }
 
+  function installLessonAnnotations(doc) {
+    const root = doc.documentElement;
+    const view = doc.defaultView;
+    const key = 'nexus-scroll-notes-v1|' + root.dataset.scrollLessonKey;
+    const svgNamespace = 'http://www.w3.org/2000/svg';
+    const cardSelector = '.problem-question-card,.section-question-card,.im-c-card,.native-cooldown';
+    const textSelector = 'p,li,blockquote,h2,h3,h4,td,th';
+    const equationSelector = 'mjx-container,math,svg,[data-latex]';
+    const controls = 'a,button,input,select,textarea,summary';
+    const registry = view.CSS?.highlights;
+    const canHighlightSentence = Boolean(registry && view.Highlight);
+    const segmenter = view.Intl.Segmenter && new view.Intl.Segmenter('en', {granularity: 'sentence'});
+    const rangeCache = new WeakMap();
+    const anchors = new Map();
+    const ids = new WeakMap();
+    const layers = new WeakMap();
+    const strokes = new Map();
+    let active;
+
+    if (!lessonNotes.has(key)) {
+      let saved;
+      try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
+      lessonNotes.set(key, saved && typeof saved === 'object' ? saved : {});
+    }
+    const notes = lessonNotes.get(key);
+    notes.ink ??= {};
+    notes.paragraphs ??= {};
+    notes.sentences ??= {};
+    const save = () => {
+      try { localStorage.setItem(key, JSON.stringify(notes)); } catch {
+        // Keep the notes available in the current page if browser storage is unavailable.
+      }
+    };
+
+    for (const phase of doc.querySelectorAll('.lesson > [data-phase]')) {
+      const register = (kind, elements) => {
+        elements.forEach((element, index) => {
+          const id = phase.dataset.phase + '|' + kind + '|' + index;
+          anchors.set(id, element);
+          ids.set(element, id);
+        });
+      };
+      register('ink', [phase, ...phase.querySelectorAll(cardSelector)]);
+      register('text', [...phase.querySelectorAll(textSelector)]);
+    }
+
+    function layerFor(anchor) {
+      if (layers.has(anchor)) return layers.get(anchor);
+      if (view.getComputedStyle(anchor).position === 'static') anchor.style.position = 'relative';
+      const svg = doc.createElementNS(svgNamespace, 'svg');
+      svg.setAttribute('data-scroll-ink-layer', '');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.setAttribute('viewBox', '0 0 1000 1000');
+      svg.setAttribute('preserveAspectRatio', 'none');
+      anchor.append(svg);
+      layers.set(anchor, svg);
+      return svg;
+    }
+
+    function paintStroke(path, points) {
+      const trail = points.map(([x, y], index) => (index === 0 ? 'M' : 'L') + x + ' ' + y).join(' ');
+      path.setAttribute('d', trail + (points.length === 1 ? ' l0.01 0' : ''));
+    }
+
+    function addStroke(anchor, points) {
+      const svg = layerFor(anchor);
+      const path = doc.createElementNS(svgNamespace, 'path');
+      for (const [name, value] of Object.entries({
+        fill: 'none', stroke: '#174ba0', 'stroke-width': '3.5', 'stroke-linecap': 'round',
+        'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke'
+      })) path.setAttribute(name, value);
+      svg.append(path);
+      paintStroke(path, points);
+      if (!strokes.has(anchor)) strokes.set(anchor, []);
+      const stroke = {points, path};
+      strokes.get(anchor).push(stroke);
+      return stroke;
+    }
+
+    for (const [id, lines] of Object.entries(notes.ink)) {
+      const anchor = anchors.get(id);
+      if (anchor && Array.isArray(lines)) {
+        lines.filter(points => Array.isArray(points) && points.length).forEach(points => addStroke(anchor, points));
+      }
+    }
+
+    function sentenceRanges(block) {
+      if (rangeCache.has(block)) return rangeCache.get(block);
+      const parts = [];
+      let text = '';
+      const walker = doc.createTreeWalker(block, view.NodeFilter.SHOW_ELEMENT | view.NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+          if (node.nodeType === 1) {
+            if (node.matches(equationSelector)) return view.NodeFilter.FILTER_ACCEPT;
+            if (node.matches(textSelector + ',script,style,ol,ul')) return view.NodeFilter.FILTER_REJECT;
+            return view.NodeFilter.FILTER_SKIP;
+          }
+          return node.parentElement.closest(equationSelector) ?
+            view.NodeFilter.FILTER_REJECT : view.NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        const math = node.nodeType === 1;
+        if (math && node.parentElement.closest(equationSelector)) continue;
+        const start = text.length;
+        text += math ? '\uFFFC' : node.data;
+        if (text.length > start) parts.push({node, math, start, end: text.length});
+      }
+      const segments = segmenter ? segmenter.segment(text) : [...text.matchAll(/[^.!?]+[.!?]*/g)]
+        .map(match => ({index: match.index, segment: match[0]}));
+      const result = Array.from(segments).flatMap(({index, segment}) => {
+        const start = index + segment.length - segment.trimStart().length;
+        const end = index + segment.trimEnd().length;
+        if (end <= start) return [];
+        const first = parts.find(part => part.end > start);
+        const last = parts.find(part => part.end >= end);
+        const range = doc.createRange();
+        if (first.math) range.setStartBefore(first.node);
+        else range.setStart(first.node, start - first.start);
+        if (last.math) range.setEndAfter(last.node);
+        else range.setEnd(last.node, end - last.start);
+        const equations = parts.filter(part => part.math && part.start >= start && part.start < end)
+          .map(part => part.node);
+        return [{range, equations}];
+      });
+      rangeCache.set(block, result);
+      return result;
+    }
+
+    function paintHighlights() {
+      for (const [id, block] of anchors) {
+        if (id.includes('|text|')) block.toggleAttribute('data-scroll-paragraph-highlight', Boolean(notes.paragraphs[id]));
+      }
+      if (!canHighlightSentence) return;
+      doc.querySelectorAll('[data-scroll-sentence-math]').forEach(node => node.removeAttribute('data-scroll-sentence-math'));
+      const highlight = new view.Highlight();
+      for (const [id, indices] of Object.entries(notes.sentences)) {
+        const block = anchors.get(id);
+        if (!block || !Array.isArray(indices)) continue;
+        for (const index of indices) {
+          const sentence = sentenceRanges(block)[index];
+          if (!sentence) continue;
+          highlight.add(sentence.range);
+          sentence.equations.forEach(node => node.setAttribute('data-scroll-sentence-math', ''));
+        }
+      }
+      registry.set('nexus-scroll-sentences', highlight);
+    }
+
+    function highlightText(event, block) {
+      const id = ids.get(block);
+      if (!id) return;
+      if (annotationMode === 'paragraph') {
+        if (notes.paragraphs[id]) delete notes.paragraphs[id];
+        else notes.paragraphs[id] = true;
+      } else if (canHighlightSentence) {
+        const containsPoint = rect => event.clientX >= rect.left && event.clientX <= rect.right &&
+          event.clientY >= rect.top && event.clientY <= rect.bottom;
+        const equation = event.target.closest(equationSelector);
+        const sentences = sentenceRanges(block);
+        const index = sentences.findIndex(({range, equations}) =>
+          equation ? equations.some(node => node.contains(equation)) : [...range.getClientRects()].some(containsPoint));
+        if (index < 0) return;
+        const selected = notes.sentences[id] ?? [];
+        const updated = selected.includes(index) ? selected.filter(value => value !== index) : [...selected, index];
+        if (updated.length) notes.sentences[id] = updated;
+        else delete notes.sentences[id];
+      }
+      paintHighlights();
+      save();
+    }
+
+    function eraseAt(event, anchor) {
+      const lines = strokes.get(anchor);
+      if (!lines?.length) return false;
+      const rect = layerFor(anchor).getBoundingClientRect();
+      const hit = points => points.some(([x, y], index) => {
+        const [px, py] = points[Math.max(0, index - 1)];
+        const startX = rect.left + px * rect.width / 1000;
+        const startY = rect.top + py * rect.height / 1000;
+        const dx = (x - px) * rect.width / 1000;
+        const dy = (y - py) * rect.height / 1000;
+        const length = dx * dx + dy * dy;
+        const ratio = length ? Math.max(0, Math.min(1,
+          ((event.clientX - startX) * dx + (event.clientY - startY) * dy) / length)) : 0;
+        return Math.hypot(event.clientX - startX - dx * ratio, event.clientY - startY - dy * ratio) <= 18;
+      });
+      const index = lines.findLastIndex(stroke => hit(stroke.points));
+      if (index < 0) return false;
+      lines.splice(index, 1)[0].path.remove();
+      return true;
+    }
+
+    function finish() {
+      if (!active) return;
+      const {anchor, id, changed} = active;
+      active = undefined;
+      if (anchor.hasPointerCapture(id)) anchor.releasePointerCapture(id);
+      if (!changed) return;
+      const key = ids.get(anchor);
+      const lines = strokes.get(anchor).map(stroke => stroke.points);
+      if (lines.length) notes.ink[key] = lines;
+      else delete notes.ink[key];
+      save();
+    }
+
+    function point(event, rect) {
+      const scale = (value, start, length) =>
+        Math.round(Math.max(0, Math.min(1000, (value - start) * 1000 / Math.max(1, length))) * 10) / 10;
+      return [scale(event.clientX, rect.left, rect.width), scale(event.clientY, rect.top, rect.height)];
+    }
+
+    doc.addEventListener('pointerdown', event => {
+      const erase = annotationMode === 'eraser' || (event.pointerType === 'pen' && event.button === 5);
+      if (active || !event.isPrimary || (!erase && annotationMode !== 'pen') ||
+          (event.button !== 0 && !(event.pointerType === 'pen' && event.button === 5)) ||
+          event.target.closest(controls)) return;
+      const phase = event.target.closest('.lesson > [data-phase]');
+      if (!phase) return;
+      const anchor = event.target.closest(cardSelector) || phase;
+      const stroke = erase ? null : addStroke(anchor, [point(event, layerFor(anchor).getBoundingClientRect())]);
+      active = {anchor, id: event.pointerId, stroke, changed: erase ? eraseAt(event, anchor) : true};
+      try { anchor.setPointerCapture(event.pointerId); } catch {}
+      event.preventDefault();
+    });
+    doc.addEventListener('pointermove', event => {
+      if (event.pointerId !== active?.id) return;
+      const {anchor, stroke} = active;
+      if (!stroke) {
+        active.changed = eraseAt(event, anchor) || active.changed;
+        return;
+      }
+      const rect = layerFor(anchor).getBoundingClientRect();
+      const samples = event.getCoalescedEvents?.();
+      for (const sample of samples?.length ? samples : [event]) stroke.points.push(point(sample, rect));
+      paintStroke(stroke.path, stroke.points);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      doc.addEventListener(type, event => {
+        if (event.pointerId === active?.id) finish();
+      });
+    }
+    doc.addEventListener('wheel', finish, {passive: true});
+    view.addEventListener('blur', finish);
+    doc.addEventListener('click', event => {
+      if (!['paragraph', 'sentence'].includes(annotationMode) || event.target.closest(controls)) return;
+      const block = event.target.closest(textSelector);
+      if (block) highlightText(event, block);
+    });
+    root.dataset.scrollAnnotationMode = annotationMode;
+    panel.querySelector('[data-scroll-tool="sentence"]').disabled = !canHighlightSentence;
+    paintHighlights();
+    return finish;
+  }
+
   function render(record) {
     const doc = document.implementation.createHTMLDocument('Continuous lesson');
     doc.documentElement.lang = 'en';
@@ -222,6 +516,7 @@
     meta.content = 'width=device-width, initial-scale=1';
     doc.head.append(meta);
     doc.documentElement.dataset.generation = String(++generation);
+    doc.documentElement.dataset.scrollLessonKey = record.key;
 
     const presentation = doc.createElement('style');
     presentation.textContent = record.css + `
@@ -240,6 +535,28 @@
         font: 700 clamp(19px, 2.6vw, 28px)/1.25 system-ui, sans-serif;
       }
       .im-c-page-heading { display: none !important; }
+      [data-scroll-annotation-mode="pen"] [data-phase],
+      [data-scroll-annotation-mode="eraser"] [data-phase] {
+        touch-action: none;
+        user-select: none;
+      }
+      [data-scroll-annotation-mode="pen"] [data-phase] { cursor: crosshair; }
+      [data-scroll-annotation-mode="eraser"] [data-phase] { cursor: cell; }
+      .lesson [data-scroll-ink-layer] {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        margin: 0;
+        pointer-events: none;
+        z-index: 2;
+      }
+      [data-scroll-paragraph-highlight], [data-scroll-sentence-math] {
+        background-color: #fff0a3 !important;
+        color: #172b3a !important;
+      }
+      ::highlight(nexus-scroll-sentences) { background: #fff0a3; color: #172b3a; }
     `;
     doc.head.append(presentation);
     const main = doc.createElement('main');
@@ -293,7 +610,12 @@
     const key = record.key + '|' + record.state;
     if (key === renderedKey) return;
     const lessonChanged = renderedKey && !renderedKey.startsWith(record.key + '|');
-    if (lessonChanged) desiredPhase = 'preview';
+    finishAnnotation?.();
+    finishAnnotation = undefined;
+    if (lessonChanged) {
+      desiredPhase = 'preview';
+      setAnnotationMode('scroll');
+    }
     renderedKey = key;
     if (record.state === 'loading') {
       frame.srcdoc = '<!doctype html><html lang="en"><title>Loading lesson</title><p role="status">Loading lesson…</p></html>';
@@ -316,6 +638,7 @@
     const doc = frame.contentDocument;
     if (panel.hidden || doc?.documentElement.dataset.generation !== String(generation)) return;
     window.nexusStyleScrollLesson(doc);
+    finishAnnotation = installLessonAnnotations(doc);
     jump(desiredPhase);
     const sections = Array.from(doc.querySelectorAll('[data-phase]')).reverse();
     let pendingScroll = false;
@@ -493,6 +816,9 @@
 
   function close() {
     if (panel.hidden) return;
+    finishAnnotation?.();
+    finishAnnotation = undefined;
+    setAnnotationMode('scroll');
     if (panel.matches(':popover-open')) setFocus(false);
     panel.hidden = true;
     viewport.removeAttribute('data-continuous-lesson');
