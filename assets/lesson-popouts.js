@@ -2704,7 +2704,10 @@
     };
     const bookletStoragePrefix = 'nexus-cool-down-booklet-page-v1|';
     const teacherWorkbookPrefix = 'nexus-teacher-workbook-page-v1|';
+    const sharedPages = window.nexusSharedLessonPages;
     function bookletPageNumber(lesson) {
+      const shared = sharedPages.get(lesson,'cooldown');
+      if (shared !== undefined) return shared ? Number(shared) : bookletDefaults[lesson];
       try {
         const saved = localStorage.getItem(bookletStoragePrefix + lesson);
         if (saved && /^[1-9]\d{0,3}$/.test(saved)) return Number(saved);
@@ -2723,7 +2726,7 @@
         edit.setAttribute('aria-label',edit.title);
         actions.append(edit);
       }
-      edit.onclick = () => {
+      edit.onclick = async () => {
         const initial = String(bookletPageNumber(lesson) ?? '');
         const raw = window.prompt('Cool Down booklet page number (leave blank to restore the default)',initial);
         if (raw === null) return;
@@ -2732,14 +2735,7 @@
           window.alert('Enter a whole page number from 1 to 9999.');
           return;
         }
-        try {
-          if (value) localStorage.setItem(bookletStoragePrefix + lesson,value);
-          else localStorage.removeItem(bookletStoragePrefix + lesson);
-        } catch {
-          window.alert('This browser could not save the booklet page.');
-          return;
-        }
-        mount();
+        if (await sharedPages.save(lesson,'cooldown',value)) mount();
       };
     }
 
@@ -2807,16 +2803,20 @@
         heading.append(button);
       }
       if (printedBadge && button.previousElementSibling !== printedBadge) printedBadge.after(button);
-      let value = '';
-      try { value = localStorage.getItem(storageKey) || ''; } catch {}
+      const [lesson,section,part] = JSON.parse(storageKey.slice(teacherWorkbookPrefix.length));
+      const field = 'workbook:' + section + ':' + part;
+      let value = sharedPages.get(lesson,field);
+      if (value === undefined) {
+        try { value = localStorage.getItem(storageKey) || ''; } catch { value = ''; }
+      }
       const label = value ? 'WB# ' + value : 'WB#';
       if (button.textContent !== label) button.textContent = label;
       button.title = 'Edit teacher-made workbook page';
       button.setAttribute('aria-label',label + ' — ' + button.title);
-      button.onclick = () => openTeacherWorkbookEditor(button,storageKey,value);
+      button.onclick = () => openTeacherWorkbookEditor(button,lesson,field,value);
     }
 
-    function openTeacherWorkbookEditor(button,storageKey,value) {
+    function openTeacherWorkbookEditor(button,lesson,field,value) {
       const dialog = document.createElement('dialog');
       dialog.className = 'nexus-workbook-page-editor';
       dialog.setAttribute('aria-labelledby','nexus-workbook-page-title');
@@ -2871,7 +2871,7 @@
         dialog.remove();
         if (button.isConnected) button.focus({preventScroll:true});
       });
-      form.addEventListener('submit',event => {
+      form.addEventListener('submit',async event => {
         event.preventDefault();
         const next = input.value.trim().replace(/\s*[-–—]\s*/g,'-');
         const pages = /^([1-9]\d{0,3})(?:-([1-9]\d{0,3}))?$/.exec(next);
@@ -2883,16 +2883,10 @@
           return;
         }
         input.removeAttribute('aria-invalid');
-        try {
-          if (next) localStorage.setItem(storageKey,next);
-          else localStorage.removeItem(storageKey);
-        } catch {
-          error.hidden = false;
-          error.textContent = 'This browser could not save the workbook page.';
-          return;
+        if (await sharedPages.save(lesson,field,next)) {
+          dialog.close();
+          mount();
         }
-        dialog.close();
-        mount();
       });
       document.body.append(dialog);
       dialog.showModal();
@@ -3082,6 +3076,9 @@
 
     window.addEventListener('storage',event => {
       if (event.key?.startsWith(bookletStoragePrefix) || event.key?.startsWith(teacherWorkbookPrefix)) mount();
+    });
+    window.addEventListener('nexus-shared-pages-changed',event => {
+      if (event.detail === workbookPages?.dataset.workbookLesson) mount();
     });
     frame.addEventListener('load',mount);
     new MutationObserver(mount).observe(frame,{attributes:true,attributeFilter:['data-lesson-section','hidden','srcdoc']});
