@@ -126,7 +126,8 @@
       display: grid !important;
       visibility: visible !important;
     }
-    body:has(#continuous-lesson:popover-open[data-scroll-placement="docked"]) #lesson-progress-left {
+    body:has(#continuous-lesson:popover-open[data-scroll-placement="docked"])
+      :is(#lesson-progress-left, #nexus-teach-launch, #nexus-teach-today) {
       display: none !important;
     }
     #continuous-lesson[data-scroll-placement="docked"] [data-scroll-move] {
@@ -876,6 +877,8 @@
     const slot = dockSpace.getBoundingClientRect();
     const headerBottom = objectiveHeader.getBoundingClientRect().bottom;
     const updates = headlines.getBoundingClientRect();
+    // The spacer moves the progress row in place. Reserve the height of any
+    // header content after it, including the Updates row when it follows.
     const trailingBottom = updates.height && updates.top >= slot.bottom - 1
       ? Math.max(headerBottom, updates.bottom) : headerBottom;
     const top = Math.max(bounds.top, slot.top);
