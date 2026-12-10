@@ -6812,14 +6812,15 @@ new MutationObserver(records=>{if(floatingToolsScanPending||!records.some(record
   const cardWidth=note.getBoundingClientRect().width;
   if(!cardWidth)return;
   lastCardWidth=cardWidth;
-  note.toggleAttribute('data-compact-objective',cardWidth<=560);
+  const compact = cardWidth <= 560;
+  note.toggleAttribute('data-compact-objective',compact);
   objective.title=objective.textContent;
   function setSize(size){
    const fontSize=size+'px';
    objective.style.setProperty('font-size',fontSize,'important');
    note.style.setProperty('--objective-label-size',fontSize);
   }
-  const minimum=8;
+  const minimum=compact && note.closest('#learning-header') ? 13 : 8;
   const preferred=Math.max(12,Math.min(100,Math.floor(innerHeight*.075)));
   const maximum=Math.min(100,preferred+18);
   function firstSizeWithLines(lines){
@@ -6842,7 +6843,7 @@ new MutationObserver(records=>{if(floatingToolsScanPending||!records.some(record
    setSize(current);
   }else{
    sizes=undefined;
-   // Keep the text visible when this viewport and sentence have no two-line size.
+   // Allow more lines when two lines would make the objective too small.
    setSize(upper<minimum?minimum:preferred);
   }
   lastWidth=objective.getBoundingClientRect().width;
