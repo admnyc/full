@@ -22,9 +22,6 @@
       <button type="button" class="continuous-lesson-focus-tool" data-scroll-move
         aria-label="Move Focus window" title="Drag or use the arrow keys to move the Focus window">✥</button>
       <label>Jump to phase <select aria-label="Jump to phase in scroll view"></select></label>
-      <label class="continuous-lesson-focus-tool" data-scroll-width>Width
-        <input type="range" aria-label="Focus window width">
-      </label>
       <div class="continuous-lesson-actions">
         <button type="button" class="continuous-lesson-focus-tool" data-scroll-fit
           aria-label="Fit Focus window height" aria-pressed="true">Restore size</button>
@@ -42,6 +39,11 @@
     </div>
     <iframe id="continuous-lesson-frame" title="Continuous lesson" tabindex="0"
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
+    <button type="button" class="continuous-lesson-focus-tool" data-scroll-resize role="slider"
+      aria-label="Focus window width" aria-controls="continuous-lesson-frame"
+      title="Drag left or right to resize the Focus window">
+      <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3 M8 13 13 8 M12 13 13 12"/></svg>
+    </button>
   `;
   const frame = panel.querySelector('iframe');
   const toolbar = panel.querySelector('.continuous-lesson-toolbar');
@@ -50,7 +52,7 @@
   const fullPage = panel.querySelector('[data-scroll-full-page]');
   const moveButton = panel.querySelector('[data-scroll-move]');
   const fitButton = panel.querySelector('[data-scroll-fit]');
-  const widthSlider = panel.querySelector('[data-scroll-width] input');
+  const resizeGrip = panel.querySelector('[data-scroll-resize]');
   const annotationButtons = [...panel.querySelectorAll('[data-scroll-tool]')];
   const pageChrome = document.querySelectorAll(
     '#learning-header, #objective-side-slot, #objective-phase-progress, #announcement-bar'
@@ -112,18 +114,6 @@
     #continuous-lesson:popover-open [data-scroll-move] {
       flex: 0 0 44px;
     }
-    #continuous-lesson:popover-open [data-scroll-width] {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    #continuous-lesson [data-scroll-width] input {
-      width: 96px;
-      min-height: 44px;
-      margin: 0;
-      accent-color: var(--site-ink, #153854);
-      cursor: ew-resize;
-    }
     #continuous-lesson:popover-open .continuous-lesson-toolbar {
       justify-content: flex-start;
       touch-action: none;
@@ -144,6 +134,39 @@
       background: var(--site-surface, #fff);
       color: inherit;
       font: inherit;
+    }
+    #continuous-lesson [data-scroll-resize] {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      z-index: 2;
+      display: grid;
+      place-items: end;
+      width: 36px;
+      height: 36px;
+      min-height: 0;
+      padding: 3px;
+      border: 0;
+      border-start-start-radius: 8px;
+      background: var(--site-surface, #fff);
+      cursor: ew-resize;
+      touch-action: none;
+      user-select: none;
+    }
+    #continuous-lesson:not(:popover-open) [data-scroll-resize],
+    #continuous-lesson [data-scroll-resize]:disabled {display: none}
+    #continuous-lesson [data-scroll-resize] svg {
+      width: 17px;
+      height: 17px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.55;
+      stroke-linecap: round;
+      pointer-events: none;
+    }
+    #continuous-lesson [data-scroll-resize]:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: -3px;
     }
     #continuous-lesson [data-scroll-full-page] {
       box-sizing: border-box;
@@ -182,6 +205,7 @@
   let floatingPosition;
   let preferredWidth;
   let drag;
+  let resize;
   let annotationMode = 'scroll';
   let finishAnnotation;
   const lessonNotes = new Map();
@@ -712,10 +736,11 @@
     panel.style.setProperty('--scroll-focus-width', width + 'px');
     panel.style.setProperty('--scroll-focus-height', height + 'px');
     const maximumWidth = Math.floor(bounds.width);
-    widthSlider.max = maximumWidth;
-    widthSlider.min = Math.min(560, maximumWidth);
-    widthSlider.value = Math.round(width);
-    widthSlider.disabled = widthSlider.min === widthSlider.max;
+    const minimumWidth = Math.min(560, maximumWidth);
+    resizeGrip.setAttribute('aria-valuemin', minimumWidth);
+    resizeGrip.setAttribute('aria-valuemax', maximumWidth);
+    resizeGrip.setAttribute('aria-valuenow', Math.min(maximumWidth, Math.round(width)));
+    resizeGrip.disabled = minimumWidth === maximumWidth;
   }
 
   function preserveReadingPosition(update) {
@@ -749,6 +774,8 @@
       } else {
         if (drag && toolbar.hasPointerCapture(drag.id)) toolbar.releasePointerCapture(drag.id);
         drag = undefined;
+        if (resize && resizeGrip.hasPointerCapture(resize.id)) resizeGrip.releasePointerCapture(resize.id);
+        resize = undefined;
         panel.removeAttribute('data-scroll-dragging');
         panel.hidePopover();
         panel.removeAttribute('popover');
@@ -809,10 +836,35 @@
     fitHeight = !fitHeight;
     updateFocusFit();
   }));
-  widthSlider.addEventListener('change', () => preserveReadingPosition(() => {
-    preferredWidth = widthSlider.valueAsNumber;
-    positionFocus();
-  }));
+  function resizeFocus(width, left) {
+    const maximum = focusBounds().width;
+    const nextWidth = Math.max(Math.min(560, maximum), Math.min(maximum, width));
+    if (nextWidth === preferredWidth) return;
+    preserveReadingPosition(() => {
+      preferredWidth = nextWidth;
+      floatingPosition = {...floatingPosition, left};
+      positionFocus();
+    });
+  }
+
+  resizeGrip.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0 || drag || resize) return;
+    const {left, width} = panel.getBoundingClientRect();
+    resize = {id: event.pointerId, x: event.clientX, left, width};
+    resizeGrip.setPointerCapture(event.pointerId);
+  });
+  resizeGrip.addEventListener('pointermove', event => {
+    if (resize?.id !== event.pointerId || event.clientX === resize.x && preferredWidth === undefined) return;
+    resizeFocus(resize.width + event.clientX - resize.x, resize.left);
+  });
+  resizeGrip.addEventListener('lostpointercapture', () => { resize = undefined; });
+  resizeGrip.addEventListener('keydown', event => {
+    const {left, width} = panel.getBoundingClientRect();
+    const targets = {ArrowLeft: width - 16, ArrowRight: width + 16, Home: 560, End: focusBounds().width};
+    if (!(event.key in targets)) return;
+    event.preventDefault();
+    resizeFocus(targets[event.key], left);
+  });
 
   function dismiss() {
     if (panel.matches(':popover-open')) setFocus(false);
