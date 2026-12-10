@@ -3716,6 +3716,7 @@ function supplementalDocument(title,body,credit){
 for(const [view,id] of Object.entries(supplementalButtons)){
  $(id).addEventListener('click',()=>{supplementalView=view;openSection(activeSection);});
 }
+$('principal-square-root-overview').addEventListener('click',()=>{supplementalView='original';openSection('summary');$('principal-square-root-tab').focus({preventScroll:true});});
 window.nexusOpenTeachingSection=section=>{
  if(classMode.mode!=='regular'||!['summary','activity','practice','cooldown'].includes(section))return false;
  if(activeSection!==section||supplementalView!=='original'){
@@ -3785,6 +3786,7 @@ function openSection(section,openExternal=false){
  const hasPrincipalSquareRoot=section==='summary'&&lessonKey==='Algebra 2|4|6';
  $('principal-square-root-tab').hidden=!hasPrincipalSquareRoot;
  if(supplementalView==='principalSquareRoot'&&!hasPrincipalSquareRoot)supplementalView='original';
+ $('principal-square-root-overview').hidden=supplementalView!=='principalSquareRoot';
  const material=sectionLabel?supplementalMaterial(lessonKey,section):null;
  $('overview-views').hidden=!sectionLabel;
  setSectionTabIcon(sectionLabel||'Overview');
