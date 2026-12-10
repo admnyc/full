@@ -82,6 +82,7 @@
   const colorPalette = panel.querySelector('.continuous-lesson-colors');
   const colorButtons = [...colorPalette.querySelectorAll('[data-paragraph-color]')];
   const objectiveHeader = document.getElementById('learning-header');
+  const objectiveBox = document.getElementById('objective-label')?.closest('.header-objective-copy');
   const pageChrome = document.querySelectorAll(
     '#learning-header, #objective-side-slot, #objective-phase-progress, #announcement-bar'
   );
@@ -850,7 +851,8 @@
 
   function dockGeometry(bounds) {
     const header = objectiveHeader.getBoundingClientRect();
-    const top = bounds.chromeBottom;
+    const objective = objectiveBox?.getBoundingClientRect();
+    const top = objective?.height ? Math.max(bounds.top, objective.bottom) : bounds.chromeBottom;
     const maximum = Math.max(1, Math.floor(bounds.bottom - top));
     const minimum = Math.min(170, maximum);
     const height = Math.max(minimum, Math.min(preferredDockHeight ?? maximum, maximum));
