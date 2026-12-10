@@ -41,7 +41,7 @@
           aria-label="Restore floating Focus window" title="Restore floating Focus window"
           aria-pressed="true">${restoreIcon}</button>
         ${embedded ? `<a data-scroll-full-page target="_blank" rel="noopener"
-          aria-label="Open full page in a new tab" title="Open full page in a new tab">${launchIcon}</a>` : ''}
+          aria-label="Open full page in a presentation window" title="Open full page in a presentation window">${launchIcon}</a>` : ''}
         <button type="button" data-scroll-focus aria-controls="continuous-lesson-frame"
           aria-label="Focus" title="Focus">${focusIcon}</button>
         <button type="button" data-scroll-tabs aria-label="Return to lesson tabs"
@@ -1032,7 +1032,7 @@
     }
     if (schoolNexus) {
       fullPage.href = 'https://www.k478.org/nexus';
-      fullPage.title = 'Open k478.org/nexus in a new tab';
+      fullPage.title = 'Open k478.org/nexus in a presentation window';
       const saveLaunch = () => {
         // Google Sites keeps the school address outside the lesson frame. Its
         // new embed reads this one-time handoff from the same browser storage.
@@ -1072,6 +1072,17 @@
       fullPage.addEventListener('focus', updateFullPageLink);
       fullPage.addEventListener('click', updateFullPageLink);
     }
+    fullPage.addEventListener('click', event => {
+      if (event.defaultPrevented || event.button !== 0 ||
+          event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const popup = window.open('about:blank', '_blank',
+        'popup=yes,width=1280,height=900,resizable=yes,scrollbars=yes');
+      if (!popup) return;
+      event.preventDefault();
+      popup.opener = null;
+      popup.location.replace(fullPage.href);
+      popup.focus();
+    });
   } else {
     const phase = new URLSearchParams(location.search).get('scrollLesson');
     if (phases.some(([id]) => id === phase) && window.openNexusScrollLesson()) jump(phase);
