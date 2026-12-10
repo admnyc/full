@@ -720,7 +720,9 @@
     picker.value = desiredPhase = phase;
     const doc = frame.contentDocument;
     if (doc?.documentElement.dataset.generation === String(generation)) {
-      doc.querySelector('[data-phase="' + phase + '"]')?.scrollIntoView({block: 'start'});
+      const section = doc.querySelector('[data-phase="' + phase + '"]');
+      // Scroll only the lesson. scrollIntoView also scrolls the school site's ancestor frame.
+      if (section) doc.defaultView.scrollBy({top: section.getBoundingClientRect().top, behavior: 'instant'});
     }
     return true;
   }
@@ -763,11 +765,11 @@
     }));
     const floatingTop = Math.max(top, Math.min(chromeBottom + 8, bottom - 100));
     return {left: left + 8, top, floatingTop, width: Math.max(1, right - left - 16),
-      bottom: Math.max(top + 1, bottom)};
+      bottom: Math.max(top + 1, bottom - 8)};
   }
 
   function focusWidth(bounds, fitted) {
-    const defaultWidth = fitted && !floatingPosition ? 1280 :
+    const defaultWidth = fitted ? Math.max(714, bounds.width / 2) :
       Math.min(1080, Math.max(560, bounds.width * 0.82));
     return Math.min(bounds.width, preferredWidth ?? defaultWidth);
   }
@@ -783,7 +785,7 @@
     const width = focusWidth(bounds, fitHeight);
     const height = fitHeight ? bounds.bottom - bounds.top : floatingHeight(bounds);
     const center = bounds.left + (bounds.width - width) / 2;
-    const left = Math.max(bounds.left, Math.min(floatingPosition?.left ?? center,
+    const left = fitHeight ? center : Math.max(bounds.left, Math.min(floatingPosition?.left ?? center,
       bounds.left + bounds.width - width));
     const top = fitHeight ? bounds.top : Math.max(bounds.floatingTop, Math.min(
       floatingPosition?.top ?? (bounds.floatingTop + bounds.bottom - height) / 2,
@@ -899,7 +901,7 @@
     if (nextWidth === preferredWidth) return;
     preserveReadingPosition(() => {
       preferredWidth = nextWidth;
-      floatingPosition = {...floatingPosition, left};
+      if (!fitHeight) floatingPosition = {...floatingPosition, left};
       positionFocus();
     });
   }
@@ -911,8 +913,10 @@
     resizeGrip.setPointerCapture(event.pointerId);
   });
   resizeGrip.addEventListener('pointermove', event => {
-    if (resize?.id !== event.pointerId || event.clientX === resize.x && preferredWidth === undefined) return;
-    resizeFocus(resize.width + event.clientX - resize.x, resize.left);
+    if (resize?.id !== event.pointerId) return;
+    const change = event.clientX - resize.x;
+    // In fitted mode both edges move so the dragged corner stays under the pointer.
+    resizeFocus(resize.width + change * (fitHeight ? 2 : 1), resize.left);
   });
   resizeGrip.addEventListener('lostpointercapture', () => { resize = undefined; });
   resizeGrip.addEventListener('keydown', event => {
