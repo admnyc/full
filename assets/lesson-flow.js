@@ -3485,6 +3485,61 @@ function showSectionWorkbookPage(){
 let supplementalView='original';
 let supplementalContext='';
 const supplementalCache=new Map();
+const principalSquareRootDocument = `<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Principal Square Root</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f9fc;color:#173450;font:clamp(15px,2.3vw,24px)/1.38 system-ui,sans-serif}
+main{max-width:920px;margin:auto;padding:clamp(12px,3vw,26px)}
+h1{font-size:1.55em;margin:0 0 .4em;line-height:1.15}
+p{margin:.45em 0}
+figure{margin:1em 0;padding:clamp(12px,3vw,26px);background:white;border:1px solid #adc5dd;border-radius:12px}
+.area-diagram{position:relative;width:min(58vw,220px);margin:0 auto;padding-bottom:1.2em}
+.square{display:grid;place-items:center;aspect-ratio:1;border:3px solid #157b60;background-color:#e0f1ec;background-image:linear-gradient(to right,#96c4b5 1px,transparent 1px),linear-gradient(to bottom,#96c4b5 1px,transparent 1px);background-size:25% 25%}
+.area-label{display:grid;place-items:center;padding:.4em .75em;border-radius:.4em;background:#10765a;color:white;text-align:center}
+.area-label strong{font-size:1.22em}
+.side{position:absolute;right:100%;top:calc(50% - 1.1em);padding-right:.45em}
+.bottom{position:absolute;left:50%;bottom:0;transform:translateX(-50%)}
+.branch{display:flex;align-items:center;justify-content:center;gap:.7em;margin:.2em 0 .4em;text-align:center}
+.branch span{font-size:1.55em;color:#13745b}
+.branch span:last-child{color:#8c4d09}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(7px,2vw,16px)}
+.card{padding:.55em .5em;border:1px solid #b7c9db;border-radius:.5em;text-align:center;overflow-wrap:anywhere}
+.card p{margin:.2em 0}
+.principal{background:#e8f4ef;border-color:#278267;color:#155842}
+.negative{background:#fff5e6;border-color:#a26322;color:#75450e}
+.root{font-size:1.4em;font-weight:750;white-space:nowrap}
+.comparison{border-top:1px solid #c8d8e3;margin-top:1em;padding-top:1em}
+.comparison h2{font-size:1em;margin:0;line-height:1.25}
+math{font-size:1.13em}
+</style></head>
+<body><main>
+<h1>Principal Square Root</h1>
+<p>Every nonnegative number has exactly one nonnegative square root. We call it the <strong>principal square root</strong>.</p>
+<p>Both 4 and −4 square to 16. The principal square root of 16 is 4.</p>
+<figure aria-label="Square roots of 16">
+  <div class="area-diagram" role="img" aria-label="A four-by-four grid with side lengths of four units and an area of sixteen square units">
+    <div class="square"><div class="area-label">Area <strong>16 units²</strong></div></div>
+    <span class="side" aria-hidden="true">4</span><span class="bottom" aria-hidden="true">4</span>
+  </div>
+  <div class="branch"><span aria-hidden="true">↙</span><strong>Square roots</strong><span aria-hidden="true">↘</span></div>
+  <div class="pair">
+    <section class="card principal"><p class="root">+4</p><p>4² = 16</p><p><strong>Principal</strong> square root</p></section>
+    <section class="card negative"><p class="root">−4</p><p>(−4)² = 16</p><p><strong>Negative</strong> square root</p></section>
+  </div>
+  <div class="pair comparison">
+    <section class="card"><h2>Evaluating a radical</h2>
+      <p class="root"><math><msqrt><mn>16</mn></msqrt><mo>=</mo><mn>4</mn></math></p><p>One principal value</p>
+    </section>
+    <section class="card"><h2>Solving an equation</h2>
+      <p class="root"><math><msup><mi>x</mi><mn>2</mn></msup><mo>=</mo><mn>16</mn></math></p><p>x = ±4</p><p>Two solutions</p>
+    </section>
+  </div>
+</figure>
+</main></body></html>`;
 const riceSolutionDocument=`<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rice on a Chessboard</title>
@@ -3587,7 +3642,7 @@ const antibioticActivityDocument="<!doctype html><html lang=\"en\"><head><meta c
 const housesActivityDocument = NEXUS_LESSON_CONTENT.housesActivityDocument;
 const overviewAlternativeDocument="<!doctype html><html><meta charset=\"utf-8\"><style>body{font:clamp(18px,2.4vw,32px)/1.45 Arial;color:#173451;padding:1em}li{margin:1em 0}.frac{display:inline-flex;flex-direction:column;text-align:center;vertical-align:middle;line-height:1.1}.frac span:first-child{border-bottom:1px solid}</style><main><h1>Lesson Overview</h1><p>Recall that for any geometric sequence starting at <i>a</i> with a common ratio <i>r</i>, the sum <i>s</i> of the first <i>n</i> terms is given by <i>s = a</i> <span class=\"frac\"><span>1 \u2212 r<sup>n</sup></span><span>1 \u2212 r</span></span>. Find the approximate sum of the first 50 terms of each sequence:</p><ol><li>\u00bd, \u00bc, \u215b, 1/16, \u2026</li><li>1, \u00bd, \u00bc, \u215b, 1/16, \u2026</li></ol></main></html>";
 const housesAlternativeAnswers="<ol><li>About 83.8 thousand in 2013 and about 98.9 thousand in 2014.</li><li>The total number of homes in thousands sold between 2012 and 2022.</li><li>About 670.4 thousand homes. The yearly sales form a geometric sequence. Use the geometric series sum with a = 71, r = 1.18 and n = 6: 71(1\u22121.18<sup>6</sup>)/(1\u22121.18) \u2248 670.4.</li><li>Sample response: That level of growth seems difficult to sustain for a long period of time.</li></ol>";
-const supplementalButtons={inequalitiesAlternative:'inequalities-alternative-tab',overviewAlt:"overview-alternative-tab",houses:"houses-activity-tab",original:'overview-original',solution:'overview-rice',visual:'overview-visual',story:'overview-wheat-story',alternative:'alternative-cooldown-tab',formula:'geometric-formula-tab',decayFormula:'geometric-decay-formula-tab',summingPractice:'summing-practice-tab',antibiotics:'antibiotics-activity-tab'};
+const supplementalButtons={principalSquareRoot:'principal-square-root-tab',inequalitiesAlternative:'inequalities-alternative-tab',overviewAlt:"overview-alternative-tab",houses:"houses-activity-tab",original:'overview-original',solution:'overview-rice',visual:'overview-visual',story:'overview-wheat-story',alternative:'alternative-cooldown-tab',formula:'geometric-formula-tab',decayFormula:'geometric-decay-formula-tab',summingPractice:'summing-practice-tab',antibiotics:'antibiotics-activity-tab'};
 function inequalitiesActivityTemplate(){
  const template=document.createElement('template');
  template.innerHTML=CONTENT_ONLY['Algebra 1|4|3']?.activity||'';
@@ -3727,6 +3782,9 @@ function openSection(section,openExternal=false){
  if(supplementalContext!==context){supplementalContext=context;supplementalView='original';}
  const lessonKey=source==='ilc'?ILC_PUBLIC_MAP[key()]:key();
  const hasRiceSolution=section==='summary'&&lessonKey==='Algebra 2|3|10';
+ const hasPrincipalSquareRoot=section==='summary'&&lessonKey==='Algebra 2|4|6';
+ $('principal-square-root-tab').hidden=!hasPrincipalSquareRoot;
+ if(supplementalView==='principalSquareRoot'&&!hasPrincipalSquareRoot)supplementalView='original';
  const material=sectionLabel?supplementalMaterial(lessonKey,section):null;
  $('overview-views').hidden=!sectionLabel;
  setSectionTabIcon(sectionLabel||'Overview');
@@ -3760,13 +3818,13 @@ function openSection(section,openExternal=false){
 
  if(supplementalView!=='original'){
   const visual=supplementalView==='visual';
-  const title=supplementalView==='inequalitiesAlternative'?'Alternative Warm-Up':supplementalView==='overviewAlt'?'Some Interesting Sums':supplementalView==='houses'?'That’s a Lot of Houses · Alternative':supplementalView==='antibiotics'?'The Sum of Antibiotics':supplementalView==='summingPractice'?'Summing Up · Practice':supplementalView==='decayFormula'?'Geometric Series · Ratio Less Than 1':supplementalView==='formula'?'Geometric Series Formula':supplementalView==='alternative'?'Alternative Cool Down':supplementalView==='story'?'Wheat & Chessboard':visual?'Visual':'Solution';
+  const title=supplementalView==='principalSquareRoot'?'Principal Square Root':supplementalView==='inequalitiesAlternative'?'Alternative Warm-Up':supplementalView==='overviewAlt'?'Some Interesting Sums':supplementalView==='houses'?'That’s a Lot of Houses · Alternative':supplementalView==='antibiotics'?'The Sum of Antibiotics':supplementalView==='summingPractice'?'Summing Up · Practice':supplementalView==='decayFormula'?'Geometric Series · Ratio Less Than 1':supplementalView==='formula'?'Geometric Series Formula':supplementalView==='alternative'?'Alternative Cool Down':supplementalView==='story'?'Wheat & Chessboard':visual?'Visual':'Solution';
   const answerBody=material.answers.length?material.answers.map(html=>'<section class="answer-card">'+html+'</section>').join(''):
    '<p>A worked solution is unavailable for this section.</p>';
   document.body.classList.remove('material-inline-controls','material-expand-in-heading');
   const frame=$('material-frame');
   frame.removeAttribute('scrolling');
-  navigateMaterial(frame,'srcdoc',supplementalView==='inequalitiesAlternative'?inequalitiesAlternativeDocument():supplementalView==='overviewAlt'?overviewAlternativeDocument:supplementalView==='houses'?housesActivityDocument:supplementalView==='antibiotics'?antibioticActivityDocument:supplementalView==='summingPractice'?summingPracticeDocument:supplementalView==='decayFormula'?geometricDecayFormulaDocument:supplementalView==='formula'?geometricFormulaDocument:supplementalView==='alternative'?alternativeCooldownDocument:supplementalView==='story'?wheatStoryDocument:visual?supplementalDocument(title,material.visuals.join(''),!supplementalVisuals[lessonKey+'|'+section]):
+  navigateMaterial(frame,'srcdoc',supplementalView==='principalSquareRoot'?principalSquareRootDocument:supplementalView==='inequalitiesAlternative'?inequalitiesAlternativeDocument():supplementalView==='overviewAlt'?overviewAlternativeDocument:supplementalView==='houses'?housesActivityDocument:supplementalView==='antibiotics'?antibioticActivityDocument:supplementalView==='summingPractice'?summingPracticeDocument:supplementalView==='decayFormula'?geometricDecayFormulaDocument:supplementalView==='formula'?geometricFormulaDocument:supplementalView==='alternative'?alternativeCooldownDocument:supplementalView==='story'?wheatStoryDocument:visual?supplementalDocument(title,material.visuals.join(''),!supplementalVisuals[lessonKey+'|'+section]):
    hasRiceSolution?riceSolutionDocument:supplementalDocument(title,answerBody,material.answers.length>0));
   frame.title=title;
   frame.style.height='100%';
