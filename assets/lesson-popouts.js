@@ -2698,7 +2698,10 @@
 
     const workbookPages = document.getElementById('floating-workbook-pages');
 
-    const bookletDefaults = {'Algebra 1|4|3':13,'Algebra 1|4|4':14,'Algebra 2|4|5':20};
+    const bookletDefaults = {'Algebra 1|4|3':13,'Algebra 1|4|4':14,'Algebra 1|4|5':15,'Algebra 2|4|5':20,'Algebra 2|4|6':24};
+    const classPageLabels = {
+      'Algebra 2|4|6': {summary:'Page 23', activity:'Pages 21–22', practice:'Pages 23–24'}
+    };
     const bookletStoragePrefix = 'nexus-cool-down-booklet-page-v1|';
     const teacherWorkbookPrefix = 'nexus-teacher-workbook-page-v1|';
     function bookletPageNumber(lesson) {
@@ -3027,9 +3030,10 @@
         '[data-objective-page="' + pageIndex + '"] .objective-phase-page-text'
       )?.textContent.trim();
       const workbookLesson = workbookPages?.dataset.workbookLesson;
+      const classPage = classPageLabels[workbookLesson]?.[section];
       const bookletNumber = section === 'cooldown' ? bookletPageNumber(workbookLesson) : undefined;
       const bookletPage = bookletNumber ? 'Page ' + bookletNumber + ' (Booklet)' : '(Booklet)';
-      const pageLabel = section === 'cooldown' ? bookletPage : (/\d/.test(pageText || '') ? pageText : '');
+      const pageLabel = section === 'cooldown' ? bookletPage : classPage || (/\d/.test(pageText || '') ? pageText : '');
       const starts = window.nexusWorkbookStarts?.[workbookLesson];
 
       if (section === 'summary') {
@@ -3063,8 +3067,12 @@
         const owner = actions.closest(questionCards + ',' + lessonCards);
         if (!owner) continue;
         const card = owner.matches(questionCards) ? owner : owner.querySelector(questionCards) || owner;
-        const label = section === 'activity' ? activityPageLabel(card,starts?.activity,pageLabel) :
-          section === 'practice' ? practicePageLabel(card,starts?.practice,pageLabel) : pageLabel;
+        let label = pageLabel;
+        if (section === 'activity' && (!classPage || card.closest('[data-lesson-warm-up]'))) {
+          label = activityPageLabel(card,starts?.activity,pageLabel);
+        } else if (section === 'practice' && !classPage) {
+          label = practicePageLabel(card,starts?.practice,pageLabel);
+        }
         if (section === 'cooldown') installBookletPageEdit(actions,workbookLesson);
         install(actions,card,section,doc,label,workbookLesson);
       }
