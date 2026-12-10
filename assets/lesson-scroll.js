@@ -9,6 +9,15 @@
   const paragraphPalette = {yellow: '#fff1a8', green: '#d6efd9', blue: '#d8eaff', purple: '#ebddfa'};
   const tools = {scroll: 'Scroll', pen: 'Pen', eraser: 'Eraser',
     paragraph: 'Highlight paragraph', sentence: 'Highlight sentence'};
+  const actionIcon = path => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+    aria-hidden="true"><path d="${path}"/></svg>`;
+  const focusIcon = actionIcon('M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6M12 11v2');
+  const fitIcon = actionIcon('M4 3h16M4 21h16M12 19V5M8 9l4-4 4 4m-8 6 4 4 4-4');
+  const restoreIcon = actionIcon('M8 8h12v12H8zM4 16V4h12');
+  const tabsIcon = actionIcon('M3 8h18v12H3zM3 8V5h7l2 3M13 5h8v3');
+  const launchIcon = actionIcon('M13 4h7v7m0-7-9 9m6 0v7H4V7h7');
+
   const phases = [
     ['preview', 'Cool Down Preview'],
     ['summary', 'Lesson Overview'],
@@ -28,10 +37,14 @@
       <label>Jump to phase <select aria-label="Jump to phase in scroll view"></select></label>
       <div class="continuous-lesson-actions">
         <button type="button" class="continuous-lesson-focus-tool" data-scroll-fit
-          aria-label="Fit Focus window height" aria-pressed="true">Restore size</button>
-        ${embedded ? '<a data-scroll-full-page target="_blank" rel="noopener">Open full page ↗</a>' : ''}
-        <button type="button" data-scroll-focus aria-controls="continuous-lesson-frame">Focus</button>
-        <button type="button" data-scroll-tabs aria-label="Return to lesson tabs">Tabs</button>
+          aria-label="Restore floating Focus window" title="Restore floating Focus window"
+          aria-pressed="true">${restoreIcon}</button>
+        ${embedded ? `<a data-scroll-full-page target="_blank" rel="noopener"
+          aria-label="Open full page in a new tab" title="Open full page in a new tab">${launchIcon}</a>` : ''}
+        <button type="button" data-scroll-focus aria-controls="continuous-lesson-frame"
+          aria-label="Focus" title="Focus">${focusIcon}</button>
+        <button type="button" data-scroll-tabs aria-label="Return to lesson tabs"
+          title="Return to lesson tabs">${tabsIcon}</button>
       </div>
     </div>
     <div class="continuous-lesson-tools" role="group" aria-label="Scroll Lesson annotation tools">
@@ -180,11 +193,22 @@
       outline: 2px solid currentColor;
       outline-offset: -3px;
     }
-    #continuous-lesson [data-scroll-full-page] {
+    #continuous-lesson .continuous-lesson-actions :is(button, a) {
       box-sizing: border-box;
-      display: inline-flex;
-      align-items: center;
+      display: inline-grid;
+      place-items: center;
+      width: 44px;
+      padding: 4px;
       text-decoration: none;
+      cursor: pointer;
+    }
+    #continuous-lesson:not(:popover-open) [data-scroll-fit] {display: none}
+    #continuous-lesson [data-scroll-full-page][data-presentation-icon] svg {display: none}
+    #continuous-lesson [data-scroll-full-page][data-presentation-icon]::before {
+      content: '';
+      width: 26px;
+      height: 26px;
+      background: center / contain no-repeat var(--scroll-presentation-icon);
     }
     #continuous-lesson .continuous-lesson-tools {
       display: flex;
@@ -818,8 +842,10 @@
   }
 
   function updateFocusFit() {
-    fitButton.textContent = fitHeight ? 'Restore size' : 'Fit height';
-    fitButton.title = fitHeight ? 'Restore floating Focus window' : 'Extend Focus from the top of the page to the bottom';
+    fitButton.innerHTML = fitHeight ? restoreIcon : fitIcon;
+    const label = fitHeight ? 'Restore floating Focus window' : 'Fit Focus window height';
+    fitButton.title = label;
+    fitButton.setAttribute('aria-label', label);
     fitButton.setAttribute('aria-pressed', String(fitHeight));
     positionFocus();
   }
@@ -840,7 +866,9 @@
         panel.removeAttribute('popover');
       }
     });
-    focusButton.textContent = expanded ? 'Exit Focus' : 'Focus';
+    const label = expanded ? 'Exit Focus' : 'Focus';
+    focusButton.title = label;
+    focusButton.setAttribute('aria-label', label);
     focusButton.setAttribute('aria-expanded', String(expanded));
     focusButton.focus({preventScroll: true});
   }
@@ -993,6 +1021,12 @@
   };
 
   if (fullPage) {
+    const presentation = document.getElementById('open-workspace');
+    const artwork = presentation && getComputedStyle(presentation, '::before').backgroundImage;
+    if (artwork && artwork !== 'none') {
+      fullPage.style.setProperty('--scroll-presentation-icon', artwork);
+      fullPage.setAttribute('data-presentation-icon', '');
+    }
     const updateFullPageLink = () => {
       const url = new URL(location.pathname, location.origin);
       url.hash = location.hash;
