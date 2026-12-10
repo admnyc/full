@@ -36,6 +36,19 @@
       <button type="button" class="continuous-lesson-focus-tool" data-scroll-move
         aria-label="Move Focus window" title="Drag or use the arrow keys to move the Focus window">✥</button>
       <label>Jump to phase <select aria-label="Jump to phase in scroll view"></select></label>
+      <div class="continuous-lesson-tools" role="group" aria-label="Scroll Lesson annotation tools">
+        ${Object.entries(tools).map(([tool, label]) => `
+          <button type="button" data-scroll-tool="${tool}" aria-label="${label}" title="${label}"
+            aria-pressed="${tool === 'scroll'}"><span aria-hidden="true">${icons?.[tool] ?? label}</span></button>
+        `).join('')}
+        <div role="group" class="continuous-lesson-colors" aria-label="Paragraph highlight colors">
+          ${Object.entries(paragraphPalette).map(([color, background]) => `
+            <button type="button" data-paragraph-color="${color}" style="--paragraph-swatch:${background}"
+              aria-label="${color[0].toUpperCase() + color.slice(1)} paragraph highlight"
+              title="${color[0].toUpperCase() + color.slice(1)}" aria-pressed="${color === 'yellow'}"></button>
+          `).join('')}
+        </div>
+      </div>
       <div class="continuous-lesson-actions">
         <button type="button" class="continuous-lesson-focus-tool" data-scroll-fit
           aria-label="Restore floating Focus window" title="Restore floating Focus window"
@@ -46,19 +59,6 @@
           aria-label="Focus" title="Focus">${focusIcon}</button>
         <button type="button" data-scroll-tabs aria-label="Return to lesson tabs"
           title="Return to lesson tabs">${tabsIcon}</button>
-      </div>
-    </div>
-    <div class="continuous-lesson-tools" role="group" aria-label="Scroll Lesson annotation tools">
-      ${Object.entries(tools).map(([tool, label]) => `
-        <button type="button" data-scroll-tool="${tool}" aria-label="${label}" title="${label}"
-          aria-pressed="${tool === 'scroll'}"><span aria-hidden="true">${icons?.[tool] ?? label}</span></button>
-      `).join('')}
-      <div role="group" class="continuous-lesson-colors" aria-label="Paragraph highlight colors">
-        ${Object.entries(paragraphPalette).map(([color, background]) => `
-          <button type="button" data-paragraph-color="${color}" style="--paragraph-swatch:${background}"
-            aria-label="${color[0].toUpperCase() + color.slice(1)} paragraph highlight"
-            title="${color[0].toUpperCase() + color.slice(1)}" aria-pressed="${color === 'yellow'}"></button>
-        `).join('')}
       </div>
     </div>
     <iframe id="continuous-lesson-frame" title="Continuous lesson" tabindex="0"
@@ -98,7 +98,7 @@
       inset: 0;
       z-index: 3;
       display: grid;
-      grid-template-rows: auto auto minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
       background: var(--site-surface, #fff);
       color: var(--site-ink, #153854);
     }
@@ -117,19 +117,29 @@
     }
     #continuous-lesson .continuous-lesson-actions {
       display: flex;
-      flex-wrap: wrap;
+      flex: 0 0 auto;
       gap: 4px;
     }
     #continuous-lesson .continuous-lesson-toolbar {
       display: flex;
-      justify-content: space-between;
+      justify-content: flex-start;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 4px 10px;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      gap: 8px;
       padding: 4px 8px;
       background: var(--site-tint, #e2f3fc);
       border-bottom: 1px solid var(--site-border, #91b7c0);
       font: 600 15px/1.25 system-ui, sans-serif;
+    }
+    #continuous-lesson .continuous-lesson-toolbar > label {
+      display: grid;
+      flex: 0 0 clamp(155px, 22vw, 265px);
+      font-size: 13px;
+    }
+    #continuous-lesson .continuous-lesson-toolbar select {
+      width: 100%;
+      font-size: 15px;
     }
     #continuous-lesson:not(:popover-open) .continuous-lesson-focus-tool {
       display: none;
@@ -139,13 +149,13 @@
     }
     #continuous-lesson:popover-open [data-scroll-move] {
       flex: 0 0 44px;
+      touch-action: none;
     }
     #continuous-lesson:popover-open .continuous-lesson-toolbar {
-      justify-content: flex-start;
-      touch-action: none;
+      touch-action: pan-x;
       user-select: none;
     }
-    #continuous-lesson:popover-open .continuous-lesson-actions {
+    #continuous-lesson .continuous-lesson-actions {
       margin-inline-start: auto;
     }
     #continuous-lesson[data-scroll-dragging] :is(.continuous-lesson-toolbar, [data-scroll-move]) {
@@ -213,12 +223,8 @@
     }
     #continuous-lesson .continuous-lesson-tools {
       display: flex;
-      flex-wrap: wrap;
+      flex: 0 0 auto;
       gap: 4px;
-      padding: 4px 8px;
-      background: var(--site-tint, #e2f3fc);
-      border-bottom: 1px solid var(--site-border, #91b7c0);
-      font: 600 14px/1.25 system-ui, sans-serif;
     }
     #continuous-lesson :is([data-scroll-tool], [data-paragraph-color]) {
       display: inline-grid;
@@ -231,7 +237,6 @@
     #continuous-lesson [data-scroll-tool] svg {display: block}
     #continuous-lesson .continuous-lesson-colors:not([hidden]) {
       display: inline-flex;
-      flex-wrap: wrap;
       gap: 4px;
       padding-inline-start: 4px;
     }
@@ -650,6 +655,19 @@
         color: var(--site-ink, #153854);
         font: 700 clamp(19px, 2.6vw, 28px)/1.25 system-ui, sans-serif;
       }
+      [data-scroll-focus] .lesson > section {
+        --scroll-focus-text-size: clamp(23px, 2.6vw, 34px);
+        font-size: var(--scroll-focus-text-size);
+      }
+      [data-scroll-focus] .lesson > section :is(p,li,blockquote,dl,dt,dd,figcaption,.teacher-answer-content) {
+        font-size: var(--scroll-focus-text-size) !important;
+      }
+      [data-scroll-focus] .lesson > section :is(h1,h2,h3,h4) {
+        font-size: clamp(26px, 3vw, 38px) !important;
+      }
+      [data-scroll-focus] .lesson > section :is(th,td,caption,td p,th p,td li,th li) {
+        font-size: clamp(17px, 2vw, 26px) !important;
+      }
       .im-c-page-heading, [data-scroll-focus] [data-scroll-source-link] { display: none !important; }
       [data-scroll-annotation-mode="pen"] [data-phase],
       [data-scroll-annotation-mode="eraser"] [data-phase] {
@@ -896,7 +914,7 @@
 
   toolbar.addEventListener('pointerdown', event => {
     if (!panel.matches(':popover-open') || drag || !event.isPrimary || event.button !== 0) return;
-    if (event.target !== moveButton && event.target.closest('label, select, button, a')) return;
+    if (event.target !== moveButton && (event.pointerType === 'touch' || event.target.closest('label, select, button, a'))) return;
     const rect = panel.getBoundingClientRect();
     drag = {id: event.pointerId, x: event.clientX, y: event.clientY,
       dx: event.clientX - rect.left, dy: event.clientY - rect.top, width: rect.width};
