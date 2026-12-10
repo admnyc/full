@@ -17,7 +17,6 @@
   const fitIcon = actionIcon('M4 3h16M4 21h16M12 19V5M8 9l4-4 4 4m-8 6 4 4 4-4');
   const restoreIcon = actionIcon('M8 8h12v12H8zM4 16V4h12');
   const tabsIcon = actionIcon('M3 8h18v12H3zM3 8V5h7l2 3M13 5h8v3');
-  const launchIcon = actionIcon('M13 4h7v7m0-7-9 9m6 0v7H4V7h7');
 
   const phases = [
     ['preview', 'Cool Down Preview'],
@@ -53,8 +52,6 @@
         <button type="button" class="continuous-lesson-focus-tool" data-scroll-fit
           aria-label="Restore floating Focus window" title="Restore floating Focus window"
           aria-pressed="true">${restoreIcon}</button>
-        ${embedded ? `<a data-scroll-full-page target="_blank" rel="noopener"
-          aria-label="Open full page in a presentation window" title="Open full page in a presentation window">${launchIcon}</a>` : ''}
         <button type="button" data-scroll-focus aria-controls="continuous-lesson-frame"
           aria-label="Focus" title="Focus">${focusIcon}</button>
         <button type="button" data-scroll-tabs aria-label="Return to lesson tabs"
@@ -73,7 +70,6 @@
   const toolbar = panel.querySelector('.continuous-lesson-toolbar');
   const picker = panel.querySelector('select');
   const focusButton = panel.querySelector('[data-scroll-focus]');
-  const fullPage = panel.querySelector('[data-scroll-full-page]');
   const moveButton = panel.querySelector('[data-scroll-move]');
   const fitButton = panel.querySelector('[data-scroll-fit]');
   const resizeGrip = panel.querySelector('[data-scroll-resize]');
@@ -161,7 +157,7 @@
     #continuous-lesson[data-scroll-dragging] :is(.continuous-lesson-toolbar, [data-scroll-move]) {
       cursor: grabbing;
     }
-    #continuous-lesson :is(select, button, [data-scroll-full-page]) {
+    #continuous-lesson :is(select, button) {
       min-height: 44px;
       max-width: 100%;
       padding: 4px 8px;
@@ -204,7 +200,7 @@
       outline: 2px solid currentColor;
       outline-offset: -3px;
     }
-    #continuous-lesson .continuous-lesson-actions :is(button, a) {
+    #continuous-lesson .continuous-lesson-actions button {
       box-sizing: border-box;
       display: inline-grid;
       place-items: center;
@@ -214,13 +210,6 @@
       cursor: pointer;
     }
     #continuous-lesson:not(:popover-open) [data-scroll-fit] {display: none}
-    #continuous-lesson [data-scroll-full-page][data-presentation-icon] svg {display: none}
-    #continuous-lesson [data-scroll-full-page][data-presentation-icon]::before {
-      content: '';
-      width: 26px;
-      height: 26px;
-      background: center / contain no-repeat var(--scroll-presentation-icon);
-    }
     #continuous-lesson .continuous-lesson-tools {
       display: flex;
       flex: 0 0 auto;
@@ -1047,70 +1036,51 @@
     return true;
   };
 
-  if (fullPage) {
-    const presentation = document.getElementById('open-workspace');
-    const artwork = presentation && getComputedStyle(presentation, '::before').backgroundImage;
-    if (artwork && artwork !== 'none') {
-      fullPage.style.setProperty('--scroll-presentation-icon', artwork);
-      fullPage.setAttribute('data-presentation-icon', '');
-    }
-    if (schoolNexus) {
-      fullPage.href = 'https://www.k478.org/nexus';
-      fullPage.title = 'Open k478.org/nexus in a presentation window';
-      const saveLaunch = () => {
-        // Google Sites keeps the school address outside the lesson frame. Its
-        // new embed reads this one-time handoff from the same browser storage.
-        try {
-          localStorage.setItem(schoolLaunchKey, JSON.stringify({
-            lesson: window.nexusScrollLessonContent()?.key,
-            phase: desiredPhase,
-            expires: Date.now() + 30000
-          }));
-        } catch {}
-      };
-      fullPage.addEventListener('click', saveLaunch);
-      fullPage.addEventListener('auxclick', event => {
-        if (event.button === 1) saveLaunch();
-      });
+  window.openNexusScrollPresentation = button => {
+    const lesson = window.nexusScrollLessonContent()?.key;
+    if (!lesson) return false;
+    if (!embedded) return window.openNexusScrollLesson(button);
 
-      let launch;
-      try {
-        launch = JSON.parse(localStorage.getItem(schoolLaunchKey) || 'null');
-        if (launch) localStorage.removeItem(schoolLaunchKey);
-      } catch {}
-      if (launch?.expires > Date.now() &&
-          launch.lesson === window.nexusScrollLessonContent()?.key &&
-          phases.some(([id]) => id === launch.phase) &&
-          window.openNexusScrollLesson()) {
-        jump(launch.phase);
-      }
-    } else {
-      const updateFullPageLink = () => {
-        const url = new URL(location.pathname, location.origin);
-        url.hash = location.hash;
-        url.searchParams.set('scrollLesson', desiredPhase);
-        fullPage.href = url.href;
-      };
-      updateFullPageLink();
-      fullPage.addEventListener('pointerdown', updateFullPageLink);
-      fullPage.addEventListener('focus', updateFullPageLink);
-      fullPage.addEventListener('click', updateFullPageLink);
+    const url = schoolNexus
+      ? new URL('https://www.k478.org/nexus')
+      : new URL(location.pathname, location.origin);
+    if (!schoolNexus) {
+      url.hash = location.hash;
+      url.searchParams.set('scrollLesson', 'preview');
     }
-    fullPage.addEventListener('click', event => {
-      if (event.defaultPrevented || event.button !== 0 ||
-          event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      const popup = window.open('about:blank', '_blank',
-        'popup=yes,width=1280,height=900,resizable=yes,scrollbars=yes');
-      if (!popup) return;
-      event.preventDefault();
-      popup.opener = null;
-      popup.location.replace(fullPage.href);
-      popup.focus();
-    });
-  } else {
-    const phase = new URLSearchParams(location.search).get('scrollLesson');
-    if (phases.some(([id]) => id === phase) && window.openNexusScrollLesson()) jump(phase);
+
+    const popup = window.open('about:blank', '_blank',
+      'popup=yes,width=1280,height=900,resizable=yes,scrollbars=yes');
+    if (!popup) return window.openNexusScrollLesson(button);
+    if (schoolNexus) {
+      // The new school embed reads this handoff from the same browser storage.
+      try {
+        localStorage.setItem(schoolLaunchKey, JSON.stringify({
+          lesson, phase: 'preview', expires: Date.now() + 30000
+        }));
+      } catch {
+        popup.close();
+        return window.openNexusScrollLesson(button);
+      }
+    }
+    popup.opener = null;
+    popup.location.replace(url.href);
+    popup.focus();
+    return true;
+  };
+
+  let phase = new URLSearchParams(location.search).get('scrollLesson');
+  if (schoolNexus) {
+    let launch;
+    try {
+      launch = JSON.parse(localStorage.getItem(schoolLaunchKey) || 'null');
+      if (launch) localStorage.removeItem(schoolLaunchKey);
+    } catch {}
+    if (launch?.expires > Date.now() && launch.lesson === window.nexusScrollLessonContent()?.key) {
+      phase = launch.phase;
+    }
   }
+  if (phases.some(([id]) => id === phase) && window.openNexusScrollLesson()) jump(phase);
   window.nexusScrollLessonPhase = jump;
   picker.addEventListener('change', () => jump(picker.value));
   focusButton.setAttribute('aria-expanded', 'false');
