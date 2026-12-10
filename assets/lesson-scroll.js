@@ -5,6 +5,8 @@
   if (!viewport || !window.nexusScrollLessonContent) return;
 
   const embedded = window.self !== window.top;
+  const schoolNexus = embedded && /^\/nexus\/?$/.test(location.pathname);
+  const schoolLaunchKey = 'k478-nexus-scroll-launch-v1';
   const icons = window.nexusAnnotationIcons;
   const paragraphPalette = {yellow: '#fff1a8', green: '#d6efd9', blue: '#d8eaff', purple: '#ebddfa'};
   const tools = {scroll: 'Scroll', pen: 'Pen', eraser: 'Eraser',
@@ -1027,16 +1029,48 @@
       fullPage.style.setProperty('--scroll-presentation-icon', artwork);
       fullPage.setAttribute('data-presentation-icon', '');
     }
-    const updateFullPageLink = () => {
-      const url = new URL(location.pathname, location.origin);
-      url.hash = location.hash;
-      url.searchParams.set('scrollLesson', desiredPhase);
-      fullPage.href = url.href;
-    };
-    updateFullPageLink();
-    fullPage.addEventListener('pointerdown', updateFullPageLink);
-    fullPage.addEventListener('focus', updateFullPageLink);
-    fullPage.addEventListener('click', updateFullPageLink);
+    if (schoolNexus) {
+      fullPage.href = 'https://www.k478.org/nexus';
+      fullPage.title = 'Open k478.org/nexus in a new tab';
+      const saveLaunch = () => {
+        // Google Sites keeps the school address outside the lesson frame. Its
+        // new embed reads this one-time handoff from the same browser storage.
+        try {
+          localStorage.setItem(schoolLaunchKey, JSON.stringify({
+            lesson: window.nexusScrollLessonContent()?.key,
+            phase: desiredPhase,
+            expires: Date.now() + 30000
+          }));
+        } catch {}
+      };
+      fullPage.addEventListener('click', saveLaunch);
+      fullPage.addEventListener('auxclick', event => {
+        if (event.button === 1) saveLaunch();
+      });
+
+      let launch;
+      try {
+        launch = JSON.parse(localStorage.getItem(schoolLaunchKey) || 'null');
+        if (launch) localStorage.removeItem(schoolLaunchKey);
+      } catch {}
+      if (launch?.expires > Date.now() &&
+          launch.lesson === window.nexusScrollLessonContent()?.key &&
+          phases.some(([id]) => id === launch.phase) &&
+          window.openNexusScrollLesson()) {
+        jump(launch.phase);
+      }
+    } else {
+      const updateFullPageLink = () => {
+        const url = new URL(location.pathname, location.origin);
+        url.hash = location.hash;
+        url.searchParams.set('scrollLesson', desiredPhase);
+        fullPage.href = url.href;
+      };
+      updateFullPageLink();
+      fullPage.addEventListener('pointerdown', updateFullPageLink);
+      fullPage.addEventListener('focus', updateFullPageLink);
+      fullPage.addEventListener('click', updateFullPageLink);
+    }
   } else {
     const phase = new URLSearchParams(location.search).get('scrollLesson');
     if (phases.some(([id]) => id === phase) && window.openNexusScrollLesson()) jump(phase);
