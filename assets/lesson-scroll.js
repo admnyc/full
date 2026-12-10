@@ -650,7 +650,7 @@
         color: var(--site-ink, #153854);
         font: 700 clamp(19px, 2.6vw, 28px)/1.25 system-ui, sans-serif;
       }
-      .im-c-page-heading { display: none !important; }
+      .im-c-page-heading, [data-scroll-focus] [data-scroll-source-link] { display: none !important; }
       [data-scroll-annotation-mode="pen"] [data-phase],
       [data-scroll-annotation-mode="eraser"] [data-phase] {
         touch-action: none;
@@ -706,7 +706,11 @@
         section.append(note);
       }
       const link = resourceLink(doc, url || record.teacherUrl, url ? 'Open original material' : 'Open teacher resources');
-      if (link) section.append(link);
+      if (link) {
+        // Keep the source available in Focus when the phase only has a link.
+        if (markup && url) link.setAttribute('data-scroll-source-link', '');
+        section.append(link);
+      }
       main.append(section);
     }
     const credit = doc.createElement('footer');
@@ -758,6 +762,7 @@
     const doc = frame.contentDocument;
     if (panel.hidden || doc?.documentElement.dataset.generation !== String(generation)) return;
     window.nexusStyleScrollLesson(doc);
+    doc.documentElement.toggleAttribute('data-scroll-focus', panel.matches(':popover-open'));
     finishAnnotation = installLessonAnnotations(doc);
     jump(desiredPhase);
     const sections = Array.from(doc.querySelectorAll('[data-phase]')).reverse();
@@ -868,6 +873,7 @@
         panel.hidePopover();
         panel.removeAttribute('popover');
       }
+      frame.contentDocument?.documentElement.toggleAttribute('data-scroll-focus', expanded);
     });
     const label = expanded ? 'Exit Focus' : 'Focus';
     focusButton.title = label;
