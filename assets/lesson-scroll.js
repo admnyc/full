@@ -5,6 +5,10 @@
   if (!viewport || !window.nexusScrollLessonContent) return;
 
   const embedded = window.self !== window.top;
+  const icons = window.nexusAnnotationIcons;
+  const paragraphPalette = {yellow: '#fff1a8', green: '#d6efd9', blue: '#d8eaff', purple: '#ebddfa'};
+  const tools = {scroll: 'Scroll', pen: 'Pen', eraser: 'Eraser',
+    paragraph: 'Highlight paragraph', sentence: 'Highlight sentence'};
   const phases = [
     ['preview', 'Cool Down Preview'],
     ['summary', 'Lesson Overview'],
@@ -31,11 +35,17 @@
       </div>
     </div>
     <div class="continuous-lesson-tools" role="group" aria-label="Scroll Lesson annotation tools">
-      <button type="button" data-scroll-tool="scroll" aria-pressed="true">Scroll</button>
-      <button type="button" data-scroll-tool="pen" aria-pressed="false">Pen</button>
-      <button type="button" data-scroll-tool="eraser" aria-pressed="false">Eraser</button>
-      <button type="button" data-scroll-tool="paragraph" aria-pressed="false">Highlight paragraph</button>
-      <button type="button" data-scroll-tool="sentence" aria-pressed="false">Highlight sentence</button>
+      ${Object.entries(tools).map(([tool, label]) => `
+        <button type="button" data-scroll-tool="${tool}" aria-label="${label}" title="${label}"
+          aria-pressed="${tool === 'scroll'}"><span aria-hidden="true">${icons?.[tool] ?? label}</span></button>
+      `).join('')}
+      <div role="group" class="continuous-lesson-colors" aria-label="Paragraph highlight colors" hidden>
+        ${Object.entries(paragraphPalette).map(([color, background]) => `
+          <button type="button" data-paragraph-color="${color}" style="--paragraph-swatch:${background}"
+            aria-label="${color[0].toUpperCase() + color.slice(1)} paragraph highlight"
+            title="${color[0].toUpperCase() + color.slice(1)}" aria-pressed="${color === 'yellow'}"></button>
+        `).join('')}
+      </div>
     </div>
     <iframe id="continuous-lesson-frame" title="Continuous lesson" tabindex="0"
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
@@ -54,6 +64,8 @@
   const fitButton = panel.querySelector('[data-scroll-fit]');
   const resizeGrip = panel.querySelector('[data-scroll-resize]');
   const annotationButtons = [...panel.querySelectorAll('[data-scroll-tool]')];
+  const colorPalette = panel.querySelector('.continuous-lesson-colors');
+  const colorButtons = [...colorPalette.querySelectorAll('[data-paragraph-color]')];
   const pageChrome = document.querySelectorAll(
     '#learning-header, #objective-side-slot, #objective-phase-progress, #announcement-bar'
   );
@@ -183,9 +195,37 @@
       border-bottom: 1px solid var(--site-border, #91b7c0);
       font: 600 14px/1.25 system-ui, sans-serif;
     }
+    #continuous-lesson :is([data-scroll-tool], [data-paragraph-color]) {
+      display: inline-grid;
+      place-items: center;
+      width: 44px;
+      padding: 4px;
+      font: 600 21px/1 system-ui, sans-serif;
+      cursor: pointer;
+    }
+    #continuous-lesson [data-scroll-tool] svg {display: block}
+    #continuous-lesson .continuous-lesson-colors:not([hidden]) {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding-inline-start: 4px;
+    }
+    #continuous-lesson [data-paragraph-color]::before {
+      content: '';
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 1px solid #647b86;
+      background: var(--paragraph-swatch);
+    }
+    #continuous-lesson [data-paragraph-color][aria-pressed="true"] {
+      outline: 2px solid var(--site-ink, #153854);
+      outline-offset: -3px;
+    }
     #continuous-lesson [data-scroll-tool][aria-pressed="true"] {
-      background: var(--site-ink, #153854);
-      color: var(--site-surface, #fff);
+      background: #fff1a8;
+      outline: 2px solid var(--site-ink, #153854);
+      outline-offset: -3px;
     }
     #continuous-lesson-frame {
       width: 100%;
@@ -207,6 +247,7 @@
   let drag;
   let resize;
   let annotationMode = 'scroll';
+  let paragraphColor = 'yellow';
   let finishAnnotation;
   const lessonNotes = new Map();
 
@@ -216,12 +257,20 @@
     for (const button of annotationButtons) {
       button.setAttribute('aria-pressed', String(button.dataset.scrollTool === annotationMode));
     }
+    colorPalette.hidden = annotationMode !== 'paragraph';
     const root = frame.contentDocument?.documentElement;
     if (root) root.dataset.scrollAnnotationMode = annotationMode;
   }
 
   for (const button of annotationButtons) {
     button.addEventListener('click', () => setAnnotationMode(button.dataset.scrollTool));
+  }
+
+  for (const button of colorButtons) {
+    button.addEventListener('click', () => {
+      paragraphColor = button.dataset.paragraphColor;
+      for (const swatch of colorButtons) swatch.setAttribute('aria-pressed', String(swatch === button));
+    });
   }
 
   function resourceLink(doc, url, label) {
@@ -416,9 +465,15 @@
       return result;
     }
 
+    const savedParagraphColor = value => value === true ? 'yellow' :
+      Object.hasOwn(paragraphPalette, value) ? value : null;
+
     function paintHighlights() {
       for (const [id, block] of anchors) {
-        if (id.includes('|text|')) block.toggleAttribute('data-scroll-paragraph-highlight', Boolean(notes.paragraphs[id]));
+        if (!id.includes('|text|')) continue;
+        const color = savedParagraphColor(notes.paragraphs[id]);
+        if (color) block.dataset.scrollParagraphHighlight = color;
+        else block.removeAttribute('data-scroll-paragraph-highlight');
       }
       if (!canHighlightSentence) return;
       doc.querySelectorAll('[data-scroll-sentence-math]').forEach(node => node.removeAttribute('data-scroll-sentence-math'));
@@ -440,8 +495,8 @@
       const id = ids.get(block);
       if (!id) return;
       if (annotationMode === 'paragraph') {
-        if (notes.paragraphs[id]) delete notes.paragraphs[id];
-        else notes.paragraphs[id] = true;
+        if (savedParagraphColor(notes.paragraphs[id]) === paragraphColor) delete notes.paragraphs[id];
+        else notes.paragraphs[id] = paragraphColor;
       } else if (canHighlightSentence) {
         const containsPoint = rect => event.clientX >= rect.left && event.clientX <= rect.right &&
           event.clientY >= rect.top && event.clientY <= rect.bottom;
@@ -586,8 +641,10 @@
         pointer-events: none;
         z-index: 2;
       }
+      ${Object.entries(paragraphPalette).map(([color, background]) =>
+        `[data-scroll-paragraph-highlight="${color}"] { background-color: ${background} !important; }`).join('')}
+      [data-scroll-sentence-math] { background-color: #fff0a3 !important; }
       [data-scroll-paragraph-highlight], [data-scroll-sentence-math] {
-        background-color: #fff0a3 !important;
         color: #172b3a !important;
       }
       ::highlight(nexus-scroll-sentences) { background: #fff0a3; color: #172b3a; }
