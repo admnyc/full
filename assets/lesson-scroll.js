@@ -213,7 +213,7 @@
       user-select: none;
     }
     #continuous-lesson[data-scroll-placement="docked"] [data-scroll-resize] {
-      cursor: ns-resize;
+      cursor: nwse-resize;
     }
     #continuous-lesson:not(:popover-open) [data-scroll-resize],
     #continuous-lesson [data-scroll-resize]:disabled {display: none}
@@ -294,6 +294,7 @@
   let floatingPosition;
   let preferredWidth;
   let preferredDockHeight;
+  let preferredDockWidth;
   let drag;
   let resize;
   let annotationMode = 'scroll';
@@ -858,7 +859,11 @@
     const height = Math.max(minimum, Math.min(preferredDockHeight ?? maximum, maximum));
     const left = Math.max(bounds.left, header.left);
     const right = Math.min(bounds.left + bounds.width, header.right);
-    return {left, top, width: Math.max(1, right - left), height, minimum, maximum};
+    const maxWidth = Math.max(1, right - left);
+    const defaultWidth = maxWidth * 0.75;
+    const minWidth = Math.min(560, defaultWidth);
+    const width = Math.max(minWidth, Math.min(preferredDockWidth ?? defaultWidth, maxWidth));
+    return {left: left + (maxWidth - width) / 2, top, width, height, minimum, maximum, minWidth, maxWidth};
   }
 
   function positionFocus() {
@@ -887,7 +892,12 @@
     resizeGrip.setAttribute('aria-valuemin', minimum);
     resizeGrip.setAttribute('aria-valuemax', maximum);
     resizeGrip.setAttribute('aria-valuenow', Math.min(maximum, Math.round(dock ? height : width)));
-    resizeGrip.disabled = minimum === maximum;
+    if (dock) {
+      resizeGrip.setAttribute('aria-valuetext', Math.round(height) + ' pixels high, ' + Math.round(width) + ' pixels wide');
+    } else {
+      resizeGrip.removeAttribute('aria-valuetext');
+    }
+    resizeGrip.disabled = minimum === maximum && (!dock || dock.minWidth === dock.maxWidth);
   }
 
   function preserveReadingPosition(update) {
@@ -917,7 +927,7 @@
     panel.dataset.scrollPlacement = placement;
     resizeGrip.setAttribute('aria-label', docked ? 'Focus window height' : 'Focus window width');
     resizeGrip.setAttribute('aria-orientation', docked ? 'vertical' : 'horizontal');
-    resizeGrip.title = docked ? 'Drag up or down to resize the Focus window' :
+    resizeGrip.title = docked ? 'Drag the bottom-right corner to resize the Focus window' :
       'Drag left or right to resize the Focus window';
     positionFocus();
   }
@@ -1000,11 +1010,11 @@
     placement = placement === 'docked' ? 'full-height' : 'docked';
     updateFocusFit();
   }));
-  function resizeDock(height) {
-    const minimum = Number(resizeGrip.getAttribute('aria-valuemin'));
-    const maximum = Number(resizeGrip.getAttribute('aria-valuemax'));
+  function resizeDock(width, height) {
+    const dock = dockGeometry(focusBounds());
     preserveReadingPosition(() => {
-      preferredDockHeight = Math.max(minimum, Math.min(maximum, Math.round(height)));
+      preferredDockWidth = Math.max(dock.minWidth, Math.min(dock.maxWidth, width));
+      preferredDockHeight = Math.max(dock.minimum, Math.min(dock.maximum, Math.round(height)));
       positionFocus();
     });
   }
@@ -1028,7 +1038,7 @@
   resizeGrip.addEventListener('pointermove', event => {
     if (resize?.id !== event.pointerId) return;
     if (placement === 'docked') {
-      resizeDock(resize.height + event.clientY - resize.y);
+      resizeDock(resize.width + 2 * (event.clientX - resize.x), resize.height + event.clientY - resize.y);
       return;
     }
     const change = event.clientX - resize.x;
@@ -1041,9 +1051,10 @@
     if (placement === 'docked') {
       const targets = {ArrowDown: height - 24, ArrowUp: height + 24,
         Home: Number(resizeGrip.getAttribute('aria-valuemin')), End: Number(resizeGrip.getAttribute('aria-valuemax'))};
-      if (!(event.key in targets)) return;
+      const widths = {ArrowLeft: width - 16, ArrowRight: width + 16};
+      if (!(event.key in targets) && !(event.key in widths)) return;
       event.preventDefault();
-      resizeDock(targets[event.key]);
+      resizeDock(widths[event.key] ?? width, targets[event.key] ?? height);
       return;
     }
     const targets = {ArrowLeft: width - 16, ArrowRight: width + 16, Home: 560, End: focusBounds().width};
