@@ -18,6 +18,7 @@
   const fitIcon = actionIcon('M4 3h16M4 21h16M12 19V5M8 9l4-4 4 4m-8 6 4 4 4-4');
   const restoreIcon = actionIcon('M8 8h12v12H8zM4 16V4h12');
   const tabsIcon = actionIcon('M3 8h18v12H3zM3 8V5h7l2 3M13 5h8v3');
+  const teacherAnswersIcon = actionIcon('M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z');
 
   const phases = [
     ['preview', 'Cool Down Preview'],
@@ -380,6 +381,13 @@
     }
     if (phase === 'preview') {
       content.querySelectorAll('.teacher-answers,.teacher-answer-content').forEach(node => node.remove());
+    } else {
+      for (const toggle of content.querySelectorAll('details.teacher-answers > summary')) {
+        toggle.classList.add('scroll-teacher-answer-toggle');
+        toggle.setAttribute('aria-label', 'Teacher answers');
+        toggle.title = 'Teacher answers';
+        toggle.innerHTML = teacherAnswersIcon;
+      }
     }
     const duplicateHeading = content.querySelector('.native-cooldown > h2');
     duplicateHeading?.remove();
@@ -668,6 +676,41 @@
       .lesson > section { padding-block: 8px 20px; min-height: 28vh; }
       .lesson > section + section { border-top: 2px solid var(--site-tint, #c8e2ef); }
       .lesson > section:last-of-type { min-height: 95vh; }
+      .lesson details.teacher-answers:has(> .scroll-teacher-answer-toggle) {
+        margin: 10px 0 0;
+        border: 0;
+        background: transparent;
+      }
+      .lesson details.teacher-answers > .scroll-teacher-answer-toggle {
+        display: grid;
+        place-items: center;
+        box-sizing: border-box;
+        width: 44px;
+        height: 44px;
+        margin-inline-start: auto;
+        padding: 0;
+        border: 1px solid var(--site-border, #91b7c0);
+        border-radius: 6px;
+        background: var(--site-surface, #fff);
+        color: var(--site-ink, #153854);
+        list-style: none;
+      }
+      .scroll-teacher-answer-toggle::-webkit-details-marker { display: none; }
+      .lesson details.teacher-answers[open] > .scroll-teacher-answer-toggle {
+        background: var(--site-tint, #e2f3fc);
+        outline: 2px solid currentColor;
+        outline-offset: -3px;
+      }
+      .lesson .scroll-teacher-answer-toggle:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 2px;
+      }
+      .lesson .scroll-teacher-answer-toggle + .teacher-answer-content {
+        margin-block-start: 8px;
+        border: 1px solid var(--site-border, #91b7c0);
+        border-radius: 6px;
+        background: var(--site-tint, #f3f8f6);
+      }
       .lesson .continuous-phase-heading {
         margin: 0 0 12px;
         padding: 9px 12px;
