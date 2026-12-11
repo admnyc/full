@@ -23,9 +23,9 @@
   const phases = [
     ['preview', 'Closure Preview'],
     ['summary', 'Lesson Overview'],
-    ['activity', 'Activity & Synthesis'],
-    ['practice', 'Practice'],
-    ['cooldown', 'Cool Down']
+    ['activity', 'Activity'],
+    ['practice', 'Application'],
+    ['cooldown', 'Lesson Closure']
   ];
 
   const panel = document.createElement('section');
@@ -617,7 +617,7 @@
       const erase = annotationMode === 'eraser' || (event.pointerType === 'pen' && event.button === 5);
       if (active || !event.isPrimary || (!erase && annotationMode !== 'pen') ||
           (event.button !== 0 && !(event.pointerType === 'pen' && event.button === 5)) ||
-          event.target.closest(controls)) return;
+          event.target.closest(controls + ',.continuous-phase-bar')) return;
       const phase = event.target.closest('.lesson > [data-phase]');
       if (!phase) return;
       const anchor = event.target.closest(cardSelector) || phase;
@@ -647,7 +647,7 @@
     view.addEventListener('blur', finish);
     doc.addEventListener('click', event => {
       if ((annotationMode !== 'scroll' && annotationMode !== 'sentence') ||
-          event.defaultPrevented || event.button !== 0 || event.target.closest(controls) ||
+          event.defaultPrevented || event.button !== 0 || event.target.closest(controls + ',.continuous-phase-bar') ||
           doc.getSelection()?.isCollapsed === false) return;
       const block = event.target.closest(textSelector);
       if (block) highlightText(event, block);
@@ -711,14 +711,46 @@
         border-radius: 6px;
         background: var(--site-tint, #f3f8f6);
       }
-      .lesson .continuous-phase-heading {
+      .lesson .continuous-phase-bar {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 3;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .65rem;
         margin: 0 0 12px;
-        padding: 9px 12px;
+        padding: 9px 12px 12px;
         border-radius: 6px;
+        overflow: hidden;
         background: var(--site-tint, #e2f3fc);
         color: var(--site-ink, #153854);
+      }
+      .lesson .continuous-phase-heading {
+        margin: 0;
+        padding: 0;
+        color: inherit;
         font: 700 clamp(19px, 2.6vw, 28px)/1.25 system-ui, sans-serif;
       }
+      .continuous-phase-time {
+        flex: none;
+        font: 700 clamp(16px, 2vw, 24px)/1.25 system-ui, sans-serif;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .continuous-phase-progress {
+        position: absolute;
+        inset: auto 0 0;
+        display: block;
+        width: 100%;
+        height: 5px;
+        border: 0;
+        appearance: none;
+        background: var(--site-border, #91b7c0);
+      }
+      .continuous-phase-progress::-webkit-progress-bar { background: transparent; }
+      .continuous-phase-progress::-webkit-progress-value { background: var(--site-ink, #153854); }
+      .continuous-phase-progress::-moz-progress-bar { background: var(--site-ink, #153854); }
       [data-scroll-focus] .lesson > section {
         --scroll-focus-text-size: clamp(23px, 2.6vw, 34px);
         font-size: var(--scroll-focus-text-size);
@@ -770,7 +802,17 @@
       heading.id = 'scroll-heading-' + phase;
       heading.textContent = label;
       section.setAttribute('aria-labelledby', heading.id);
-      section.append(heading);
+      const bar = doc.createElement('header');
+      bar.className = 'continuous-phase-bar';
+      const time = doc.createElement('span');
+      time.className = 'continuous-phase-time';
+      const progress = doc.createElement('progress');
+      progress.className = 'continuous-phase-progress';
+      progress.setAttribute('aria-label', label + ' progress');
+      progress.max = 1;
+      progress.value = 0;
+      bar.append(heading, time, progress);
+      section.append(bar);
       const {markup, url} = record.sections[phase === 'preview' ? 'cooldown' : phase];
       if (markup) {
         appendMarkup(section, markup, phase);
@@ -833,15 +875,38 @@
     if (doc?.documentElement.dataset.generation === String(generation)) {
       const section = doc.querySelector('[data-phase="' + phase + '"]');
       // Scroll only the lesson. scrollIntoView also scrolls the school site's ancestor frame.
-      if (section) doc.defaultView.scrollBy({top: section.getBoundingClientRect().top, behavior: 'instant'});
+      if (section) {
+        const padding = parseFloat(doc.defaultView.getComputedStyle(section).paddingTop);
+        const top = section.getBoundingClientRect().top + section.clientTop + padding;
+        doc.defaultView.scrollBy({top, behavior: 'instant'});
+      }
     }
     return true;
+  }
+
+  function syncPhaseProgress() {
+    const doc = frame.contentDocument;
+    if (panel.hidden || doc?.documentElement.dataset.generation !== String(generation)) return;
+    const phases = window.nexusLessonPhaseProgress;
+    if (!phases) return;
+    for (const section of doc.querySelectorAll('.lesson > [data-phase]')) {
+      const state = phases[section.dataset.phase];
+      if (!state) continue;
+      const bar = section.firstElementChild;
+      const time = bar.querySelector('.continuous-phase-time');
+      const reading = state.active ? state.time + ' remaining' : state.done ? state.time + ' completed' : state.time;
+      if (time.textContent !== state.time) time.textContent = state.time;
+      if (time.getAttribute('aria-label') !== reading) time.setAttribute('aria-label', reading);
+      const progress = bar.querySelector('progress');
+      if (progress.value !== state.progress) progress.value = state.progress;
+    }
   }
 
   frame.addEventListener('load', () => {
     const doc = frame.contentDocument;
     if (panel.hidden || doc?.documentElement.dataset.generation !== String(generation)) return;
     window.nexusStyleScrollLesson(doc);
+    syncPhaseProgress();
     doc.documentElement.toggleAttribute('data-scroll-focus', panel.matches(':popover-open'));
     finishAnnotation = installLessonAnnotations(doc);
     jump(desiredPhase);
@@ -946,7 +1011,9 @@
     const page = doc?.querySelector('main');
     const current = doc?.querySelector('[data-phase="' + desiredPhase + '"]');
     const sampleX = (page?.getBoundingClientRect().left ?? 0) + 32;
-    const anchor = doc?.elementFromPoint(sampleX, 20)
+    const bar = current?.querySelector('.continuous-phase-bar');
+    const sampleY = Math.max(20, (bar?.getBoundingClientRect().bottom ?? 0) + 8);
+    const anchor = doc?.elementFromPoint(sampleX, sampleY)
       ?.closest('p,li,h2,h3,h4,table,figure,details') || current;
     const offset = anchor?.getBoundingClientRect().top;
     update();
@@ -1224,4 +1291,5 @@
   });
   window.addEventListener('nexus-illustrated-context', refresh);
   window.addEventListener('nexus-mode-change', refresh);
+  window.addEventListener('nexus-lesson-phase-progress', syncPhaseProgress);
 })();
