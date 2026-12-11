@@ -553,13 +553,51 @@ function lessonObjective(){
  return lessonObjectiveFor(key());
 }
 
+const objectiveSourceKey='nexus-objective-source-v1';
+let objectiveSource='student-target';
+try {
+ if(localStorage.getItem(objectiveSourceKey)==='classroom') objectiveSource='classroom';
+} catch {}
+
+function studentTargetObjective(id){
+ const targets=window.NexusStudentFacingTargets?.[illustratedLessonKey(id)];
+ if(!targets?.length)return '';
+ const actions=targets.map(target=>target.trim().replace(/[.!?]+$/,'')
+  .replace(/(^|,\s+)(?:I|We)\s+(?:can\s+)?/,'$1')
+  .replace(/^[A-Z](?=[a-z])/,initial=>initial.toLowerCase()));
+ if(actions.length===1)return 'By the end of class, '+actions[0]+'.';
+ return 'By the end of class, '+actions.slice(0,-1).join(', ')+
+  (actions.length>2?', and ':' and ')+actions.at(-1)+'.';
+}
+
 function lessonObjectiveFor(id){
  const custom=customObjective(id);
- if(custom) return objectiveFromLearningGoal(custom);
+ if(custom)return objectiveFromLearningGoal(custom);
+ if(objectiveSource==='student-target'){
+  const target=studentTargetObjective(id);
+  if(target)return target;
+ }
  const performance=lessonPerformance(id);
- return performance ? 'By the end of class, ' + performance
+ return performance ? 'By the end of class, '+performance
   : objectiveFromLearningGoal(AUTO_SETTINGS[id]?.objective);
 }
+
+window.installNexusObjectiveSourceSettings=dialog=>{
+ const field=document.createElement('label');
+ field.className='classroom-setting-field';
+ field.textContent='Objective source';
+ const select=document.createElement('select');
+ select.add(new Option('Student-Facing Target','student-target'));
+ select.add(new Option('Classroom Objective','classroom'));
+ select.value=objectiveSource;
+ select.onchange=()=>{
+  objectiveSource=select.value;
+  try { localStorage.setItem(objectiveSourceKey,objectiveSource); } catch {}
+  if(classMode.mode!=='assessment')window.nexusRefreshLessonObjective();
+ };
+ field.append(select);
+ dialog.append(field);
+};
 
 window.nexusRefreshLessonObjective=()=>{
  const text=lessonObjective();
@@ -567,7 +605,7 @@ window.nexusRefreshLessonObjective=()=>{
  syncPopupObjectives();
 };
 
-// The closure prompt uses the same performance as the default objective.
+// Keep the closure prompt tied to the lesson’s specific performance check.
 window.nexusLearningCheckTarget=()=>customObjective() ? '' : lessonPerformance();
 
 function objectiveFromLearningGoal(goal){
