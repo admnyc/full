@@ -5,8 +5,6 @@
   if (!viewport || !window.nexusScrollLessonContent) return;
 
   const embedded = window.self !== window.top;
-  const schoolNexus = embedded && /^\/nexus\/?$/.test(location.pathname);
-  const schoolLaunchKey = 'k478-nexus-scroll-launch-v1';
   const icons = window.nexusAnnotationIcons;
   const paragraphPalette = {yellow: '#fff1a8', green: '#d6efd9', blue: '#d8eaff', purple: '#ebddfa'};
   const tools = {scroll: 'Scroll', pen: 'Pen', eraser: 'Eraser', sentence: 'Highlight sentence'};
@@ -1236,50 +1234,7 @@
     return true;
   };
 
-  window.openNexusScrollPresentation = button => {
-    const lesson = window.nexusScrollLessonContent()?.key;
-    if (!lesson) return false;
-    if (!embedded) return window.openNexusScrollLesson(button);
-
-    const url = schoolNexus
-      ? new URL('https://www.k478.org/nexus')
-      : new URL(location.pathname, location.origin);
-    if (!schoolNexus) {
-      url.hash = location.hash;
-      url.searchParams.set('scrollLesson', 'preview');
-    }
-
-    const popup = window.open('about:blank', '_blank',
-      'popup=yes,width=1280,height=900,resizable=yes,scrollbars=yes');
-    if (!popup) return window.openNexusScrollLesson(button);
-    if (schoolNexus) {
-      // The new school embed reads this handoff from the same browser storage.
-      try {
-        localStorage.setItem(schoolLaunchKey, JSON.stringify({
-          lesson, phase: 'preview', expires: Date.now() + 30000
-        }));
-      } catch {
-        popup.close();
-        return window.openNexusScrollLesson(button);
-      }
-    }
-    popup.opener = null;
-    popup.location.replace(url.href);
-    popup.focus();
-    return true;
-  };
-
-  let phase = new URLSearchParams(location.search).get('scrollLesson');
-  if (schoolNexus) {
-    let launch;
-    try {
-      launch = JSON.parse(localStorage.getItem(schoolLaunchKey) || 'null');
-      if (launch) localStorage.removeItem(schoolLaunchKey);
-    } catch {}
-    if (launch?.expires > Date.now() && launch.lesson === window.nexusScrollLessonContent()?.key) {
-      phase = launch.phase;
-    }
-  }
+  const phase = new URLSearchParams(location.search).get('scrollLesson');
   if (phases.some(([id]) => id === phase) && window.openNexusScrollLesson()) jump(phase);
   window.nexusScrollLessonPhase = jump;
   picker.addEventListener('change', () => jump(picker.value));
