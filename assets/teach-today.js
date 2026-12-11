@@ -2,7 +2,7 @@
   'use strict';
 
   const phases = [
-    ['Preview Cool Down', 'cooldown', 2, 'preview'],
+    ['Closure Preview', 'cooldown', 2, 'preview'],
     ['Lesson Overview', 'summary', 8],
     ['Activity & Synthesis', 'activity', 15],
     ['Practice & Regents', 'practice', 15],

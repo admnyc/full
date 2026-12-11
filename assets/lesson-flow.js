@@ -129,7 +129,7 @@ function ensurePassingTimeTab(id,anchor){
 }
 function updateLessonStartsIn(day,seconds){
  const teaching=periods.some(p=>seconds>=p[1]*60&&seconds<p[2]*60);const next=periods.find(p=>seconds<p[1]*60);const passing=schoolPassingTime(day,seconds);const entryHalf=!!passing&&passing.progress>=.5;const counting=day!=='Sat'&&day!=='Sun'&&!teaching&&!!next;const show=passing?entryHalf:true;
- for(const id of ['objective-phase-progress','material-phase-progress']){const bar=$(id);if(!bar)continue;let tab=bar.querySelector('.lesson-starts-in');if(!tab){tab=document.createElement('div');tab.className='lesson-starts-in';tab.innerHTML='<span class="starts-in-icon" title="Starts in" aria-label="Entry time">🚶</span><strong></strong>';tab.title='Lesson starts in';tab.setAttribute('role','timer');bar.prepend(tab);}tab.hidden=!show;bar.classList.toggle('has-starts-in',show);if(show){tab.querySelector('strong').textContent=entryHalf?countdown(passing.remaining):counting?countdown(Math.min(120,next[1]*60-seconds)):'2:00';tab.title=entryHalf?'Entry time':'Starts in';tab.setAttribute('aria-label',entryHalf?'Entry time: '+countdown(passing.remaining)+' until '+passing.next:counting?next[0]+' starts in '+countdown(next[1]*60-seconds):'Starts in: two-minute preparation');}const visibleExit=bar.querySelector('.school-passing-time:not([hidden])');const widths=[];if(show)widths.push('88px');widths.push('repeat(4,minmax(0,1fr))');if(visibleExit)widths.push('88px');bar.style.setProperty('grid-template-columns',widths.join(' '),'important');}
+ for(const id of ['objective-phase-progress','material-phase-progress']){const bar=$(id);if(!bar)continue;let tab=bar.querySelector('.lesson-starts-in');if(!tab){tab=document.createElement('div');tab.className='lesson-starts-in';tab.innerHTML='<span class="starts-in-icon" title="Starts in" aria-label="Entry time">🚶</span><strong></strong>';tab.title='Lesson starts in';tab.setAttribute('role','timer');bar.prepend(tab);}tab.hidden=!show;bar.classList.toggle('has-starts-in',show);if(show){tab.querySelector('strong').textContent=entryHalf?countdown(passing.remaining):counting?countdown(Math.min(120,next[1]*60-seconds)):'2:00';tab.title=entryHalf?'Entry time':'Starts in';tab.setAttribute('aria-label',entryHalf?'Entry time: '+countdown(passing.remaining)+' until '+passing.next:counting?next[0]+' starts in '+countdown(next[1]*60-seconds):'Starts in: two-minute preparation');}const visibleExit=bar.querySelector('.school-passing-time:not([hidden])');const widths=[];if(show)widths.push('88px');widths.push(lessonProgressColumns());if(visibleExit)widths.push('88px');bar.style.setProperty('grid-template-columns',widths.join(' '),'important');}
 }
 function updateSchoolPassingTime(day,seconds){
  if(classMode.mode==='demo'){
@@ -158,7 +158,7 @@ function updateSchoolPassingTime(day,seconds){
   tab.querySelector('.passing-time-track>span').style.width=(active?active.progress*100:0)+'%';
   tab.setAttribute('aria-label',active?'Exit time: '+countdown(Math.max(0,active.remaining-active.duration/2))+' until entry time':'Upcoming passing time: '+countdown(value.duration)+' before '+value.next);
  }
- for(const id of ['objective-phase-progress','material-phase-progress']){const bar=$(id);if(!bar)continue;const start=bar.querySelector('.lesson-starts-in');bar.style.setProperty('grid-template-columns',(start&&!start.hidden?'88px ':'')+'repeat(4,minmax(0,1fr)) 88px','important');const passing=bar.querySelector('.school-passing-time');if(passing&&bar.lastElementChild!==passing)bar.append(passing);}
+ for(const id of ['objective-phase-progress','material-phase-progress']){const bar=$(id);if(!bar)continue;const start=bar.querySelector('.lesson-starts-in');bar.style.setProperty('grid-template-columns',(start&&!start.hidden?'88px ':'')+lessonProgressColumns()+' 88px','important');const passing=bar.querySelector('.school-passing-time');if(passing&&bar.lastElementChild!==passing)bar.append(passing);}
 
 }
 function periodCountdownText(day,seconds){
@@ -175,9 +175,37 @@ function updatePeriodCountdown(day,seconds){
  for(const [id,value]of [['period-countdown',text.remaining],['next-period-countdown',text.next]]){const el=$(id);el.textContent=value;el.hidden=!value;}
 }
 const materialPhaseLabels=['Lesson Overview','Activity','Application','Lesson Closure'];
+const closurePreviewSeconds=120;
+const closurePreviewLabel='Closure Preview';
+
+function lessonProgressColumns(){
+ return 'repeat('+(classMode.mode==='regular'?5:4)+',minmax(0,1fr))';
+}
+
+function openClosurePreview(){
+ if(classMode.mode!=='regular')return;
+ if(window.nexusScrollLessonPhase?.('preview'))return;
+ if(window.nexusOpenTeachingSection?.('cooldown'))window.showNexusLearningCheck?.('preview');
+}
+
+function phaseProgressState(elapsed,start,end,active){
+ const duration=end-start;
+ const remaining=Math.max(0,duration-Math.max(0,elapsed-start));
+ return {duration,remaining,progress:1-remaining/duration,active:active&&elapsed>=start&&elapsed<end};
+}
+
 function ensureObjectivePhaseProgress(){
  const bar=$('objective-phase-progress');if(!bar||bar.childElementCount)return;
- phases.forEach((phase,index)=>{const segment=document.createElement('div');segment.className='objective-phase-segment';segment.setAttribute('role','button');segment.setAttribute('tabindex','0');segment.setAttribute('aria-label','Open '+phase[0]);segment.addEventListener('click',()=>openSection(['summary','activity','practice','cooldown'][index],true));segment.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();segment.click();}});segment.innerHTML='<span class="objective-phase-icon" aria-hidden="true">'+phaseSectionIcons[index]+'</span><span class="objective-phase-label">'+(['Overview','Activity','Application','Closure'][index]||phase[0])+'</span><span class="objective-phase-now" hidden>NOW</span><span class="objective-phase-time">0:00</span><div class="objective-phase-fill"></div>';bar.appendChild(segment);});
+ phases.forEach((phase,index)=>{const segment=document.createElement('div');segment.className='objective-phase-segment';segment.dataset.phaseIndex=String(index);segment.setAttribute('role','button');segment.setAttribute('tabindex','0');segment.setAttribute('aria-label','Open '+phase[0]);segment.addEventListener('click',()=>openSection(['summary','activity','practice','cooldown'][index],true));segment.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();segment.click();}});segment.innerHTML='<span class="objective-phase-icon" aria-hidden="true">'+phaseSectionIcons[index]+'</span><span class="objective-phase-label">'+(['Overview','Activity','Application','Closure'][index]||phase[0])+'</span><span class="objective-phase-now" hidden>NOW</span><span class="objective-phase-time">0:00</span><div class="objective-phase-fill"></div>';bar.appendChild(segment);});
+ const preview=document.createElement('button');
+ preview.type='button';
+ preview.className='objective-phase-segment';
+ preview.dataset.closurePreview='';
+ preview.setAttribute('aria-label','Open '+closurePreviewLabel);
+ preview.title=closurePreviewLabel;
+ preview.innerHTML='<span class="objective-phase-icon" aria-hidden="true">'+phaseSectionIcons[3]+'</span><span class="objective-phase-label">Preview</span><span class="objective-phase-now" hidden>NOW</span><span class="objective-phase-time">2:00</span><div class="objective-phase-fill"></div>';
+ preview.onclick=openClosurePreview;
+ bar.prepend(preview);
 }
 function ensureMaterialPhaseProgress(){
  const bar=$('material-phase-progress');if(!bar||bar.childElementCount)return;
@@ -190,15 +218,38 @@ function ensureMaterialPhaseProgress(){
   card.addEventListener('click',event=>{if(event.target.closest('button,a,input,select,textarea,summary,label'))return;openSection(sections[index],true);});
   bar.appendChild(card);
  });
+ const preview=bar.firstElementChild.cloneNode(true);
+ preview.removeAttribute('data-phase-index');
+ preview.dataset.closurePreview='';
+ const toggle=preview.querySelector('.phase-card-toggle');
+ const icon=toggle.querySelector('.phase-section-icon');
+ icon.innerHTML=phaseSectionIcons[3];
+ const badge=toggle.querySelector('.badge');
+ const remaining=toggle.querySelector('.remaining');
+ const status=toggle.querySelector('.label');
+ toggle.replaceChildren(icon,'Preview',badge,remaining,status);
+ toggle.setAttribute('aria-label','Open '+closurePreviewLabel);
+ toggle.title=closurePreviewLabel;
+ toggle.onclick=openClosurePreview;
+ preview.addEventListener('click',event=>{if(!event.target.closest('button'))openClosurePreview();});
+ bar.prepend(preview);
 }
 function materialPeriodProgress(day,seconds){
  const current=state(day,seconds).current;
  const total=classMode.mode==='demo'?classMode.minutes*60:current?Math.max(0,(current[2]-current[1])*60):phases[phases.length-1][2]*60;
  const elapsed=classMode.mode==='demo'?modeElapsed():current?Math.max(0,Math.min(total,seconds-current[1]*60)):0;
- const phaseStates=phases.map((phase,index)=>{const start=Math.round(phase[1]*60),end=Math.round(phase[2]*60),duration=end-start;const remaining=Math.max(0,duration-Math.max(0,Math.min(duration,elapsed-start)));const progress=elapsed<=start?0:elapsed>=end?1:(elapsed-start)/duration;return {label:classMode.mode==='assessment'?phase[0]:materialPhaseLabels[index],description:phase[3],remaining,progress,active:(classMode.mode==='demo'||!!current)&&elapsed>=start&&elapsed<end,index};});
- const activePhase=phaseStates.find(item=>item.active);
- const selectedPhase=activePhase||phaseStates[0];
- return {label:current?current[0]:'Lesson phases',active:!!current,elapsed,remaining:Math.max(0,total-elapsed),percent:total?elapsed/total*100:0,phaseStates,activePhase,selectedPhase};
+ const regular=classMode.mode==='regular';
+ const previewPhase=regular?{...phaseProgressState(elapsed,0,closurePreviewSeconds,!!current&&!current[3]),
+  index:5,label:closurePreviewLabel,description:'Preview the Cool Down.',start:0}:null;
+ const phaseStates=phases.map((phase,index)=>{
+  const start=regular&&index===0?closurePreviewSeconds:Math.round(phase[1]*60);
+  const end=Math.round(phase[2]*60);
+  return {...phaseProgressState(elapsed,start,end,classMode.mode==='demo'||!!current),
+   label:classMode.mode==='assessment'?phase[0]:materialPhaseLabels[index],description:phase[3],start,index};
+ });
+ const activePhase=previewPhase?.active?previewPhase:phaseStates.find(item=>item.active);
+ const selectedPhase=activePhase||previewPhase||phaseStates[0];
+ return {label:current?current[0]:'Lesson phases',active:!!current,elapsed,remaining:Math.max(0,total-elapsed),percent:total?elapsed/total*100:0,previewPhase,phaseStates,activePhase,selectedPhase};
 }
 function updateMaterialPeriodProgress(day,seconds){
  const value=materialPeriodProgress(day,seconds);ensureMaterialPhaseProgress();ensureObjectivePhaseProgress();
@@ -207,21 +258,17 @@ function updateMaterialPeriodProgress(day,seconds){
  const passing=demo?(value.elapsed>=classMode.minutes*60&&value.elapsed<classMode.minutes*60+180?{previous:'Demo Lesson',next:'',progress:(value.elapsed-classMode.minutes*60)/180}:null):schoolPassingTime(day,seconds);
  window.nexusMorningClock={date,day,seconds,first:periods[0][1]*60,demo,lessonMode:classMode.mode,passing};
  const phaseNow=passing?{index:4,label:'Passing Time'}:(!demo&&state(day,seconds).current?.[3]?null:value.activePhase);
- const overview=classMode.mode==='regular'&&phaseNow?.index===0;
- const previewSeconds=120;
- const preview=overview&&value.elapsed<previewSeconds;
- // Give the preview its own announcement key so it expires when the overview starts.
- const announcementIndex=preview?5:phaseNow?.index;
+ const announcementIndex=phaseNow?.index;
  const phaseSession=date+'|'+classMode.mode+'|'+(passing?passing.previous:value.label)+(demo?'|'+(classMode.announcementRun||'initial'):'');
  const names=assessment?['Assessment Overview. Read the directions and begin working.','Independent Assessment. Work independently.','Continue Assessment and Review. Check your reasoning.','Final Review and Submission. Five minutes remaining.']:['Lesson Overview','Activity','Application','Lesson Closure'];
  window.k478CurrentAnnouncementPhase=phaseNow&&(!demo||classMode.started)?phaseSession+'|'+announcementIndex:null;
  if(window.k478CurrentAnnouncementPhase&&phaseNow){
   const phaseAge=passing
    ? (demo?value.elapsed-classMode.minutes*60:seconds-passing.start)
-   : value.elapsed-(overview?(preview?0:previewSeconds):Math.round(phases[phaseNow.index][1]*60));
+   : value.elapsed-phaseNow.start;
   const chimeUntil=Date.now()+5000-phaseAge*1000;
   const emit=(kind,label)=>{const key='k478-phase-v3|'+phaseSession+'|'+announcementIndex+'|'+kind;window.k478PhaseEmitted ||= new Set();if(window.k478PhaseEmitted.has(key))return;if(!window.k478PhaseListenerReady)return;if(kind!=='start'&&window.getNexusAutomaticAnnouncements?.()===false)return;window.k478PhaseEmitted.add(key);window.dispatchEvent(new CustomEvent('k478-next-lesson-phase',{detail:{label,key,phaseSession,index:announcementIndex,kind,chimeUntil}}));};
-  emit('start',preview?'Cool Down Preview':phaseNow.index===4?'Passing time.':names[phaseNow.index]||phaseNow.label);
+  emit('start',phaseNow.index===4?'Passing time.':names[phaseNow.index]||phaseNow.label);
   if(!assessment&&[1,2].includes(phaseNow.index)&&phaseNow.remaining<=300&&phaseNow.remaining>0)emit('reminder','Synthesis.');
   if(classMode.mode==='regular'&&phaseNow.index===3&&value.remaining>0&&value.remaining<=120){
    emit('reminder','Class concludes in two minutes.');
@@ -232,16 +279,42 @@ function updateMaterialPeriodProgress(day,seconds){
  const closureActive=!assessment&&value.activePhase?.index===3;
  if(closureActive&&!window.nexusClosureActive){window.nexusClosureActive=true;queueMicrotask(()=>{if(window.nexusIllustratedContext?.().section==='cooldown')window.showNexusLearningCheck?.();});}else if(!closureActive)window.nexusClosureActive=false;
  const navigationSession=date+'|'+classMode.mode+'|'+(demo?(classMode.announcementRun||'initial'):value.label);
- if(classMode.mode!=='assessment'&&!preview&&value.activePhase?.index===0&&window.nexusNavigationSession!==navigationSession){
+ if(classMode.mode!=='assessment'&&value.activePhase?.index===0&&window.nexusNavigationSession!==navigationSession){
   window.nexusNavigationSession=navigationSession;
-  if(typeof activeSection!=='undefined'&&activeSection==='cooldown')queueMicrotask(()=>{if(activeSection==='cooldown')openSection('summary');});
+  if(typeof activeSection!=='undefined')queueMicrotask(()=>{
+   if(document.getElementById('material-content-viewport').hasAttribute('data-continuous-lesson')){
+    window.nexusScrollLessonPhase?.('summary','preview');
+   }else if(activeSection==='cooldown')openSection('summary');
+  });
  }
- const phase=value.selectedPhase||value.phaseStates[0];$('material-progress-tab').textContent=(phase?.description||'Lesson phase')+' ▾';$('material-progress-tab').setAttribute('aria-label','Open '+(phase?.label||'lesson phase'));$('material-progress-tab').onclick=()=>openSection(['summary','activity','practice','cooldown'][phase?.index||0],true);
+ const phase=value.selectedPhase||value.phaseStates[0];$('material-progress-tab').textContent=(phase?.description||'Lesson phase')+' ▾';$('material-progress-tab').setAttribute('aria-label','Open '+(phase?.label||'lesson phase'));$('material-progress-tab').onclick=phase===value.previewPhase?openClosurePreview:()=>openSection(['summary','activity','practice','cooldown'][phase?.index||0],true);
  $('material-progress-state').textContent=value.active&&value.activePhase?countdown(value.activePhase.remaining)+' remaining':'Waiting for the lesson period';
  $('material-time-elapsed').textContent=countdown(value.elapsed);
  $('material-time-remaining').textContent=countdown(value.remaining);
- value.phaseStates.forEach((phase,index)=>{const card=$('material-phase-progress')?.querySelectorAll('.material-phase-card')[index];if(card){card.classList.toggle('active',phase.active);card.classList.toggle('done',value.active&&phase.progress>=1);const badge=card.querySelector('.badge');if(badge)badge.hidden=!phase.active;const remaining=card.querySelector('.remaining');if(remaining)remaining.textContent=phase.progress>=1?(phases[index][2]-phases[index][1])+' min':countdown(phase.remaining);const label=card.querySelector('.label');if(label)label.textContent=phase.active?'remaining':phase.progress>=1?'completed':'remaining';const fill=card.querySelector('.fill');if(fill)fill.style.width=(phase.progress*100)+'%';}const objectiveCard=$('objective-phase-progress')?.querySelectorAll('.objective-phase-segment')[index];if(objectiveCard){objectiveCard.classList.toggle('active',phase.active);objectiveCard.classList.toggle('done',value.active&&phase.progress>=1);objectiveCard.querySelector('.objective-phase-now').hidden=!phase.active;objectiveCard.querySelector('.objective-phase-time').textContent=phase.progress>=1?(phases[index][2]-phases[index][1])+' min':countdown(phase.remaining);objectiveCard.querySelector('.objective-phase-fill').style.width=(phase.progress*100)+'%';}});
- syncFloatingWorkbookPage(value.activePhase?.index??0);
+ const materialBar=$('material-phase-progress');
+ const objectiveBar=$('objective-phase-progress');
+ for(const bar of [materialBar,objectiveBar]){
+  bar.querySelector('[data-closure-preview]').hidden=!value.previewPhase;
+ }
+ for(const [selector,state] of [
+  ...value.phaseStates.map(item=>['[data-phase-index="'+item.index+'"]',item]),
+  ...(value.previewPhase?[['[data-closure-preview]',value.previewPhase]]:[])
+ ]){
+  const done=state.progress>=1;
+  const time=done?(state.duration/60)+' min':countdown(state.remaining);
+  const card=materialBar.querySelector(selector);
+  const segment=objectiveBar.querySelector(selector);
+  for(const tile of [card,segment]){
+   tile.classList.toggle('active',state.active);
+   tile.classList.toggle('done',value.active&&done);
+  }
+  card.querySelector('.badge').hidden=segment.querySelector('.objective-phase-now').hidden=!state.active;
+  card.querySelector('.remaining').textContent=segment.querySelector('.objective-phase-time').textContent=time;
+  const label=card.querySelector('.label');
+  if(label)label.textContent=state.active?'remaining':done?'completed':'remaining';
+  card.querySelector('.fill').style.width=segment.querySelector('.objective-phase-fill').style.width=(state.progress*100)+'%';
+ }
+ syncFloatingWorkbookPage(value.activePhase===value.previewPhase&&value.previewPhase?3:value.activePhase?.index??0);
  if(materialsExpanded)positionExpandedMaterial();
 }
 function update(){const now=new Date();const parts=Object.fromEntries(partFmt.formatToParts(now).map(p=>[p.type,p.value]));const seconds=+parts.hour*3600 + +parts.minute*60 + +parts.second;const s=state(parts.weekday,seconds);const teaching=!!s.current&&!s.current[3];const lessonDisplay=s.display&&!s.display[3]?s.display:null;$('clock').textContent=clockFmt.format(now);updatePeriodCountdown(parts.weekday,seconds);updateMaterialPeriodProgress(parts.weekday,seconds);updateSchoolPassingTime(parts.weekday,seconds);$('period').textContent=s.current?s.current[0]:s.display?'Next '+s.display[0]:'';let activeName='';Array.from($('rows').children).forEach((row,i)=>{const p=phases[i],duration=Math.round((p[2]-p[1])*60);const start=lessonDisplay?Math.round((lessonDisplay[1]+p[1])*60):0;const end=lessonDisplay?Math.round((lessonDisplay[1]+p[2])*60):0;const active=teaching&&seconds>=start&&seconds<end;const done=teaching&&seconds>=end;const left=done?0:active?end-seconds:duration;row.classList.toggle('active',active);row.classList.toggle('done',done);row.querySelector('.badge').hidden=!active;row.querySelector('.remaining').textContent=done?(p[2]-p[1])+' min':countdown(left);row.querySelector('.label').textContent=done?'completed':active?'remaining':'remaining · not started';row.querySelector('.times').textContent=lessonDisplay?timeLabel(lessonDisplay[1]+p[1])+' – '+timeLabel(lessonDisplay[1]+p[2]):(p[2]-p[1])+' minutes';row.querySelector('.fill').style.width=(done?100:active?(seconds-start)/duration*100:0)+'%';if(active)activeName=p[0];});refreshPhaseCards((s.current?.[0]||'outside-period')+'|'+activeName);$('status').textContent=s.current?'':s.status;}
@@ -3811,7 +3884,7 @@ function openSection(section,openExternal=false){
  activeSection=section;$('material-frame').dataset.lessonSection=section;
  syncFloatingWorkbookPage();
  const openPhase=['summary','activity','practice','cooldown'].indexOf(section);
- for(const [index,segment] of Array.from($('objective-phase-progress').querySelectorAll('.objective-phase-segment')).entries()){
+ for(const [index,segment] of Array.from($('objective-phase-progress').querySelectorAll('.objective-phase-segment[data-phase-index]')).entries()){
   if(index===openPhase)segment.setAttribute('aria-current','step');
   else segment.removeAttribute('aria-current');
  }

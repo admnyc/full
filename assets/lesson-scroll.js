@@ -21,7 +21,7 @@
   const teacherAnswersIcon = actionIcon('M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z');
 
   const phases = [
-    ['preview', 'Cool Down Preview'],
+    ['preview', 'Closure Preview'],
     ['summary', 'Lesson Overview'],
     ['activity', 'Activity & Synthesis'],
     ['practice', 'Practice'],
@@ -826,8 +826,8 @@
     render(record);
   }
 
-  function jump(phase) {
-    if (panel.hidden || !phases.some(([id]) => id === phase)) return false;
+  function jump(phase, fromPhase) {
+    if (panel.hidden || (fromPhase && picker.value !== fromPhase) || !phases.some(([id]) => id === phase)) return false;
     picker.value = desiredPhase = phase;
     const doc = frame.contentDocument;
     if (doc?.documentElement.dataset.generation === String(generation)) {
