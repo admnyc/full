@@ -1,0 +1,177 @@
+#nexus-mode-settings label[hidden],
+#nexus-edia-page[hidden] {
+  display: none !important;
+}
+
+#nexus-edia-topic {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  margin-top: .3rem;
+}
+
+/* Override the regular lesson grid, including the mobile passage toolbar layout. */
+html body[data-nexus-mode="edia"] #lesson-panes #materials-dialog#materials-dialog
+#material-content-viewport#material-content-viewport:has(> #nexus-edia-workspace:not([hidden])) {
+  display: block !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  overflow: auto !important;
+}
+
+html body[data-nexus-mode="edia"] #lesson-panes #materials-dialog#materials-dialog
+#material-content-viewport#material-content-viewport:has(> #nexus-edia-workspace:not([hidden])) > :not(#nexus-edia-workspace),
+html body[data-nexus-mode="edia"] :is(#overview-views, #objective-actions-menu, #floating-workbook-pages) {
+  display: none !important;
+}
+
+#nexus-edia-workspace {
+  display: grid;
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 100%;
+  width: 100%;
+}
+
+#nexus-edia-workspace[hidden],
+#nexus-edia-standards:not(:has(> #lesson-standard-popout:not([hidden]))) {
+  display: none !important;
+}
+
+#nexus-edia-standards {
+  box-sizing: border-box;
+  min-width: 0;
+  background: var(--site-surface, #fcfefd);
+}
+
+#nexus-edia-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(.75rem, 2vw, 1.5rem);
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 18rem;
+  padding: clamp(1rem, 5vh, 4rem) 1rem;
+  overflow: auto;
+  text-align: center;
+  background: var(--site-surface, #fcfefd);
+  color: var(--site-ink, #173451);
+  font: clamp(1rem, 2.3vw, 2rem)/1.35 Arial, sans-serif;
+}
+
+.nexus-edia-brand,
+.nexus-edia-actions,
+.nexus-edia-actions :is(a, button) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .5rem;
+}
+
+.nexus-edia-actions {
+  flex-wrap: wrap;
+}
+
+#nexus-edia-page h1,
+#nexus-edia-page p {
+  margin: 0;
+}
+
+#nexus-edia-page h1 {
+  font-size: 1.4em;
+}
+
+#nexus-edia-page p {
+  max-width: 32ch;
+  overflow-wrap: anywhere;
+}
+
+.nexus-edia-actions :is(a, button) {
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: .4em .7em;
+  border: 1px solid var(--site-border, #34757b);
+  border-radius: .4rem;
+  background: var(--site-tint, #e1f5ef);
+  color: var(--site-ink, #173451);
+  font: inherit;
+  cursor: pointer;
+}
+
+.nexus-edia-actions a {
+  font-weight: 700;
+}
+
+#lesson-standard-popout .edia-standard-scope {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem;
+  padding: .6rem .85rem;
+  font-size: .85em;
+}
+
+#lesson-standard-popout .edia-standard-scope[hidden] {
+  display: none;
+}
+
+#lesson-standard-popout .edia-standard-scope select {
+  max-width: 100%;
+  min-height: 36px;
+  padding: .2rem;
+  font: inherit;
+}
+
+html body #nexus-edia-standards > #lesson-standard-popout {
+  position: static !important;
+  inset: auto !important;
+  width: 100% !important;
+  height: auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  max-height: none !important;
+  margin: 0 !important;
+  resize: none !important;
+  box-shadow: none;
+}
+
+#nexus-edia-standards #lesson-standard-popout .standard-handle {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  cursor: auto;
+  touch-action: auto;
+}
+
+#nexus-edia-standards #floating-standard-title {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#nexus-edia-standards .lesson-popout-expand {
+  display: none !important;
+}
+
+@media (min-width: 721px) {
+  #nexus-edia-workspace {
+    position: absolute;
+    inset: 0;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  #nexus-edia-workspace > :is(#nexus-edia-page, #nexus-edia-standards) {
+    min-height: 0;
+    overflow: auto;
+  }
+
+  #nexus-edia-workspace:has(> #nexus-edia-standards > #lesson-standard-popout:not([hidden])) {
+    grid-template-columns: minmax(0, 56fr) minmax(0, 44fr);
+  }
+
+  #nexus-edia-standards {
+    border-inline-start: 1px solid var(--site-border, #91b7ad);
+  }
+}

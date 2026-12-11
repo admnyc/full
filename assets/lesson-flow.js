@@ -548,6 +548,7 @@ function lessonPerformance(id=key()){
 }
 
 function lessonObjective(){
+ if(classMode.mode==='edia'&&window.nexusEdiaObjective)return window.nexusEdiaObjective();
  if(classMode.mode==='map-growth'&&window.nexusMapGrowthObjective)return window.nexusMapGrowthObjective();
  return lessonObjectiveFor(key());
 }
