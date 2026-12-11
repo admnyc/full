@@ -2698,9 +2698,13 @@
 
     const workbookPages = document.getElementById('floating-workbook-pages');
 
-    const bookletDefaults = {'Algebra 1|4|3':13,'Algebra 1|4|4':14,'Algebra 1|4|5':15,'Algebra 2|4|5':20,'Algebra 2|4|6':24};
+    const bookletDefaults = {'Algebra 1|4|3':13,'Algebra 1|4|4':14,'Algebra 1|4|5':15,'Algebra 2|4|5':20,'Algebra 2|4|6':24,'Algebra 2|4|7':28};
     const classPageLabels = {
-      'Algebra 2|4|6': {summary:'Page 23', activity:'Pages 21–22', practice:'Pages 23–24'}
+      'Algebra 2|4|6': {summary:'Page 23', activity:'Pages 21–22', practice:'Pages 23–24'},
+      'Algebra 2|4|7': {
+        summary:'Page 27', practice:'Page 28',
+        activityStarts:{'warm-up':25,carefulwhenyoutakethesquareroot:25,whathappenswhenyousquareeachside:26}
+      }
     };
     const bookletStoragePrefix = 'nexus-cool-down-booklet-page-v1|';
     const teacherWorkbookPrefix = 'nexus-teacher-workbook-page-v1|';
@@ -2745,14 +2749,16 @@
         !frame.hidden && frame.hasAttribute('srcdoc') && Boolean(doc?.querySelector('.nexus-focus-workbook-page')));
     }
 
-    function activityPageLabel(card,starts,fallback) {
+    function activityPageLabel(card,starts,fallback,classStarts) {
       if (card.closest('[data-lesson-warm-up]')) {
+        const classStart = classStarts?.['warm-up'];
+        if (classStart) return 'Page ' + classStart;
         const pages = workbookPages?.dataset.warmupPages;
         return pages ? (/^\d+$/.test(pages) ? 'Page ' : 'Pages ') + pages : '';
       }
       const task = card.querySelector('.lesson-task-title') || card.querySelector('.im-c-card__heading');
       const title = task?.textContent.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,'');
-      const start = title && starts?.[title];
+      const start = title && (classStarts?.[title] ?? starts?.[title]);
       return start ? 'Page ' + start : (/^Page \d+$/.test(fallback) ? fallback : '');
     }
 
@@ -3024,7 +3030,8 @@
         '[data-objective-page="' + pageIndex + '"] .objective-phase-page-text'
       )?.textContent.trim();
       const workbookLesson = workbookPages?.dataset.workbookLesson;
-      const classPage = classPageLabels[workbookLesson]?.[section];
+      const classPages = classPageLabels[workbookLesson];
+      const classPage = classPages?.[section];
       const bookletNumber = section === 'cooldown' ? bookletPageNumber(workbookLesson) : undefined;
       const bookletPage = bookletNumber ? 'Page ' + bookletNumber + ' (Booklet)' : '(Booklet)';
       const pageLabel = section === 'cooldown' ? bookletPage : classPage || (/\d/.test(pageText || '') ? pageText : '');
@@ -3063,7 +3070,7 @@
         const card = owner.matches(questionCards) ? owner : owner.querySelector(questionCards) || owner;
         let label = pageLabel;
         if (section === 'activity' && (!classPage || card.closest('[data-lesson-warm-up]'))) {
-          label = activityPageLabel(card,starts?.activity,pageLabel);
+          label = activityPageLabel(card,starts?.activity,pageLabel,classPages?.activityStarts);
         } else if (section === 'practice' && !classPage) {
           label = practicePageLabel(card,starts?.practice,pageLabel);
         }
