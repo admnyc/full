@@ -294,6 +294,7 @@ function updateMaterialPeriodProgress(day,seconds){
  $('material-time-remaining').textContent=countdown(value.remaining);
  const materialBar=$('material-phase-progress');
  const objectiveBar=$('objective-phase-progress');
+ const progressByPhase={};
  for(const bar of [materialBar,objectiveBar]){
   bar.querySelector('[data-closure-preview]').hidden=!value.previewPhase;
  }
@@ -303,6 +304,8 @@ function updateMaterialPeriodProgress(day,seconds){
  ]){
   const done=state.progress>=1;
   const time=done?(state.duration/60)+' min':countdown(state.remaining);
+  const phaseKey=state===value.previewPhase?'preview':['summary','activity','practice','cooldown'][state.index];
+  progressByPhase[phaseKey]={time,progress:state.progress,active:state.active,done};
   const card=materialBar.querySelector(selector);
   const segment=objectiveBar.querySelector(selector);
   for(const tile of [card,segment]){
@@ -315,6 +318,8 @@ function updateMaterialPeriodProgress(day,seconds){
   if(label)label.textContent=state.active?'remaining':done?'completed':'remaining';
   card.querySelector('.fill').style.width=segment.querySelector('.objective-phase-fill').style.width=(state.progress*100)+'%';
  }
+ window.nexusLessonPhaseProgress=progressByPhase;
+ window.dispatchEvent(new Event('nexus-lesson-phase-progress'));
  syncFloatingWorkbookPage(value.activePhase===value.previewPhase&&value.previewPhase?3:value.activePhase?.index??0);
  if(materialsExpanded)positionExpandedMaterial();
 }
