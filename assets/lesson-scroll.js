@@ -732,7 +732,7 @@
       [data-scroll-focus] .lesson > section :is(th,td,caption,td p,th p,td li,th li) {
         font-size: clamp(17px, 2vw, 26px) !important;
       }
-      .im-c-page-heading, [data-scroll-focus] [data-scroll-source-link] { display: none !important; }
+      .im-c-page-heading { display: none !important; }
       [data-scroll-annotation-mode="pen"] [data-phase],
       [data-scroll-annotation-mode="eraser"] [data-phase] {
         touch-action: none;
@@ -787,11 +787,9 @@
         note.textContent = url ? 'This material opens separately.' : 'No separate material is available for this phase.';
         section.append(note);
       }
-      const link = resourceLink(doc, url || record.teacherUrl, url ? 'Open original material' : 'Open teacher resources');
-      if (link) {
-        // Keep the source available in Focus when the phase only has a link.
-        if (markup && url) link.setAttribute('data-scroll-source-link', '');
-        section.append(link);
+      if (!markup || !url) {
+        const link = resourceLink(doc, url || record.teacherUrl, url ? 'Open lesson material' : 'Open teacher resources');
+        if (link) section.append(link);
       }
       main.append(section);
     }
