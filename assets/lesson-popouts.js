@@ -1181,54 +1181,50 @@
     state.removeMaterialAnswer = () => {close();button.remove();answer.remove();};
   }
 
-  function installCoolDownClock(state) {
-    const {bar,material} = state;
-    if (material?.section !== 'cooldown') return;
-    const doc = bar.ownerDocument;
-    const button = doc.createElement('button');
-    button.type = 'button';
-    button.className = 'nexus-focus-clock-toggle';
-    button.title = 'Cool Down clock';
-    button.setAttribute('aria-label',button.title);
-    button.setAttribute('aria-expanded','false');
-    button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>';
-    bar.insertBefore(button,bar.querySelector(':scope > .nexus-focus-answer-toggle'));
+  // Preview and Closure share the same workbook card.
+  let previewSelected = false;
+  document.addEventListener('click', event => {
+    const phase = event.target.closest?.('[data-closure-preview],[data-phase-index]');
+    if (phase) previewSelected = phase.hasAttribute('data-closure-preview');
+  }, true);
 
-    const clock = doc.createElement('section');
-    clock.className = 'nexus-focus-answer nexus-focus-clock';
-    clock.setAttribute('role','region');
-    clock.setAttribute('aria-label','Cool Down clock');
-    clock.setAttribute('popover','manual');
-    clock.innerHTML = '<div class="nexus-focus-answer-header"><strong>Cool Down clock</strong><button type="button" aria-label="Close Cool Down clock">×</button></div><div class="nexus-focus-clock-body"><time aria-label="New York time"></time><span data-remaining hidden></span></div>';
+  function installPhaseClock(state) {
+    const {bar,material} = state;
+    const section = material?.section || (state.regentsFocus ? 'practice' : null);
+    if (!section || bar === state.panel) return;
+    const doc = bar.ownerDocument;
+    const clock = doc.createElement('span');
+    clock.className = 'nexus-phase-clock';
+    clock.style.cssText = 'display:inline-grid!important;order:1000!important;position:sticky!important;right:0;z-index:4;flex:0 0 auto!important;align-self:center;margin-inline-start:auto!important;padding:2px 5px!important;background:#173451;color:white!important;border-radius:6px;white-space:nowrap;text-align:center;font:700 12px/16px system-ui!important;font-variant-numeric:tabular-nums!important';
+    const time = doc.createElement('time');
+    time.setAttribute('aria-label','New York time');
+    const remaining = doc.createElement('span');
+    remaining.setAttribute('role','timer');
+    remaining.style.cssText = 'font:700 19px/22px system-ui!important;font-variant-numeric:tabular-nums!important;color:#fff!important';
+    clock.append(time,remaining);
     bar.append(clock);
-    const time = clock.querySelector('time');
-    const remaining = clock.querySelector('[data-remaining]');
-    let timer;
     function update() {
-      time.textContent = document.getElementById('clock').textContent;
-      const countdown = window.nexusClosureActive &&
-        document.querySelector('#objective-phase-progress .objective-phase-segment.active .objective-phase-time')?.textContent;
-      remaining.hidden = !countdown;
-      remaining.textContent = countdown ? countdown + ' remaining' : '';
+      const phases = window.nexusLessonPhaseProgress || {};
+      const preview = section === 'cooldown' && phases.preview && !phases.cooldown?.active &&
+        (phases.preview.active || (previewSelected && !phases.preview.done));
+      const phase = preview ? phases.preview : phases[section];
+      const label = preview ? 'Closure Preview' : materialSections[section] || 'Lesson';
+      const now = document.getElementById('clock')?.textContent.trim().replace(/:(\d{2}):\d{2}/,':$1') || '';
+      const value = phase?.done ? '0:00' : phase?.time || '';
+      if (time.textContent !== now) time.textContent = now;
+      if (remaining.textContent !== value) remaining.textContent = value;
+      const description = label + (phase?.done ? ' completed' : phase?.active ? ' remaining' : ' planned time');
+      if (clock.title !== description) {
+        clock.title = description;
+        remaining.setAttribute('aria-label',description);
+      }
     }
-    function close() {
-      if (!clock.matches(':popover-open')) return false;
-      clearInterval(timer);
-      clock.hidePopover();
-      button.setAttribute('aria-expanded','false');
-      return true;
-    }
-    clock.querySelector('button').onclick = () => {close();button.focus({preventScroll:true});};
-    button.onclick = () => {
-      if (close()) return;
-      state.closeMaterialAnswer?.();
-      update();
-      clock.showPopover();
-      button.setAttribute('aria-expanded','true');
-      timer = setInterval(update,1000);
+    update();
+    window.addEventListener('nexus-lesson-phase-progress',update);
+    state.removePhaseClock = () => {
+      window.removeEventListener('nexus-lesson-phase-progress',update);
+      clock.remove();
     };
-    state.closeCoolDownClock = close;
-    state.removeCoolDownClock = () => {close();button.remove();clock.remove();};
   }
 
   window.nexusShowMaterialAnswerInFocus = ({card,content,answers}) => {
@@ -1870,7 +1866,7 @@
     installMoreTools(state);
     installBookView(state);
     installMaterialAnswer(state);
-    installCoolDownClock(state);
+    installPhaseClock(state);
     if (!material) state.stopHighlighting = installFocusHighlighting(panel,state.bar);
     state.controlRestores = [];
     if (state.bar !== panel) {
@@ -1936,7 +1932,7 @@
     state.restoreCloseControls.forEach(restore=>restore());
     state.temporaryTitle?.remove();
     state.removeMaterialAnswer?.();
-    state.removeCoolDownClock?.();
+    state.removePhaseClock?.();
     state.removeBookView?.();
     state.removeMore?.();
     state.restoreMaterial?.();
@@ -2073,7 +2069,7 @@
         (!active && document.querySelector('dialog:modal')) ||
         active?.panel.querySelector(':popover-open') || document.querySelector('#nexus-unified-menu:popover-open') ||
         event.target.ownerDocument?.querySelector('.heading-controls-panel:popover-open, .nexus-workbook-page-editor:modal')) return;
-    if (active?.closeCoolDownClock?.() || active?.closeMaterialAnswer?.() || active?.closeWorkspaceCalculator?.()) {
+    if (active?.closeMaterialAnswer?.() || active?.closeWorkspaceCalculator?.()) {
       event.preventDefault();
       event.stopPropagation();
       return;
