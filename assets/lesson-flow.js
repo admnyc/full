@@ -177,6 +177,7 @@ function updatePeriodCountdown(day,seconds){
 const materialPhaseLabels=['Lesson Overview','Activity','Application','Lesson Closure'];
 const closurePreviewSeconds=120;
 const closurePreviewLabel='Closure Preview';
+const closurePreviewIcon='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
 
 function lessonProgressColumns(){
  return 'repeat('+(classMode.mode==='regular'?5:4)+',minmax(0,1fr))';
@@ -203,7 +204,7 @@ function ensureObjectivePhaseProgress(){
  preview.dataset.closurePreview='';
  preview.setAttribute('aria-label','Open '+closurePreviewLabel);
  preview.title=closurePreviewLabel;
- preview.innerHTML='<span class="objective-phase-icon" aria-hidden="true">'+phaseSectionIcons[3]+'</span><span class="objective-phase-label">Preview</span><span class="objective-phase-now" hidden>NOW</span><span class="objective-phase-time">2:00</span><div class="objective-phase-fill"></div>';
+ preview.innerHTML='<span class="objective-phase-icon" aria-hidden="true">'+closurePreviewIcon+'</span><span class="objective-phase-label">Preview</span><span class="objective-phase-now" hidden>NOW</span><span class="objective-phase-time">2:00</span><div class="objective-phase-fill"></div>';
  preview.onclick=openClosurePreview;
  bar.prepend(preview);
 }
@@ -223,7 +224,7 @@ function ensureMaterialPhaseProgress(){
  preview.dataset.closurePreview='';
  const toggle=preview.querySelector('.phase-card-toggle');
  const icon=toggle.querySelector('.phase-section-icon');
- icon.innerHTML=phaseSectionIcons[3];
+ icon.innerHTML=closurePreviewIcon;
  const badge=toggle.querySelector('.badge');
  const remaining=toggle.querySelector('.remaining');
  const status=toggle.querySelector('.label');
